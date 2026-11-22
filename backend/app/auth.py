@@ -14,7 +14,7 @@ from typing import Literal
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .accounts import SESSION_TTL, RateLimited
 from .core.api.deps import get_state
@@ -199,4 +199,29 @@ def admin_set_role(user_id: int, body: RoleIn, request: Request) -> dict:
 def admin_stats(request: Request) -> dict:
     """The admin panel's numbers: accounts.stats() plus the size of the player pool and how many leagues are on disk."""
     state = get_state(request)
-    return {**state.accounts.stats(), "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids())}
+    stats = state.accounts.stats()
+    return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids())}
+
+
+class TelegramMessageIn(BaseModel):
+    """POST /admin/telegram/send body: the text, and one user's id (None = everyone with Telegram linked)."""
+    text: str = Field(min_length=1, max_length=2000)
+    user_id: int | None = None
+
+
+@admin_router.post("/telegram/send")
+def admin_send_telegram(body: TelegramMessageIn, request: Request) -> dict:
+    """Send a message from the bot to one linked user or all of them (sent as plain text, so nothing in it is markup).
+    400 without a bot or a blank text, 404 when that user has no linked chat."""
+    from . import notify
+
+    accounts = get_state(request).accounts
+    text = body.text.strip()
+    if not notify.configured() or not text:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No bot set" if text else "Write a message first")
+    to = [u for u in accounts.telegram_recipients() if body.user_id is None or u["id"] == body.user_id]
+    if body.user_id is not None and not to:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That user has no linked Telegram")
+    sent = sum(notify.send(text, u["tg_chat_id"], accounts) for u in to)
+    log.info("%s sent a Telegram message to %s of %s", request.state.user["email"], sent, len(to))
+    return {"sent": sent, "of": len(to)}

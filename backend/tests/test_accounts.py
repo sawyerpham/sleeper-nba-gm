@@ -185,6 +185,48 @@ def test_admin_switches_the_bot_and_everyone_relinks(app, monkeypatch):
     assert "TELEGRAM_BOT_TOKEN" not in os.environ and admin.get("/api/admin/telegram").json()["configured"] is False
 
 
+def test_admin_sees_who_is_online(app):
+    """Stats mark users seen in the last 3 minutes as online."""
+    state = app.state.app_state
+    fan, admin = TestClient(app), TestClient(app)
+    fan_id = sign_in(fan, "fan@test.local")["id"]
+    fan.get("/api/auth/me")
+    sign_in(admin)
+    st = admin.get("/api/admin/stats").json()
+    assert st["online"] == 2 and next(u for u in st["recent"] if u["id"] == fan_id)["online"]
+    state.accounts._q("UPDATE users SET last_seen = last_seen - 600 WHERE id = ?", fan_id)
+    assert not next(u for u in admin.get("/api/admin/stats").json()["recent"] if u["id"] == fan_id)["online"]
+
+
+def test_admin_sends_a_telegram_message(app, monkeypatch):
+    """Admins message every linked premium-and-up user, or one of them; a plain user's leftover chat never gets it."""
+    state = app.state.app_state
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456789:" + "A" * 35)
+    sent = []
+
+    class R:
+        """A Telegram 200."""
+        status_code = 200
+
+        def raise_for_status(self):
+            """Nothing to raise."""
+
+    monkeypatch.setattr(notify.requests, "post", lambda url, json, **k: sent.append((json["chat_id"], json["text"])) or R())
+    fan, plain, admin = TestClient(app), TestClient(app), TestClient(app)
+    fan_id = sign_in(fan, "fan@test.local")["id"]
+    plain_id = sign_in(plain, "plain@test.local")["id"]
+    sign_in(admin)
+    state.accounts.set_role(fan_id, "premium")
+    state.accounts.consume_link(state.accounts.link_token(fan_id), 7, "Sam")
+    state.accounts._q("UPDATE users SET tg_chat_id = 8 WHERE id = ?", plain_id)
+    assert fan.post("/api/admin/telegram/send", json={"text": "hi"}).status_code == 403
+    assert admin.post("/api/admin/telegram/send", json={"text": "  "}).status_code == 400
+    assert admin.post("/api/admin/telegram/send", json={"text": "<b>Lineups lock</b> soon"}).json() == {"sent": 1, "of": 1}
+    assert sent == [(7, "<b>Lineups lock</b> soon")]
+    assert admin.post("/api/admin/telegram/send", json={"text": "x", "user_id": plain_id}).status_code == 404
+    assert admin.post("/api/admin/telegram/send", json={"text": "just you", "user_id": fan_id}).json() == {"sent": 1, "of": 1}
+
+
 def test_bot_token_format_is_checked_before_any_call(monkeypatch):
     """A malformed token never reaches Telegram (it would land in the request URL)."""
     monkeypatch.setattr(notify.requests, "get", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called Telegram")))
