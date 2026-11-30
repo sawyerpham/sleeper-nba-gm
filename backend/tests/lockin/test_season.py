@@ -475,3 +475,26 @@ def test_news_from_both_providers_is_one_entry_per_event():
     two = [item("fantasy_pros", "27T23:00", f"{ed} (knee) to miss up to two months", "Edwards will undergo an arthroscopic procedure and miss up to two months."),
            item("rotowire", "27T22:05", f"{ed} - Questionable for Wednesday", "Edwards is questionable for Wednesday's game against the Hawks.")]
     assert len(merge_sources(two)) == 2
+
+
+def test_ir_follows_the_leagues_reserve_switches():
+    """IR eligibility comes from the league's reserve_allow_* switches (these are a real league's, 2026-11-30); a
+    league without them allows Out only; an unknown or missing tag never fits IR."""
+    from app.lockin.service import ir_allowed
+
+    real = {"out": True, "dnr": True, "cov": True, "dtd": False, "doubtful": False, "sus": False, "na": False}
+    assert [ir_allowed(t, real) for t in ("Out", "IR", "DNR", "DTD", "GTD", "Doubtful", "Sus", None)] == \
+        [True, True, True, False, False, False, False, False]
+    assert ir_allowed("DTD", {**real, "dtd": True}) and not ir_allowed("Out", {**real, "out": False})
+    assert ir_allowed("Out", {}) and not ir_allowed("DTD", {}) and not ir_allowed("Weird", real)
+
+
+def test_seasons_turn_over_on_july_first():
+    """The roster season is the one being played or drafted for (from July 1); the stats season is the one before."""
+    from datetime import date
+
+    from app.config import current_seasons
+
+    assert current_seasons(date(2026, 11, 30)) == ("2026-27", "2025-26")
+    assert current_seasons(date(2027, 6, 30)) == ("2026-27", "2025-26")
+    assert current_seasons(date(2027, 7, 1)) == ("2027-28", "2026-27")

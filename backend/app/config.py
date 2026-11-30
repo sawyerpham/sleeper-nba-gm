@@ -2,14 +2,26 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_DIR = Path(os.environ.get("DRAFT_ADVISOR_DATA_DIR", BACKEND_ROOT / "data"))
 FIXTURES_DIR = BACKEND_ROOT / "tests" / "fixtures"
 
-DEFAULT_ROSTER_SEASON = "2026-27"
-DEFAULT_STATS_SEASON = "2025-26"
+
+def current_seasons(today: date | None = None) -> tuple[str, str]:
+    """(roster season, stats season) for a date. The roster season is the one being played, or drafted for: it turns
+    over on July 1, after the Finals and the NBA draft, ahead of fantasy drafts. The stats season is the last finished one."""
+    today = today or date.today()
+    start = today.year if today.month >= 7 else today.year - 1
+    return f"{start}-{str(start + 1)[-2:]}", f"{start - 1}-{str(start)[-2:]}"
+
+
+# "2026-27" / "2025-26" from July 2026 to June 2027. ROSTER_SEASON in the environment (e.g. "2026-27") pins them: the
+# tests' fixtures, or a manual override.
+_PIN = os.environ.get("ROSTER_SEASON")
+DEFAULT_ROSTER_SEASON, DEFAULT_STATS_SEASON = current_seasons(date(int(_PIN[:4]), 7, 1) if _PIN else None)
 
 OVERRIDES_REL = "player_overrides.json"
 

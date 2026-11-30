@@ -50,6 +50,19 @@ LOCKS_FILE = "season_locks.json"
 _LONG_INJURY = re.compile(r"surgery|fracture|rupture|torn|tear|broken|dislocat|\bacl\b|achilles", re.I)
 
 
+# Sleeper injury tag -> the league setting that lets it sit on IR (settings.reserve_allow_<flag>; seen 2026-11-30:
+# out, dnr, cov, dtd, doubtful, sus, na). Sleeper's own "IR" tag is an Out.
+IR_FLAG = {"Out": "out", "IR": "out", "DTD": "dtd", "GTD": "dtd", "Questionable": "dtd", "Doubtful": "doubtful",
+           "Sus": "sus", "Suspended": "sus", "NA": "na", "COV": "cov", "DNR": "dnr"}
+
+
+def ir_allowed(tag: str | None, rules: dict[str, bool]) -> bool:
+    """Can a player with this Sleeper injury tag sit on IR in this league? `rules` = its reserve_allow_* switches
+    (flag -> on); a league without them: Out only."""
+    flag = IR_FLAG.get(tag or "")
+    return bool(flag) and (rules.get(flag, False) if rules else flag == "out")
+
+
 def ir_worthy(injury: str, note: str | None) -> bool:
     """Is an absence foreseeably longer than a week (worth an IR slot)? Sleeper has no return dates, so: its IR status,
     out for the season, or an Out whose note names a structural injury. Illness, soreness, bruises, strains: no."""
@@ -197,6 +210,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     positions = league.get("roster_positions") or []
     reserve_slots = (league.get("settings") or {}).get("reserve_slots", 0)
     ls = league.get("settings") or {}
+    ir_rules = {k.removeprefix("reserve_allow_"): bool(v) for k, v in ls.items() if k.startswith("reserve_allow_")}
     waiver = {"type": WAIVER_TYPES.get(ls["waiver_type"], "unknown"), "budget": ls.get("waiver_budget"),
               "min_bid": ls.get("waiver_bid_min", 1), "daily": bool(ls.get("daily_waivers"))} if "waiver_type" in ls else None
     faab_budget = (waiver or {}).get("budget") or FAAB_TOTAL
@@ -290,7 +304,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     return {"week": week, "weeks": sorted(weeks), "dates": dates, "league_name": league.get("name") or lg.name, "today": iso, "day": day,
             "now": None if preview else datetime.now(tz).isoformat(), "tz": tz.key, "roster_positions": positions,
             "sleeper_gap": gap,
-            "reserve_slots": reserve_slots,
+            "reserve_slots": reserve_slots, "ir_rules": ir_rules,
             "team_games": team_games, "injury_tags": injury_tags, "faab_budget": faab_budget, "waiver": waiver, "playoff_teams": ls.get("playoff_teams"),
             "teams": teams,
             "matchups": [sides for _, sides in sorted(pairs.items())], "players": players}
@@ -698,7 +712,11 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
         opp["timeline"] = week_timeline(oplayers, counts, view, ot.seats if ot else None) if view["dates"] else None
     out_now = ("out_short_term", "out_long_term")
     active = [q for q in players if q.slot != "IR"]
-    healthy_ir = [q.name for q in players if q.slot == "IR" and q.injury not in out_now]
+    def tag(q) -> str | None:
+        """His Sleeper injury tag (Out, DTD, ...); "Out" when only his injury state says so."""
+        return view["players"].get(q.sid, {}).get("injury_tag") or ("Out" if q.injury in (*out_now, "out_season") else None)
+
+    healthy_ir = [q.name for q in players if q.slot == "IR" and not ir_allowed(tag(q), view.get("ir_rules") or {})]
     ir_open = max(0, view.get("reserve_slots", 0) - sum(1 for q in players if q.slot == "IR"))
     outs = (*out_now, "out_season")
     espn = espn_injuries(fetch) if fetch and ir_open and any(q.injury in outs for q in active) else {}
@@ -719,7 +737,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
 
     roster_state = {"active": len(active), "limit": len(view["roster_positions"]), "ir_open": ir_open,
                     "illegal": healthy_ir if len(active) + len(healthy_ir) > len(view["roster_positions"]) else [],
-                    "ir_candidates": [q.name for q in active if long_out(q)] if ir_open else []}
+                    "ir_candidates": [q.name for q in active if ir_allowed(tag(q), view.get("ir_rules") or {}) and long_out(q)] if ir_open else []}
     return {**_team_tag(team),
             "expected": plan.expected, "slots": counts,
             "points": locked_points(players), "win_chance": round(chance, 3) if chance is not None else None,

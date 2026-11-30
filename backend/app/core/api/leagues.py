@@ -241,7 +241,16 @@ def _roster_specs(positions: list[str]) -> tuple[list[RosterSlotSpec], list[str]
     return specs, unknown
 
 
-def _diffs(session, league, mapping) -> list[dict]:
+def _draft_budget(state: AppState, league) -> int | None:
+    """The auction budget of the league's Sleeper draft (draft.settings.budget, 200 in a real league 2026-11-30); None
+    for a snake draft or when it can't be read."""
+    get = getattr(state.platform, "get_json", None)
+    draft = get(f"draft/{league.draft_id}") if get and league.draft_id else None
+    budget = ((draft or {}).get("settings") or {}).get("budget")
+    return int(budget) if (draft or {}).get("type") == "auction" and budget else None
+
+
+def _diffs(session, league, mapping, budget: int | None = None) -> list[dict]:
     """Compare the league's current settings with a Sleeper league: name, scoring, roster slots, manager count and keeper limit; one entry per difference."""
     diffs: list[dict] = []
     current = session.league
@@ -264,6 +273,8 @@ def _diffs(session, league, mapping) -> list[dict]:
                       "sleeper": {s.slot: s.count for s in specs}, "unknown_positions": unknown})
     if league.total_rosters and league.total_rosters != len(session.managers):
         diffs.append({"field": "num_managers", "current": len(session.managers), "sleeper": league.total_rosters})
+    if budget and budget != current.budget_per_manager:
+        diffs.append({"field": "budget_per_manager", "current": current.budget_per_manager, "sleeper": budget})
     max_keepers = league.settings.get("max_keepers")
     if max_keepers is not None and int(max_keepers) != current.keeper.max_per_manager:
         diffs.append({"field": "keepers.max_per_manager", "current": current.keeper.max_per_manager, "sleeper": int(max_keepers)})
@@ -290,7 +301,7 @@ def sleeper_preview(league_id: str, body: SleeperPreviewIn, state: AppState = De
     return {
         "league": league.model_dump(mode="json"),
         "scoring_map": {**asdict(mapping), "settings": mapping.settings.model_dump(mode="json")},
-        "diffs": _diffs(session, league, mapping),
+        "diffs": _diffs(session, league, mapping, _draft_budget(state, league)),
     }
 
 
@@ -299,7 +310,7 @@ def sleeper_apply(league_id: str, body: SleeperApplyIn, state: AppState = Depend
     """Apply the chosen Sleeper fields to the league and return the new settings."""
     session = _session(state, league_id)
     league = _sleeper_league(state, body.sleeper_league_id)
-    new = _applied(session, league, body.sleeper_league_id, body.apply)
+    new = _applied(session, league, body.sleeper_league_id, body.apply, _draft_budget(state, league) if "budget" in body.apply else None)
     try:
         state.replace_league_settings(league_id, new)
     except ValueError as exc:
@@ -307,8 +318,9 @@ def sleeper_apply(league_id: str, body: SleeperApplyIn, state: AppState = Depend
     return session.league
 
 
-def _applied(session, league, sleeper_league_id: str, fields: list[str]) -> LeagueSettings:
-    """A copy of the league settings with the chosen Sleeper fields applied (managers changed in place)."""
+def _applied(session, league, sleeper_league_id: str, fields: list[str], budget: int | None = None) -> LeagueSettings:
+    """A copy of the league settings with the chosen Sleeper fields applied (managers changed in place). `budget`: the
+    Sleeper draft's auction budget, for "budget" (every manager's too while the draft is in setup)."""
     mapping = map_sleeper_scoring(league.scoring_settings)
     new = session.league.model_copy(deep=True)
     new.sleeper_league_id = sleeper_league_id
@@ -336,6 +348,11 @@ def _applied(session, league, sleeper_league_id: str, fields: list[str]) -> Leag
                     managers[0].is_user = True
             session.managers = managers
             session.draft.nomination_order = [m.manager_id for m in managers]
+        elif field == "budget" and budget:
+            new.budget_per_manager = budget
+            if session.draft.status == "setup":
+                for m in session.managers:
+                    m.budget_total = budget
         elif field == "keepers":
             max_keepers = league.settings.get("max_keepers")
             if max_keepers is not None:

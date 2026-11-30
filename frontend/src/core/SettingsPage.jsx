@@ -28,7 +28,7 @@ export default function SettingsPage({ leagueId }) {
   const [error, setError] = useState("");
   const [sleeperId, setSleeperId] = useState("");
   const [preview, setPreview] = useState(null);
-  const [applyFields, setApplyFields] = useState({ name: false, scoring: true, roster_slots: true, num_managers: false, keepers: true });
+  const [applyFields, setApplyFields] = useState({ name: false, scoring: true, roster_slots: true, num_managers: false, keepers: true, budget: true });
   const [managers, setManagers] = useState([]);
   const loadManagers = useCallback(() => {
     if (leagueId) api.get(`/leagues/${leagueId}/managers`).then(setManagers).catch(() => setManagers([]));

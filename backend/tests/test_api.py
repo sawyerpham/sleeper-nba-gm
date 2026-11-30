@@ -452,3 +452,33 @@ def test_nba_teams_and_room_strength(pulled):
     assert teams and all(t["talent_fpg"] > 0 and t["proj_wins"] is None for t in teams)
     room = client.get("/api/leagues/lg-nba/room").json()
     assert len(room) == 12 and all(m["win_score"] > 0 and m["per_slot"] > 0 for m in room)
+
+
+def test_sleeper_apply_takes_the_drafts_auction_budget(pulled, monkeypatch):
+    """The Sleeper draft's auction budget shows in the preview and applies to the league and, in setup, every manager."""
+    from app.core.api import leagues as api_leagues
+
+    client, state, *_ = pulled
+    league(client, "lg-budget", "Budget")
+    monkeypatch.setattr(api_leagues, "_draft_budget", lambda state, lg: 300)
+    diffs = client.post("/api/leagues/lg-budget/sleeper/preview", json={"sleeper_league_id": PROVISIONAL_LEAGUE}).json()["diffs"]
+    assert {"field": "budget_per_manager", "current": 200, "sleeper": 300} in diffs
+    r = client.post("/api/leagues/lg-budget/sleeper/apply", json={"sleeper_league_id": PROVISIONAL_LEAGUE, "apply": ["budget"]})
+    assert r.json()["budget_per_manager"] == 300
+    assert {m.budget_total for m in state.get_session("lg-budget").managers} == {300}
+
+
+def test_draft_budget_reads_auction_drafts_only():
+    """An auction draft's settings.budget; a snake draft or no draft gives None."""
+    from types import SimpleNamespace
+
+    from app.core.api.leagues import _draft_budget
+
+    def state(draft):
+        """A state whose Sleeper provider answers /draft/<id> with `draft`."""
+        return SimpleNamespace(platform=SimpleNamespace(get_json=lambda path: draft))
+
+    lg = SimpleNamespace(draft_id="1411463084496703489")
+    assert _draft_budget(state({"type": "auction", "settings": {"budget": 200}}), lg) == 200
+    assert _draft_budget(state({"type": "snake", "settings": {"rounds": 13}}), lg) is None
+    assert _draft_budget(state(None), SimpleNamespace(draft_id=None)) is None

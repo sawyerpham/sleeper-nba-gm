@@ -117,10 +117,10 @@ class SleeperPreviewIn(BaseModel):
     sleeper_league_id: str = Field(pattern=SLEEPER_ID)
 
 
-SleeperApplyField = Literal["name", "scoring", "roster_slots", "num_managers", "keepers"]
+SleeperApplyField = Literal["name", "scoring", "roster_slots", "num_managers", "keepers", "budget"]
 
 
 class SleeperApplyIn(BaseModel):
-    """Body to apply chosen fields (name, scoring, roster slots, manager count, keepers) from a Sleeper league."""
+    """Body to apply chosen fields (name, scoring, roster slots, manager count, keepers, auction budget) from a Sleeper league."""
     sleeper_league_id: str = Field(pattern=SLEEPER_ID)
     apply: list[SleeperApplyField]

@@ -15,6 +15,7 @@ def fixtures_dir() -> Path:
 ADMIN = "admin@test.local"
 os.environ["ADMIN_EMAILS"] = ADMIN
 os.environ.pop("RESEND_API_KEY", None)
+os.environ["ROSTER_SEASON"] = "2026-27"   # the fixtures' season (config works it out from the date otherwise)
 
 
 def sign_in(client, email: str = ADMIN) -> dict:
