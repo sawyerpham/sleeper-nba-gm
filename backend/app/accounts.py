@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, em
 CREATE TABLE IF NOT EXISTS leagues (league_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (at REAL NOT NULL, kind TEXT NOT NULL, user_id INTEGER, email TEXT, ip TEXT);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS banners (id INTEGER PRIMARY KEY, at REAL NOT NULL, text TEXT NOT NULL, user_id INTEGER);
 CREATE INDEX IF NOT EXISTS events_kind_at ON events (kind, at);
 CREATE INDEX IF NOT EXISTS leagues_user ON leagues (user_id);
 """
@@ -88,7 +89,8 @@ class Accounts:
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.executescript(SCHEMA)
             cols = {r[1] for r in self._db.execute("PRAGMA table_info(users)")}
-            for col, ddl in (("role", "TEXT NOT NULL DEFAULT 'user'"), ("ui", "TEXT")):
+            for col, ddl in (("role", "TEXT NOT NULL DEFAULT 'user'"), ("ui", "TEXT"),
+                             ("banner_seen", "INTEGER NOT NULL DEFAULT 0")):
                 if col not in cols:
                     self._db.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
 
@@ -133,6 +135,7 @@ class Accounts:
         self._q("DELETE FROM tokens WHERE user_id = ? OR email = ?", user_id, user["email"])
         self._q("DELETE FROM events WHERE user_id = ? OR email = ?", user_id, user["email"])
         self._q("DELETE FROM leagues WHERE user_id = ?", user_id)
+        self._q("DELETE FROM banners WHERE user_id = ?", user_id)
         self._q("DELETE FROM users WHERE id = ?", user_id)
         return leagues
 
@@ -317,6 +320,34 @@ class Accounts:
 
     # --- admin stats ---
 
+    def add_banner(self, text: str, user_id: int | None = None) -> int:
+        """Post a site banner to everyone (user_id None) or one user; its id."""
+        with self._lock:
+            return self._db.execute("INSERT INTO banners (at, text, user_id) VALUES (?, ?, ?)", (time.time(), text, user_id)).lastrowid
+
+    def banner_for(self, user_id: int) -> dict | None:
+        """The newest banner for this user (to everyone or to them) that they haven't dismissed, else None. Dismissing it
+        also hides older ones: only the latest word counts."""
+        rows = self._q("""SELECT b.id, b.at, b.text FROM banners b, users u WHERE u.id = ? AND b.id > u.banner_seen
+                          AND (b.user_id IS NULL OR b.user_id = u.id) ORDER BY b.id DESC LIMIT 1""", user_id)
+        return dict(rows[0]) if rows else None
+
+    def dismiss_banner(self, user_id: int, banner_id: int) -> None:
+        """Hide this banner (and every older one) for the user."""
+        self._q("UPDATE users SET banner_seen = MAX(banner_seen, ?) WHERE id = ?", banner_id, user_id)
+
+    def banners(self, limit: int = 10) -> list[dict]:
+        """The latest banners for the admin panel, newest first: text, when, who to (None = everyone) and how many
+        of its recipients have dismissed it."""
+        return [dict(r) for r in self._q("""SELECT b.id, b.at, b.text, b.user_id, u.email AS to_email,
+                                              (SELECT COUNT(*) FROM users x WHERE x.banner_seen >= b.id
+                                               AND (b.user_id IS NULL OR x.id = b.user_id)) AS dismissed
+                                            FROM banners b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.id DESC LIMIT ?""", limit)]
+
+    def delete_banner(self, banner_id: int) -> None:
+        """Take a banner down (nobody sees it any more)."""
+        self._q("DELETE FROM banners WHERE id = ?", banner_id)
+
     def stats(self) -> dict:
         """Counts for the admin panel: users, activity, leagues, Telegram, sign-ins and pushes, sign-ups per day for 14 days,
         and the 100 most recently seen users."""
@@ -335,8 +366,11 @@ class Accounts:
             "SELECT date(created_at, 'unixepoch') d, COUNT(*) FROM users WHERE created_at > ? GROUP BY d", now - 14 * day)}
         days = [time.strftime("%Y-%m-%d", time.gmtime(now - k * day)) for k in range(13, -1, -1)]
         recent = self._q("""SELECT u.id, u.email, u.role, u.created_at, u.last_seen, u.tg_chat_id IS NOT NULL tg,
-                                   COUNT(l.league_id) leagues
-                            FROM users u LEFT JOIN leagues l ON l.user_id = u.id GROUP BY u.id ORDER BY u.last_seen DESC LIMIT 100""")
+                                   u.tg_name, GROUP_CONCAT(l.league_id) leagues,
+                                   (SELECT COUNT(*) FROM events e WHERE e.kind = 'tg_sent' AND e.user_id = u.id AND e.at > ?) sent_7d,
+                                   (SELECT MAX(at) FROM events e WHERE e.kind = 'tg_sent' AND e.user_id = u.id) last_sent
+                            FROM users u LEFT JOIN leagues l ON l.user_id = u.id GROUP BY u.id ORDER BY u.last_seen DESC LIMIT 100""",
+                         now - 7 * day)
         return {
             "users": count("SELECT COUNT(*) FROM users"),
             "admins": sum(k in ("owner", "admin") for k in kinds),
@@ -353,7 +387,8 @@ class Accounts:
             "login_emails_24h": events("login_email", now - day),
             "signups_by_day": [{"day": d, "n": by_day.get(d, 0)} for d in days],
             "recent": [{"id": r["id"], "email": r["email"], "created_at": r["created_at"], "last_seen": r["last_seen"],
-                        "telegram": bool(r["tg"]), "leagues": r["leagues"], "role": role_of(r["email"], r["role"]),
+                        "telegram": bool(r["tg"]), "tg_name": r["tg_name"], "sent_7d": r["sent_7d"], "last_sent": r["last_sent"],
+                        "leagues": sorted((r["leagues"] or "").split(",")) if r["leagues"] else [], "role": role_of(r["email"], r["role"]),
                         "online": (r["last_seen"] or 0) > now - ONLINE_S}
                        for r in recent],
         }

@@ -21,6 +21,25 @@ const SIDE = [["season", "calendar", "Today", "#007aff"], ["standings", "trophy"
 const TITLES = { week: "Today", league: "League", news: "News", waivers: "Waivers" };
 const CALL_ICON = { swap: "swap", gtd: "alert", out: "alert", lock: "lock", alert: "alert" };
 
+/** An admin's banner (Admin > Site banner) across the top until this user dismisses it; checked every 5 minutes. */
+function SiteBanner() {
+  const [b, setB] = useState(null);
+  useEffect(() => {
+    const load = () => api.get("/auth/banner").then((r) => setB(r.banner)).catch(() => {});
+    load();
+    const t = setInterval(load, 5 * 60000);
+    return () => clearInterval(t);
+  }, []);
+  if (!b) return null;
+  const close = () => { setB(null); api.post(`/auth/banner/${b.id}/dismiss`, {}).catch(() => {}); };
+  return (
+    <div className="ap-banner" role="status" data-testid="site-banner">
+      <Icon name="alert" /><span>{b.text}</span>
+      <button className="ap-banner-x" onClick={close} aria-label="Dismiss" data-testid="site-banner-x"><Icon name="x" /></button>
+    </div>
+  );
+}
+
 export default function App({ user }) {
   const app = useAppState();
   const { tab, setTab, leagueId, health } = app;
@@ -48,6 +67,7 @@ export default function App({ user }) {
         </nav>
       </aside>
       <main className="ap-main">
+        <SiteBanner />
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}

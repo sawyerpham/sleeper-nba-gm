@@ -229,6 +229,14 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-role.owner { background: color-mix(in srgb, #ff9500 24%, transparent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ap-role.premium { background: color-mix(in srgb, #34c759 24%, transparent); }
+.ap-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px 10px 14px; border-radius: 8px; font-weight: 600;
+  background: color-mix(in srgb, var(--primary) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+.ap-banner > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.ap-banner-x { flex: none; padding: 4px; border: 0; background: none; color: var(--muted); }
+.ap-admin-leagues { display: flex; flex-direction: column; gap: 2px; }
+.ap-admin-banners { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ap-admin-banners li { display: flex; align-items: baseline; gap: 10px; }
+.ap-admin-banners li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* Telegram lead-time boxes inside the notification lines. */
 .notify-lead { width: 52px; padding: 1px 6px; margin: 0 2px; font-size: var(--fs-xs); }
 /* Admin: who's on the site, and the Telegram message form. */

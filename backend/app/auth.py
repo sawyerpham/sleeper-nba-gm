@@ -178,6 +178,19 @@ def me(user: dict = Depends(current_user)) -> dict:
     return me_of(user)
 
 
+@router.get("/banner")
+def banner(request: Request, user: dict = Depends(current_user)) -> dict:
+    """The site banner an admin posted that this user hasn't dismissed (None when there is none)."""
+    return {"banner": get_state(request).accounts.banner_for(user["id"])}
+
+
+@router.post("/banner/{banner_id}/dismiss")
+def dismiss_banner(banner_id: int, request: Request, user: dict = Depends(current_user)) -> dict:
+    """Hide that banner (and any older one) for this user."""
+    get_state(request).accounts.dismiss_banner(user["id"], banner_id)
+    return {"banner": None}
+
+
 class DeleteMeIn(BaseModel):
     """POST /auth/delete body: the account's email, typed again to confirm."""
     email: str = Field(max_length=254)
@@ -259,7 +272,41 @@ def admin_stats(request: Request) -> dict:
     """The admin panel's numbers: accounts.stats() plus the size of the player pool and how many leagues are on disk."""
     state = get_state(request)
     stats = state.accounts.stats()
-    return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids())}
+    info = {s["league_id"]: s for s in state.leagues.summaries([lid for u in stats["recent"] for lid in u["leagues"]])}
+    for u in stats["recent"]:
+        u["leagues"] = [{"id": lid, "name": (info.get(lid) or {}).get("name"), "sleeper_id": (info.get(lid) or {}).get("sleeper_league_id"),
+                         "season": (info.get(lid) or {}).get("roster_season")} for lid in u["leagues"]]
+    return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
+            "banners": state.accounts.banners()}
+
+
+class BannerIn(BaseModel):
+    """POST /admin/banner body: the text, and one user's id (None = everyone)."""
+    text: str = Field(min_length=1, max_length=500)
+    user_id: int | None = None
+
+
+@admin_router.post("/banner")
+def admin_post_banner(body: BannerIn, request: Request) -> dict:
+    """Post a banner across the top of the site for everyone or one user, until they dismiss it (shown as plain text).
+    400 for a blank text, 404 for an unknown user."""
+    accounts = get_state(request).accounts
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write a message first")
+    if body.user_id is not None and accounts.user(body.user_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such user")
+    bid = accounts.add_banner(text, body.user_id)
+    log.info("%s posted banner %s to %s", request.state.user["email"], bid, body.user_id or "everyone")
+    return {"id": bid, "banners": accounts.banners()}
+
+
+@admin_router.delete("/banner/{banner_id}")
+def admin_delete_banner(banner_id: int, request: Request) -> dict:
+    """Take a banner down for everyone."""
+    accounts = get_state(request).accounts
+    accounts.delete_banner(banner_id)
+    return {"banners": accounts.banners()}
 
 
 class TelegramMessageIn(BaseModel):

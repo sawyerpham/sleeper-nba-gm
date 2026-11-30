@@ -106,6 +106,7 @@ class LeagueRepository:
                 "managers": len(doc.managers),
                 "picks": len(doc.draft.picks),
                 "roster_season": doc.league.roster_season,
+                "sleeper_league_id": doc.league.sleeper_league_id,
                 "updated_at": doc.generated_at.isoformat(),
             })
         return out

@@ -84,6 +84,49 @@ function SendTelegram({ users }) {
   );
 }
 
+/** Post a banner across the top of the site for everyone or one user (they see it until they dismiss it), and the
+ *  latest banners with how many people dismissed each and a button to take one down. */
+function SiteBannerForm({ users, banners, onChange }) {
+  const [to, setTo] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const post = async (e) => {
+    e.preventDefault();
+    if (!window.confirm(`Show this banner to ${to ? users.find((u) => String(u.id) === to)?.email : "everyone"}?`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await api.post("/admin/banner", { text, user_id: to ? Number(to) : null });
+      onChange(r.banners); setText(""); setMsg("Posted.");
+    } catch (err) {
+      setMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = (b) => api.del(`/admin/banner/${b.id}`).then((r) => onChange(r.banners)).catch((e) => setMsg(e.message));
+  return (
+    <section className="panel" data-testid="admin-banner">
+      <h3>Site banner <span className="small muted">shown at the top of the site until dismissed</span></h3>
+      <form className="ap-admin-send" onSubmit={post}>
+        <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="Show to" data-testid="admin-banner-to">
+          <option value="">Everyone</option>
+          {users.map((u) => <option key={u.id} value={u.id}>{u.email}</option>)}
+        </select>
+        <textarea rows={2} maxLength={500} placeholder="Message" aria-label="Banner message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-banner-text" />
+        <button type="submit" className="primary" disabled={busy || !text.trim()} data-testid="admin-banner-go">{busy ? "Posting…" : "Post banner"}</button>
+      </form>
+      {msg && <p className="small" role="status">{msg}</p>}
+      {banners?.length > 0 && (
+        <ul className="ap-admin-banners">{banners.map((b) => (
+          <li key={b.id}><span>{b.text} <span className="small muted">· {b.to_email || "everyone"} · {when(b.at)} · {b.dismissed} dismissed</span></span>
+            <button className="small" onClick={() => remove(b)} data-testid={`admin-banner-del-${b.id}`}>Take down</button></li>
+        ))}</ul>
+      )}
+    </section>
+  );
+}
+
 /** Admin tab: usage numbers, sign-ups over 14 days, the most recently seen users, and the data pull. */
 const KIND = { owner: "Owner", admin: "Admin", premium: "Premium", user: "User" };
 const GIVES = { admin: "the Admin tab, data pulls, Telegram alerts, and can change other people's type", premium: "Telegram alerts", user: "their own leagues only" };
@@ -139,7 +182,10 @@ export default function AdminPage({ onPoolChanged }) {
               <tbody>
                 {st.recent.map((u) => (
                   <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}{u.email}</td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
-                    <td>{u.leagues}</td><td>{u.telegram ? "linked" : "-"}</td>
+                    <td>{u.leagues.length ? <span className="ap-admin-leagues">{u.leagues.map((l) => (
+                      <span key={l.id} title={l.id}>{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` · ${l.season}` : ""}</span>}</span>
+                    ))}</span> : "-"}</td>
+                    <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? ` · last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
                     <td>{u.role === "owner" ? <span className="small muted" title="Set in ADMIN_EMAILS on the server">fixed</span>
                       : <select value={u.role} onChange={(e) => setRole(u, e.target.value)} aria-label={`Account type for ${u.email}`} data-testid={`role-${u.id}`}>
                           {["user", "premium", "admin"].map((r) => <option key={r} value={r}>{KIND[r]}</option>)}</select>}</td></tr>
@@ -149,6 +195,7 @@ export default function AdminPage({ onPoolChanged }) {
           </section>
         )}
         {st && <SendTelegram users={st.recent} />}
+        {st && <SiteBannerForm users={st.recent} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} />}
         <BotSettings />
         <DataPage onPoolChanged={onPoolChanged} />
       </div>

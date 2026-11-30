@@ -81,6 +81,9 @@ def test_admin_only_routes_and_the_admin_takes_over_old_leagues(app):
     assert stats["users"] == 2 and stats["leagues"] == 1 and stats["active_24h"] == 2 and stats["logins_24h"] == 2
     assert {r["email"]: r["role"] for r in stats["recent"]} == {ADMIN: "owner", "fan@test.local": "user"} and stats["admins"] == 1
     assert len(stats["signups_by_day"]) == 14
+    me = next(r for r in stats["recent"] if r["email"] == ADMIN)
+    assert me["leagues"] == [{"id": "old", "name": "Old", "sleeper_id": None, "season": me["leagues"][0]["season"]}]
+    assert (me["tg_name"], me["sent_7d"], me["last_sent"]) == (None, 0, None)
     assert fan.get("/api/notify").status_code == 403 and fan.post("/api/notify/link").status_code == 403
 
 
@@ -391,3 +394,27 @@ def test_display_settings_are_saved_on_the_account(app):
     assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}
     assert c.put("/api/auth/ui", json={"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": False}).json() == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": False}
     assert c.get("/api/auth/me").json()["ui"]["swap_arrows"] is False
+
+
+def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):
+    """A banner to everyone shows for each user until they dismiss it; a newer one replaces it; one to a single user
+    shows only for them; taking one down hides it; only admins post."""
+    fan, other, admin = TestClient(app), TestClient(app), TestClient(app)
+    fan_id = sign_in(fan, "fan@test.local")["id"]
+    sign_in(other, "other@test.local")
+    sign_in(admin)
+    assert fan.post("/api/admin/banner", json={"text": "hi"}).status_code == 403
+    assert admin.post("/api/admin/banner", json={"text": "  "}).status_code == 400
+    assert admin.post("/api/admin/banner", json={"text": "hi", "user_id": 999}).status_code == 404
+    first = admin.post("/api/admin/banner", json={"text": "Site update tonight"}).json()["id"]
+    assert fan.get("/api/auth/banner").json()["banner"]["text"] == "Site update tonight"
+    fan.post(f"/api/auth/banner/{first}/dismiss")
+    assert fan.get("/api/auth/banner").json()["banner"] is None
+    assert other.get("/api/auth/banner").json()["banner"]["id"] == first
+    mine = admin.post("/api/admin/banner", json={"text": "Your trial ends", "user_id": fan_id}).json()
+    assert fan.get("/api/auth/banner").json()["banner"]["text"] == "Your trial ends"
+    assert other.get("/api/auth/banner").json()["banner"]["id"] == first
+    assert [(b["text"], b["to_email"], b["dismissed"]) for b in mine["banners"]] == [("Your trial ends", "fan@test.local", 0),
+                                                                                    ("Site update tonight", None, 1)]
+    admin.delete(f"/api/admin/banner/{mine['id']}")
+    assert fan.get("/api/auth/banner").json()["banner"] is None
