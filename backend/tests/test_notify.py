@@ -196,15 +196,17 @@ def _row(back, what="Right knee", comment=""):
     return {"back": date.fromisoformat(back), "what": what, "comment": comment}
 
 
-def test_injury_phrase_says_the_injury_and_the_days_out():
+def test_injury_phrase_gives_a_rough_estimate_and_espns_note_never_days_out():
     from datetime import date
 
     from app.notify import injury_phrase
 
     today = date(2026, 11, 21)
-    assert injury_phrase(_row("2026-12-14"), today) == "Right knee: out ~23 days (back Dec 14)"
-    assert injury_phrase(_row("2026-11-22"), today) == "Right knee: expected back tomorrow"
-    assert injury_phrase(_row("2026-11-21", what=""), today) == "Listed to return today"
+    assert injury_phrase(_row("2026-12-14"), today) == "Right knee: rough return estimate Dec 14"
+    # a next-day date is a placeholder, and so is any date on a day-to-day (GTD) row: no estimate, just ESPN's note
+    assert injury_phrase(_row("2026-11-22", comment="Questionable for Monday."), today) == "Right knee\nQuestionable for Monday."
+    assert injury_phrase({**_row("2026-12-14"), "fantasy": "GTD"}, today) == "Right knee"
+    assert injury_phrase(_row("2026-11-21", what=""), today) == ""
 
 
 def test_injury_news_fires_on_a_new_injury_or_a_shift_not_on_drift_or_the_first_poll():
@@ -216,17 +218,17 @@ def test_injury_news_fires_on_a_new_injury_or_a_shift_not_on_drift_or_the_first_
     seen, today = {}, date(2026, 11, 21)
     key = normalize_name("Jaren Jackson Jr.")
     mk = lambda back, c="": {key: _row(back, comment=c)} if back else {}
-    assert injury_news(seen, players, ["1"], mk("2026-11-23"), today) == []                       # first poll: record
-    assert injury_news(seen, players, ["1"], mk("2026-11-24"), today) == []                       # 1-day drift: quiet
+    assert injury_news(seen, players, ["1"], mk("2026-11-25"), today) == []                       # first poll: record
+    assert injury_news(seen, players, ["1"], mk("2026-11-26"), today) == []                       # 1-day drift: quiet
     got = injury_news(seen, players, ["1"], mk("2026-12-14", "Torn MCL, 6-to-8 weeks."), today)  # diagnosis: shift
-    assert [g["text"] for g in got] == ["Jaren Jackson Jr. injury update: Right knee: out ~23 days (back Dec 14)\nTorn MCL, 6-to-8 weeks."]
+    assert [g["text"] for g in got] == ["Jaren Jackson Jr. injury update: Right knee: rough return estimate Dec 14\nTorn MCL, 6-to-8 weeks."]
     assert injury_news(seen, players, ["1"], mk("2026-12-14"), today) == []                       # unchanged: quiet
     assert injury_news(seen, players, ["1"], mk(None), today) == [] and seen["1"] is None          # healed: record
     assert len(injury_news(seen, players, ["1"], mk("2026-12-01"), today)) == 1                   # a new injury later: news
 
 
 def test_an_injured_starter_gets_one_message_with_the_injury_and_days(monkeypatch):
-    """Through the watcher: Jackson goes Out with an ESPN row -> the OUT line carries 'Right knee: out ~23 days'; no status or news duplicate."""
+    """Through the watcher: Jackson goes Out with an ESPN row -> the OUT line carries the injury; no status or news duplicate."""
     from types import SimpleNamespace
 
     from app import notify
@@ -254,7 +256,7 @@ def test_an_injured_starter_gets_one_message_with_the_injury_and_days(monkeypatc
     notify.watch_once(state, sent, tags)                       # healthy baseline
     plan["today"]["watch"], tag["v"], rows["on"] = [out], "Out", True
     notify.watch_once(state, sent, tags)
-    assert msgs == ["Jaren Jackson Jr. is OUT tonight: bench him and start B at C now.\nRight knee: out ~23 days (back Dec 14)"]
+    assert msgs == ["Jaren Jackson Jr. is OUT tonight: bench him and start B at C now.\nRight knee: rough return estimate Dec 14"]
     notify.watch_once(state, sent, tags)
     assert len(msgs) == 1
 

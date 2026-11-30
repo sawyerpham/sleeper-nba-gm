@@ -20,7 +20,7 @@ import os
 import re
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -333,7 +333,7 @@ def moves_text(due_moves: list[dict], free: list[dict], tz: ZoneInfo) -> str:
 def status_lines(prev: dict, players: dict, mine: list[str], phrase: dict | None = None) -> list[dict]:
     """Injury-tag changes on your roster since the last poll (`prev`: sid -> the tag then, updated here): a player now
     OUT, now GTD / DTD, or cleared (tag gone, or Probable, after one of those). The first poll only records the tags.
-    Lines are due at once; their dedupe key carries the new tag. `phrase`: sid -> "Right knee: out ~23 days (back Dec 14)", which
+    Lines are due at once; their dedupe key carries the new tag. `phrase`: sid -> injury_phrase's text, which
     replaces Sleeper's one-word note when there is one."""
     lines, phrase = [], phrase or {}
     for sid in mine:
@@ -358,11 +358,19 @@ def status_lines(prev: dict, players: dict, mine: list[str], phrase: dict | None
     return lines
 
 
+def return_estimate(row: dict, today) -> date | None:
+    """ESPN's return date when it says something. Day-to-day (GTD) rows and dates a day or two away are placeholders for
+    the next game, not a timeline (seen 2026-11-30: every Day-To-Day row dated Nov 30 or Dec 1), so they give None."""
+    return row["back"] if row.get("fantasy") != "GTD" and (row["back"] - today).days > 2 else None
+
+
 def injury_phrase(row: dict, today) -> str:
-    """An ESPN injury row as "Right knee: out ~23 days (back Dec 14)"."""
-    days, back = (row["back"] - today).days, row["back"]
-    when = "listed to return today" if days <= 0 else "expected back tomorrow" if days == 1 else f"out ~{days} days (back {back:%b} {back.day})"
-    return f"{row['what']}: {when}" if row["what"] else when.capitalize()
+    """An ESPN injury row as the injury, ESPN's rough return date when it has a real one, and ESPN's own note (which says
+    what is actually known: "re-evaluated in four weeks", "questionable for Monday"). Never "out N days": ESPN's date is
+    an estimate, often of the next update rather than a return."""
+    back = return_estimate(row, today)
+    head = ": ".join(x for x in (row["what"], f"rough return estimate {back:%b} {back.day}" if back else "") if x)
+    return NL.join(x for x in (head, row["comment"]) if x)
 
 
 def injury_phrases(players: dict, mine: list[str], espn: dict, today) -> dict[str, str]:
@@ -380,7 +388,7 @@ def season_ending(row: dict | None, today) -> bool:
     if not row:
         return False
     cutoff = datetime(today.year + (today.month >= 7), 4, 15).date()
-    return row["back"] >= cutoff or bool(SEASON_ENDING.search(row["comment"]))
+    return row.get("fantasy") == "OFS" or row["back"] >= cutoff or bool(SEASON_ENDING.search(row["comment"]))
 
 
 def sorry(name: str) -> str:
@@ -394,14 +402,15 @@ def with_injury(watch: list[dict], phrase: dict) -> list[dict]:
 
 
 def injury_news(prev: dict, players: dict, mine: list[str], espn: dict, today) -> list[dict]:
-    """ESPN's news on your injured players when the return date moves by NEWS_MIN_SHIFT_DAYS or more (a diagnosis after the first
-    "Out": "torn MCL, 6-8 weeks") or a new injury appears: the injury, the days out and ESPN's note. `prev`: sid -> the return
-    date last seen (updated here; a smaller drift keeps the old one so it adds up). The first poll only records."""
+    """ESPN's news on your injured players when its return estimate moves by NEWS_MIN_SHIFT_DAYS or more (a diagnosis after the
+    first "Out": "torn MCL, 6-8 weeks") or a new one appears: the injury, the estimate and ESPN's note. Next-game
+    placeholder dates don't count (return_estimate). `prev`: sid -> the estimate last seen (updated here; a smaller drift
+    keeps the old one so it adds up). The first poll only records."""
     lines = []
     for sid in mine:
         name = (players.get(sid) or {}).get("name", sid)
         row = espn.get(normalize_name(name))
-        back, old = row["back"] if row else None, prev.get(sid, _UNSEEN)
+        back, old = return_estimate(row, today) if row else None, prev.get(sid, _UNSEEN)
         if old is _UNSEEN or back is None:
             prev[sid] = back
             continue
@@ -409,7 +418,7 @@ def injury_news(prev: dict, players: dict, mine: list[str], espn: dict, today) -
             continue
         prev[sid] = back
         lines.append({"kind": "injury", "sid": sid, "name": name, "backup_sid": back.isoformat(), "alarm": "now",
-                      "text": NL.join(filter(None, (f"{name} injury update: {injury_phrase(row, today)}", row["comment"])))})
+                      "text": f"{name} injury update: {injury_phrase(row, today)}"})
     return lines
 
 

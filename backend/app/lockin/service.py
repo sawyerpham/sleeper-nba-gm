@@ -889,6 +889,7 @@ _WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
 _NUM = r"(\d+|" + "|".join(_WORDS) + r")"
 _SPAN = re.compile(rf"(?:miss|out|sidelined|absence|return|timeline|re-?evaluat\w*).{{0,40}}?\b{_NUM}(?:[\s-]*(?:to|–|-)[\s-]*{_NUM})?(?:\s+more)?[\s-]*(day|week|month)s?\b", re.I)
 _SEASON = re.compile(r"rest of the (?:season|year)|for the season|season-ending|out indefinitely|miss the remainder|late-season return|later this season|at some point this season", re.I)
+_PAST = re.compile(r"\b(?:past|last|previous|since|ago)\b", re.I)   # "has been out for the past two weeks" is history, not a forecast
 _BACK = re.compile(r"cleared to (?:return|play)|has returned|is available|upgraded to (?:probable|questionable)|back in the lineup|expected to play", re.I)
 IR_MIN_DAYS = 7
 _UNIT_DAYS = {"day": 1, "week": 7, "month": 30}
@@ -899,7 +900,7 @@ ESPN_INJURIES = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/in
 
 def espn_injuries(fetch: Fetch) -> dict[str, dict]:
     """ESPN's injury report as {normalized player name: {"back": estimated return date, "what": "Right knee", "comment": ESPN's
-    short note}} (every injured player carries a return date); {} if it fails."""
+    short note, "fantasy": "OUT" / "GTD" / "OFS"}} (every injured player carries a return date, but see notify.return_estimate); {} if it fails."""
     try:
         data = fetch(ESPN_INJURIES, NEWS_TTL) or {}
         out = {}
@@ -909,7 +910,8 @@ def espn_injuries(fetch: Fetch) -> dict[str, dict]:
                 if d.get("returnDate"):
                     what = " ".join(x for x in (d.get("side"), d.get("type")) if x and x != "Not Specified").lower().capitalize()
                     out[normalize_name(i["athlete"]["displayName"])] = {"back": date.fromisoformat(d["returnDate"][:10]), "what": what,
-                                                                         "comment": i.get("shortComment") or ""}
+                                                                         "comment": i.get("shortComment") or "",
+                                                                         "fantasy": (d.get("fantasyStatus") or {}).get("abbreviation")}
         return out
     except Exception:
         return {}
@@ -927,7 +929,7 @@ def days_still_out(news: list[dict], now: datetime) -> float | None:
         end = None
         if _SEASON.search(text):
             end = 999.0
-        elif m := _SPAN.search(text):
+        elif m := next((m for m in _SPAN.finditer(text) if not _PAST.search(m.group(0))), None):
             num = lambda s: int(s) if s.isdigit() else _WORDS[s.lower()]
             end = num(m.group(1)) * _UNIT_DAYS[m.group(3).lower()]
         if end is not None and n.get("published"):

@@ -407,6 +407,8 @@ def test_days_still_out_reads_durations_from_news():
     for vague in ("X (knee) is week-to-week", "X is day-to-day with a sore hip", "X suffers knee injury Monday"):
         assert days_still_out([_story(vague, "", "2026-11-20T00:00:00+00:00")], now) is None
     assert days_still_out([], now) is None
+    history = _story("X (hip) update", "X has been out for the past two weeks.", "2026-11-20T00:00:00+00:00")
+    assert days_still_out([history], now) is None   # how long he has been out is not how long he will be
 
 
 def test_ir_candidate_comes_from_news_when_sleeper_only_says_out(fixture_world):
