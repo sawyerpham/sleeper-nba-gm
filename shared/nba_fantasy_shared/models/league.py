@@ -129,6 +129,7 @@ class LeagueSettings(BaseModel):
     sleeper_league_id: str | None = None
     sleeper_draft_id: str | None = None
     sleeper_history_league_ids: list[str] = Field(default_factory=list)
+    sleeper_import_version: int = 0   # which version of the Sleeper import these settings reflect (leagues.SLEEPER_IMPORT_VERSION)
     roster_season: str = "2026-27"
     stats_season: str = "2025-26"
     game_mode: GameMode = "lock_in"

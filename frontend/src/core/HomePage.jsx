@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { api } from "../api.js";
 import TeamMap from "./TeamMap.jsx";
 
-const APPLY = ["name", "scoring", "roster_slots", "budget", "num_managers", "keepers"];   // budget before num_managers: new managers get it
+const APPLY = ["name", "scoring", "roster_slots", "budget", "num_managers", "keepers", "waivers"];   // budget before num_managers: new managers get it
 const sleeperId = (text) => (String(text).match(/\d{12,}/) || [])[0] || null;
 // Sleeper scoring the app can't count, in words (anything else unknown is listed by its Sleeper key).
 const UNSCORED = { dd: "double-doubles", qd: "quadruple-doubles", min: "minutes", tech: "technical fouls", tf: "technical fouls",

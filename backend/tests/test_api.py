@@ -482,3 +482,40 @@ def test_draft_budget_reads_auction_drafts_only():
     assert _draft_budget(state({"type": "auction", "settings": {"budget": 200}}), lg) == 200
     assert _draft_budget(state({"type": "snake", "settings": {"rounds": 13}}), lg) is None
     assert _draft_budget(state(None), SimpleNamespace(draft_id=None)) is None
+
+
+def test_sleeper_waiver_days_decode_from_two_known_leagues():
+    """daily_waivers_days, read against two leagues whose run days their managers confirmed (2026-11-30): 5802 = Mon +
+    Tue and 10917 = Sat + Sun, hour 0 = midnight Pacific = 2 AM Central; another zone shifts hour and day; off = None."""
+    from datetime import date
+    from zoneinfo import ZoneInfo
+
+    from app.core.api.leagues import sleeper_waiver_schedule
+
+    ct, day = ZoneInfo("America/Chicago"), date(2026, 11, 30)
+    daily = {"daily_waivers": 1, "daily_waivers_hour": 0}
+    assert sleeper_waiver_schedule({**daily, "daily_waivers_days": 5802}, ct, day) == ([0, 1], 2)
+    assert sleeper_waiver_schedule({**daily, "daily_waivers_days": 10917}, ct, day) == ([5, 6], 2)
+    assert sleeper_waiver_schedule({**daily, "daily_waivers_days": 5802}, ZoneInfo("Pacific/Honolulu"), day) == ([0, 6], 22)
+    assert sleeper_waiver_schedule({**daily, "daily_waivers": 0, "daily_waivers_days": 5802}, ct, day) is None
+
+
+def test_leagues_from_an_older_import_are_upgraded_once(pulled, monkeypatch):
+    """A Sleeper-linked league imported before the current SLEEPER_IMPORT_VERSION gets the Sleeper-derived settings
+    re-applied once at startup (here its waiver schedule); an up-to-date or unlinked league is left alone."""
+    from app.core.api import leagues as api_leagues
+
+    client, state, *_ = pulled
+    league(client, "lg-old", "Old import")
+    league(client, "lg-free", "Not on Sleeper")
+    client.post("/api/leagues/lg-old/sleeper/apply", json={"sleeper_league_id": PROVISIONAL_LEAGUE, "apply": ["scoring"]})
+    assert state.get_session("lg-old").league.sleeper_import_version == 0
+    real = state.platform.fetch_league
+    monkeypatch.setattr(state.platform, "fetch_league", lambda sid: real(sid).model_copy(update={"settings": {
+        **real(sid).settings, "daily_waivers": 1, "daily_waivers_days": 5802, "daily_waivers_hour": 0}}), raising=False)
+    monkeypatch.setattr(api_leagues, "_draft_budget", lambda state, lg: None)
+    done = api_leagues.upgrade_leagues(state)
+    lg = state.get_session("lg-old").league
+    assert "lg-old" in done and "lg-free" not in done and lg.sleeper_import_version == api_leagues.SLEEPER_IMPORT_VERSION
+    assert (lg.waiver_days, lg.waiver_hour) == ([0, 1], 2) and any(c.startswith("waivers:") for c in done["lg-old"])
+    assert api_leagues.upgrade_leagues(state) == {}

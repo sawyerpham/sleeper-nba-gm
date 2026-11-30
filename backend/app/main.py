@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +24,7 @@ from nba_fantasy_shared.storage import JsonStore
 
 from . import auth, calculations, config, notify
 from .core.api import data, leagues, players
+from .core.api.leagues import upgrade_leagues
 from .core.engine.draft_state import DraftError
 from .core.services.app_state import AppState, PullAlreadyRunning
 from .core.services.league_repository import LeagueNotFound
@@ -68,6 +70,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
             app.state.app_state = build_default_state()
             log.info("AppState initialised from %s", app.state.app_state.store.root)
             notify.start_watcher(app.state.app_state)
+            threading.Thread(target=upgrade_leagues, args=(app.state.app_state,), name="upgrade-leagues", daemon=True).start()
         yield
 
     # The interactive API docs (/docs, /openapi.json) map every route for an attacker: local dev only, off on the https site.

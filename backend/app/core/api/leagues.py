@@ -1,9 +1,12 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter
 from dataclasses import asdict
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -20,6 +23,7 @@ from .schemas import SLEEPER_ID, CreateLeague, KeeperEvaluateIn, KeeperHistoryIn
 
 MAX_LEAGUES = 10  # per non-admin account: each league is a file on the server's disk, so a script can't fill it up
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/leagues", tags=["leagues"])
 
 
@@ -241,6 +245,32 @@ def _roster_specs(positions: list[str]) -> tuple[list[RosterSlotSpec], list[str]
     return specs, unknown
 
 
+# Bump when the Sleeper import learns something new: every league linked to Sleeper is brought up to date once at the
+# next server start (upgrade_leagues), so leagues added before the change get it too. 1: missed shots / FTA / 3PA /
+# OREB / DREB / fouls in scoring, the auction budget, the waiver schedule (2026-11-30).
+SLEEPER_IMPORT_VERSION = 1
+RESYNC_FIELDS = ["scoring", "budget", "waivers"]
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def sleeper_waiver_schedule(settings: dict, tz: ZoneInfo, today: date | None = None) -> tuple[list[int], int] | None:
+    """(waiver days, Mon = 0, and hour) in the league's time zone from Sleeper's daily-waiver settings; None when daily
+    waivers are off or unreadable. daily_waivers_days holds one 2-bit group per weekday, Sunday in the lowest two bits up
+    to Monday in the highest, 1 = waivers run that day; daily_waivers_hour is the hour in Pacific time. Decoded 2026-11-30
+    from two leagues with known schedules: 5802 = Mon + Tue and 10917 = Sat + Sun, both at 0 = 2 AM Central (every
+    processed claim in both had a 00:00 PT timestamp)."""
+    mask, hour = settings.get("daily_waivers_days"), settings.get("daily_waivers_hour")
+    if not settings.get("daily_waivers") or mask is None or hour is None or not 0 <= int(hour) <= 23:
+        return None
+    days_pt = [6 - i for i in range(7) if (int(mask) >> (2 * i)) & 3 == 1]
+    if not days_pt:
+        return None
+    today = today or date.today()
+    monday = today - timedelta(days=today.weekday())   # this week, so daylight saving matches now
+    runs = [datetime.combine(monday + timedelta(days=d), time(int(hour)), PACIFIC).astimezone(tz) for d in days_pt]
+    return sorted({r.weekday() for r in runs}), runs[0].hour
+
+
 def _draft_budget(state: AppState, league) -> int | None:
     """The auction budget of the league's Sleeper draft (draft.settings.budget, 200 in a real league 2026-11-30); None
     for a snake draft or when it can't be read."""
@@ -273,6 +303,9 @@ def _diffs(session, league, mapping, budget: int | None = None) -> list[dict]:
                       "sleeper": {s.slot: s.count for s in specs}, "unknown_positions": unknown})
     if league.total_rosters and league.total_rosters != len(session.managers):
         diffs.append({"field": "num_managers", "current": len(session.managers), "sleeper": league.total_rosters})
+    waivers = sleeper_waiver_schedule(league.settings, ZoneInfo(current.timezone))
+    if waivers and waivers != (current.waiver_days, current.waiver_hour):
+        diffs.append({"field": "waivers", "current": [current.waiver_days, current.waiver_hour], "sleeper": list(waivers)})
     if budget and budget != current.budget_per_manager:
         diffs.append({"field": "budget_per_manager", "current": current.budget_per_manager, "sleeper": budget})
     max_keepers = league.settings.get("max_keepers")
@@ -311,6 +344,8 @@ def sleeper_apply(league_id: str, body: SleeperApplyIn, state: AppState = Depend
     session = _session(state, league_id)
     league = _sleeper_league(state, body.sleeper_league_id)
     new = _applied(session, league, body.sleeper_league_id, body.apply, _draft_budget(state, league) if "budget" in body.apply else None)
+    if set(RESYNC_FIELDS) <= set(body.apply):
+        new.sleeper_import_version = SLEEPER_IMPORT_VERSION
     try:
         state.replace_league_settings(league_id, new)
     except ValueError as exc:
@@ -348,6 +383,8 @@ def _applied(session, league, sleeper_league_id: str, fields: list[str], budget:
                     managers[0].is_user = True
             session.managers = managers
             session.draft.nomination_order = [m.manager_id for m in managers]
+        elif field == "waivers" and (waivers := sleeper_waiver_schedule(league.settings, ZoneInfo(new.timezone))):
+            new.waiver_days, new.waiver_hour = waivers
         elif field == "budget" and budget:
             new.budget_per_manager = budget
             if session.draft.status == "setup":
@@ -427,6 +464,34 @@ def sleeper_sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
             "changelog_new": new_log, "synced_at": details.get("pulled_at")}
 
 
+def upgrade_leagues(state: AppState) -> dict[str, list[str]]:
+    """Bring every Sleeper-linked league imported by an older SLEEPER_IMPORT_VERSION up to date: re-apply the
+    RESYNC_FIELDS from Sleeper (Sleeper's settings are the truth, as a pre-draft sync already treats them) and record the
+    version, so it happens once per league. A league Sleeper can't answer for stays as it is and is retried next start.
+    Returns league id -> what changed."""
+    done: dict[str, list[str]] = {}
+    for lid in state.leagues.list_ids():
+        try:
+            session = state.get_session(lid)
+            sid = session.league.sleeper_league_id
+            if not sid or session.league.sleeper_import_version >= SLEEPER_IMPORT_VERSION:
+                continue
+            league = state.platform.fetch_league(sid) if hasattr(state.platform, "fetch_league") else None
+            if league is None:
+                continue
+            budget = _draft_budget(state, league)
+            changes = [_describe(d) for d in _diffs(session, league, map_sleeper_scoring(league.scoring_settings), budget)
+                       if d["field"].startswith("scoring") or d["field"] in ("waivers", "budget_per_manager")]
+            new = _applied(session, league, sid, RESYNC_FIELDS, budget)
+            new.sleeper_import_version = SLEEPER_IMPORT_VERSION
+            state.replace_league_settings(lid, new)
+            done[lid] = changes
+            log.info("league %s brought up to Sleeper import v%s: %s", lid, SLEEPER_IMPORT_VERSION, "; ".join(changes) or "no changes")
+        except Exception:   # one bad league must not stop the others (or the server)
+            log.exception("upgrading league %s failed", lid)
+    return done
+
+
 def _describe(d: dict) -> str:
     """A one-line description of a settings difference for the activity log."""
     field, cur, new = d["field"], d["current"], d["sleeper"]
@@ -440,6 +505,14 @@ def _describe(d: dict) -> str:
         return f"scoring {field.rsplit('.', 1)[1]}: {cur:g} → {new:g}"
     if field == "keepers.max_per_manager":
         return f"keeper limit: {cur} → {new}"
+    if field == "waivers":
+        def days(w) -> str:
+            """[days, hour] as "Mon+Tue 2:00"."""
+            return "+".join("Mon Tue Wed Thu Fri Sat Sun".split()[d] for d in w[0]) + f" {w[1]}:00"
+
+        return f"waivers: {days(cur)} → {days(new)}"
+    if field == "budget_per_manager":
+        return f"auction budget: ${cur} → ${new}"
     return f"{field}: {cur} → {new}"
 
 
