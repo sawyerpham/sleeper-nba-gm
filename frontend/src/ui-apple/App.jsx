@@ -253,7 +253,7 @@ function AppleStandings({ data, onPick }) {
           <React.Fragment key={t.roster_id}>
             <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && i < cut ? "in" : ""} clickable`} onClick={() => onPick(t.roster_id)}>
               <b className="ap-st-rank">{i + 1}</b>
-              <TeamName t={t} size={32} record={false} mine={t.is_user} />
+              <TeamName t={t} size={32} rank={false} mine={t.is_user} />
               <span className="ap-st-rec"><strong>{t.wins}-{t.losses}{t.ties ? `-${t.ties}` : ""}</strong></span>
               <span className="ap-st-pts"><strong>{fp(t.fpts)}</strong>
                 {diff != null && <span className="small muted">PA {fp(t.fpts_against)}<b className={diff >= 0 ? "good-text" : "warn-text"}> {diff >= 0 ? "+" : "−"}{fp(Math.abs(diff))}</b></span>}</span>

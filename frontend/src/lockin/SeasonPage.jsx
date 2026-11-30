@@ -40,7 +40,7 @@ const useThin = () => useMedia("(max-width: 999px)");
 /** Phone width: matches the 699px breakpoint in ui-apple/apple.css. */
 const useMobile = () => useMedia("(max-width: 699px)");
 
-export function TeamName({ t, cls = "", size = 24, record = true, mine = false }) {
+export function TeamName({ t, cls = "", size = 24, record = true, rank = true, mine = false }) {
   const rec = record && t.wins != null;
   return (
     <span className={`team-name-tag ${mine ? "is-me" : ""}`}>
@@ -49,7 +49,7 @@ export function TeamName({ t, cls = "", size = 24, record = true, mine = false }
         <span className={cls}>{t.name}</span>
         {(rec || (t.user && t.user !== t.name)) && <span className="small muted team-sub">
           {t.user && t.user !== t.name && <span className="team-user">{t.user}</span>}
-          {rec && <span className="team-rec" data-testid="team-record">{t.wins}-{t.losses}{t.last === "W" && <span className="good-text"> ▲</span>}{t.last === "L" && <span className="warn-text"> ▼</span>}{t.rank != null && ` (#${t.rank})`}</span>}
+          {rec && <span className="team-rec" data-testid="team-record">{t.wins}-{t.losses}{t.last === "W" && <span className="good-text"> ▲</span>}{t.last === "L" && <span className="warn-text"> ▼</span>}{rank && t.rank != null && ` (#${t.rank})`}</span>}
         </span>}
       </span>
     </span>
