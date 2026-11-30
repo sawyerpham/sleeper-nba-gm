@@ -14,7 +14,7 @@ import os
 from typing import Literal
 
 import requests
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
 from pydantic import BaseModel, Field
 
 from .accounts import SESSION_TTL, UI_DEFAULTS, RateLimited
@@ -185,7 +185,7 @@ def banner(request: Request, user: dict = Depends(current_user)) -> dict:
 
 
 @router.post("/banner/{banner_id}/dismiss")
-def dismiss_banner(banner_id: int, request: Request, user: dict = Depends(current_user)) -> dict:
+def dismiss_banner(request: Request, banner_id: int = Path(ge=1, le=2**62), user: dict = Depends(current_user)) -> dict:
     """Hide that banner (and any older one) for this user."""
     get_state(request).accounts.dismiss_banner(user["id"], banner_id)
     return {"banner": None}
@@ -302,7 +302,7 @@ def admin_post_banner(body: BannerIn, request: Request) -> dict:
 
 
 @admin_router.delete("/banner/{banner_id}")
-def admin_delete_banner(banner_id: int, request: Request) -> dict:
+def admin_delete_banner(request: Request, banner_id: int = Path(ge=1, le=2**62)) -> dict:
     """Take a banner down for everyone."""
     accounts = get_state(request).accounts
     accounts.delete_banner(banner_id)

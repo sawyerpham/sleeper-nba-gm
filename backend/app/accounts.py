@@ -334,8 +334,10 @@ class Accounts:
         return dict(rows[0]) if rows else None
 
     def dismiss_banner(self, user_id: int, banner_id: int) -> None:
-        """Hide this banner (and every older one) for the user."""
-        self._q("UPDATE users SET banner_seen = MAX(banner_seen, ?) WHERE id = ?", banner_id, user_id)
+        """Hide this banner (and every older one) for the user; only a real banner meant for them, so a made-up id can't
+        silence banners that haven't been posted yet."""
+        self._q("""UPDATE users SET banner_seen = MAX(banner_seen, ?) WHERE id = ? AND EXISTS
+                   (SELECT 1 FROM banners WHERE id = ? AND (user_id IS NULL OR user_id = ?))""", banner_id, user_id, banner_id, user_id)
 
     def banners(self, limit: int = 10) -> list[dict]:
         """The latest banners for the admin panel, newest first: text, when, who to (None = everyone) and how many

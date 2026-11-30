@@ -418,3 +418,18 @@ def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):
                                                                                     ("Site update tonight", None, 1)]
     admin.delete(f"/api/admin/banner/{mine['id']}")
     assert fan.get("/api/auth/banner").json()["banner"] is None
+
+
+def test_a_made_up_banner_id_cannot_silence_banners(app):
+    """Security review 2026-11-30: dismissing an id that isn't a banner for you changes nothing (it used to hide every
+    banner posted later), and an id too big for the database is a 422, not a crash."""
+    fan, other = TestClient(app), TestClient(app)
+    sign_in(fan, "fan@test.local")
+    other_id = sign_in(other, "other@test.local")["id"]
+    accounts = app.state.app_state.accounts
+    assert fan.post("/api/auth/banner/999999/dismiss").status_code == 200
+    assert fan.post(f"/api/auth/banner/{2**70}/dismiss").status_code == 422
+    private = accounts.add_banner("only for other", other_id)
+    fan.post(f"/api/auth/banner/{private}/dismiss")   # someone else's banner: not yours to dismiss
+    public = accounts.add_banner("for everyone")
+    assert fan.get("/api/auth/banner").json()["banner"]["id"] == public

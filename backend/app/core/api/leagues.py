@@ -41,7 +41,8 @@ def own_id(state: AppState, wanted: str, user_id: int) -> str:
     return f"{wanted}-u{user_id}"
 
 
-SLEEPER_USERNAME = r"^[A-Za-z0-9_.-]{1,40}$"
+# Starts with a letter, digit or _ so "." / ".." can't walk the Sleeper URL (requests turns /v1/user/.. into /v1/).
+SLEEPER_USERNAME = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$"
 
 
 @router.get("/sleeper/find", dependencies=[Depends(limited("sleeper_find"))])
@@ -341,7 +342,7 @@ def _diffs(session, league, mapping, budget: int | None = None) -> list[dict]:
 
 
 @router.get("/{league_id}/sleeper/user")
-def sleeper_user(league_id: str, name: str = Query(..., pattern=r"^[A-Za-z0-9_.-]{1,40}$"), state: AppState = Depends(get_state)) -> dict:
+def sleeper_user(league_id: str, name: str = Query(..., pattern=SLEEPER_USERNAME), state: AppState = Depends(get_state)) -> dict:
     """Which of the league's managers a Sleeper username is (the import form takes a username or a display name, and
     the league's users list only has display names): {"manager_id"} or None."""
     session = _session(state, league_id)

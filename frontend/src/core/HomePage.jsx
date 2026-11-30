@@ -56,7 +56,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
       // The name is a display name (what the league's users list has) or a username (looked up on Sleeper).
       const managers = await api.get(`/leagues/${id}/managers`), name = username.trim();
       let me = (userId && managers.find((m) => m.sleeper_user_id === userId)) || managers.find((m) => m.name.toLowerCase() === name.toLowerCase());
-      if (!me && /^[A-Za-z0-9_.-]{1,40}$/.test(name)) {
+      if (!me && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/.test(name)) {
         const hit = (await api.get(`/leagues/${id}/sleeper/user?name=${encodeURIComponent(name)}`)).manager_id;
         me = managers.find((m) => m.manager_id === hit);
       }

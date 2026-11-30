@@ -536,3 +536,25 @@ def test_find_sleeper_leagues_by_username(pulled, monkeypatch):
     assert client.get("/api/leagues/sleeper/find", params={"username": "../user/1"}).status_code == 422 and "../user/1" not in asked
     codes = [client.get("/api/leagues/sleeper/find", params={"username": "fan"}).status_code for _ in range(20)]
     assert codes[-1] == 429
+
+
+def test_sleeper_username_cannot_walk_the_sleeper_url(pulled, monkeypatch):
+    """Security review 2026-11-30: "." / ".." are refused before reaching Sleeper (requests turns /v1/user/.. into /v1/),
+    and an odd Sleeper reply (not a user object, or a non-numeric id) is treated as no such user."""
+    from fastapi.testclient import TestClient
+
+    from nba_fantasy_shared.providers.sleeper_provider import SleeperProvider
+
+    from .conftest import sign_in
+
+    client, *_ = pulled
+    fresh = TestClient(client.app)   # its own lookup quota (other tests spend the shared client's)
+    sign_in(fresh, "walker@test.local")
+    for bad in (".", "..", "...", ".hidden"):
+        assert fresh.get("/api/leagues/sleeper/find", params={"username": bad}).status_code == 422, bad
+    p = SleeperProvider.__new__(SleeperProvider)
+    for reply in ([{"user_id": "1"}], {"user_id": "../league/1"}, {"user_id": None}, "<html>"):
+        p._get_json = lambda path, label, r=reply: r
+        assert p.fetch_user_id("fan") is None, reply
+    p._get_json = lambda path, label: {"user_id": "836054888193556480"}
+    assert p.fetch_user_id("fan") == "836054888193556480"
