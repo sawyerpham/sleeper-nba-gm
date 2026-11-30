@@ -89,7 +89,7 @@ def age_multiplier(age: float | None, ranking: RankingSettings) -> float:
 
 
 PROJECTION_KEYS = {"pts": "pts", "reb": "reb", "ast": "ast", "stl": "stl", "blk": "blk", "tov": "to",
-                   "fgm": "fgm", "fga": "fga", "ftm": "ftm", "fg3m": "tpm"}
+                   "fgm": "fgm", "fga": "fga", "ftm": "ftm", "fg3m": "tpm", "fta": "fta", "fg3a": "tpa", "pf": "pf"}   # no oreb / dreb in Sleeper's projections
 NO_HISTORY_CEILING_RATIO = 1.26
 
 

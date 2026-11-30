@@ -327,6 +327,11 @@ class SleeperProvider:
                 proj["owned"] = float((research.get(sid) or {}).get("owned") or 0.0)
         return out
 
+    def fetch_user_id(self, name: str) -> str | None:
+        """The Sleeper user id for a username (Sleeper's /user/<name> answers null for an unknown one)."""
+        data = self._get_json(f"user/{name}", f"Sleeper GET /user/{name}")
+        return str(data["user_id"]) if data and data.get("user_id") else None
+
     def fetch_league(self, sleeper_league_id: str) -> PlatformLeague | None:
         """Fetch a league document, cache it on disk, and normalise it; None when the league doesn't exist."""
         data = self._get_json(f"league/{sleeper_league_id}", f"Sleeper GET /league/{sleeper_league_id}")

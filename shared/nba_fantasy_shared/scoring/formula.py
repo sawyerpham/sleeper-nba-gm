@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..models.players import GameLine
-from ..models.scoring import BaseScoring, BonusRule, ScoringSettings
+from ..models.scoring import EXTRA_BASE, BaseScoring, BonusRule, ScoringSettings
 
 TRIPLE_DOUBLE_STATS: tuple[str, ...] = ("pts", "reb", "ast", "stl", "blk")
 
@@ -38,6 +38,7 @@ def base_points(line: GameLine, base: BaseScoring) -> float:
         + base.fga * line.fga
         + base.ftm * line.ftm
         + base.fg3m * line.fg3m
+        + sum(getattr(base, f) * (getattr(line, f, 0) or 0) for f in EXTRA_BASE if getattr(base, f))   # a projection may lack them
     )
 
 

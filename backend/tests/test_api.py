@@ -126,6 +126,10 @@ def test_create_list_get_delete_league(pulled):
     assert doc["league"]["roster_season"] == "2026-27" and doc["league"]["budget_per_manager"] == 200
     assert client.post("/api/leagues", json={"league_id": "tmp", "name": "dup"}).status_code == 409
     assert client.post("/api/leagues", json={"league_id": "bad id!", "name": "x"}).status_code == 400
+    west = client.post("/api/leagues", json={"league_id": "west", "name": "W", "timezone": "America/Los_Angeles"}).json()
+    odd = client.post("/api/leagues", json={"league_id": "odd", "name": "O", "timezone": "Mars/Olympus"}).json()
+    assert (west["league"]["timezone"], odd["league"]["timezone"]) == ("America/Los_Angeles", "America/Chicago")   # the browser's zone, if real
+    assert client.get("/api/leagues/west/sleeper/user", params={"name": "nobody"}).json() == {"manager_id": None}
     assert {row["league_id"] for row in client.get("/api/leagues").json()} >= {"tmp"}
     assert client.get("/api/leagues/tmp").json()["league"]["name"] == "Temp"
     assert client.delete("/api/leagues/tmp").status_code == 204

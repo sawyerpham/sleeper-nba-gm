@@ -23,6 +23,14 @@ class BaseScoring(BaseModel):
     fga: float = -0.1
     ftm: float = 0.05
     fg3m: float = 0.3
+    fta: float = 0.0
+    fg3a: float = 0.0
+    oreb: float = 0.0
+    dreb: float = 0.0
+    pf: float = 0.0
+
+
+EXTRA_BASE = ("fta", "fg3a", "oreb", "dreb", "pf")   # added 2026-11-30; left out of scoring_hash while 0 so old caches stay valid
 
 
 class BonusRule(BaseModel):
@@ -53,6 +61,7 @@ class ScoringSettings(BaseModel):
 
     def scoring_hash(self) -> str:
         """Stable hash of everything that affects fantasy-point values (not `source`)."""
-        payload = {"base": self.base.model_dump(), "bonuses": [b.model_dump() for b in self.bonuses]}
+        base = {k: v for k, v in self.base.model_dump().items() if k not in EXTRA_BASE or v}
+        payload = {"base": base, "bonuses": [b.model_dump() for b in self.bonuses]}
         raw = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]

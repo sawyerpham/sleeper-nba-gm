@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from nba_fantasy_shared.models.league import LeagueSettings, Manager, RosterSlotSpec
 from nba_fantasy_shared.models.players import SLOT_ACCEPTS
@@ -59,8 +59,11 @@ def create_league(body: CreateLeague, request: Request, state: AppState = Depend
     if body.settings is not None:
         league = body.settings.model_copy(update={"league_id": lid, "name": body.name})
     else:
-        league = LeagueSettings(league_id=lid, name=body.name,
-                                roster_season=state.roster_season, stats_season=state.stats_season)
+        base = {"league_id": lid, "name": body.name, "roster_season": state.roster_season, "stats_season": state.stats_season}
+        try:
+            league = LeagueSettings(**base, **({"timezone": body.timezone} if body.timezone else {}))
+        except ValueError:
+            league = LeagueSettings(**base)   # an unknown zone keeps the default
     try:
         session = state.create_league(league, body.managers)
     except FileExistsError:
@@ -265,6 +268,17 @@ def _diffs(session, league, mapping) -> list[dict]:
     if max_keepers is not None and int(max_keepers) != current.keeper.max_per_manager:
         diffs.append({"field": "keepers.max_per_manager", "current": current.keeper.max_per_manager, "sleeper": int(max_keepers)})
     return diffs
+
+
+@router.get("/{league_id}/sleeper/user")
+def sleeper_user(league_id: str, name: str = Query(..., pattern=r"^[A-Za-z0-9_.-]{1,40}$"), state: AppState = Depends(get_state)) -> dict:
+    """Which of the league's managers a Sleeper username is (the import form takes a username or a display name, and
+    the league's users list only has display names): {"manager_id"} or None."""
+    session = _session(state, league_id)
+    lookup = getattr(state.platform, "fetch_user_id", None)
+    uid = lookup(name) if lookup else None
+    m = next((m for m in session.managers if uid and m.sleeper_user_id == uid), None)
+    return {"manager_id": m.manager_id if m else None}
 
 
 @router.post("/{league_id}/sleeper/preview")

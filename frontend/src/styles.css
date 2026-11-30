@@ -1205,3 +1205,5 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   .activity-row { grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
   .activity-row > :last-child { grid-column: 1 / -1; }
 }
+.home-warn { flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--warn, #ff9500) 16%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warn, #ff9500) 45%, transparent); text-align: center; }

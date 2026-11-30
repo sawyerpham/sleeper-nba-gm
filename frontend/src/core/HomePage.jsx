@@ -4,6 +4,10 @@ import TeamMap from "./TeamMap.jsx";
 
 const APPLY = ["name", "scoring", "roster_slots", "num_managers", "keepers"];
 const sleeperId = (text) => (String(text).match(/\d{12,}/) || [])[0] || null;
+// Sleeper scoring the app can't count, in words (anything else unknown is listed by its Sleeper key).
+const UNSCORED = { dd: "double-doubles", qd: "quadruple-doubles", min: "minutes", tech: "technical fouls", tf: "technical fouls",
+  flagrant: "flagrant fouls", ff: "flagrant fouls", ejection: "ejections" };
+const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 
 /** Home: the team map; plus, until a league is connected, a Sleeper username + league import form. */
 export default function HomePage({ leagueId, setLeagueId, setTab }) {
@@ -11,6 +15,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
   const [league, setLeague] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [warn, setWarn] = useState(null);   // {id, list}: scoring the app can't count, shown before opening the league
 
   const connect = async () => {
     const sid = sleeperId(league);
@@ -20,18 +25,27 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
     try {
       let fresh = true, id;
       try {
-        id = (await api.post("/leagues", { league_id: want, name: `Sleeper ${sid}` })).league.league_id;
+        id = (await api.post("/leagues", { league_id: want, name: `Sleeper ${sid}`, timezone: browserZone() })).league.league_id;
       } catch (e) {
         if (!/already exists/.test(e.message)) throw e;
         fresh = false;
         // Already added: the server may have suffixed the id (-u<user id>) when someone else had it first.
         id = (await api.get("/leagues")).find((l) => l.league_id === want || l.league_id.startsWith(`${want}-u`))?.league_id || want;
       }
+      const map = (await api.post(`/leagues/${id}/sleeper/preview`, { sleeper_league_id: sid })).scoring_map;
+      const unscored = [...new Set([...Object.keys(map.unsupported_nonzero || {}), ...(map.unknown_keys || [])].map((k) => UNSCORED[k] || k))];
       await api.post(`/leagues/${id}/sleeper/apply`, { sleeper_league_id: sid, apply: fresh ? APPLY : APPLY.filter((f) => f !== "num_managers") });
       try { await api.post(`/leagues/${id}/sleeper/sync`); } catch { /* managers load on the next sync */ }
-      const me = (await api.get(`/leagues/${id}/managers`)).find((m) => m.name.toLowerCase() === username.trim().toLowerCase());
-      if (!me) return setError(`No manager named "${username.trim()}" in that league. Use your Sleeper display name.`);
+      // The name is a display name (what the league's users list has) or a username (looked up on Sleeper).
+      const managers = await api.get(`/leagues/${id}/managers`), name = username.trim();
+      let me = managers.find((m) => m.name.toLowerCase() === name.toLowerCase());
+      if (!me && /^[A-Za-z0-9_.-]{1,40}$/.test(name)) {
+        const hit = (await api.get(`/leagues/${id}/sleeper/user?name=${encodeURIComponent(name)}`)).manager_id;
+        me = managers.find((m) => m.manager_id === hit);
+      }
+      if (!me) return setError(`No manager "${name}" in that league. Use your Sleeper username or display name.`);
       if (!me.is_user) await api.patch(`/leagues/${id}/managers/${me.manager_id}`, { is_user: true });
+      if (unscored.length) return setWarn({ id, list: unscored });
       setLeagueId(id);
       setTab("standings");
     } catch (e) {
@@ -52,6 +66,12 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
             placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" data-testid="home-league" />
           <button className="primary" onClick={connect} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import">{busy ? "Importing…" : "Connect"}</button>
           {error && <div className="error">{error}</div>}
+          {warn && (
+            <div className="home-warn" role="alert" data-testid="home-scoring-warn">
+              <span>Your league also scores <strong>{warn.list.join(", ")}</strong>, which this app can't count yet, so its fantasy points will be a little off.</span>
+              <button className="primary" onClick={() => { setLeagueId(warn.id); setTab("standings"); }} data-testid="home-open-anyway">Open league</button>
+            </div>
+          )}
         </div>
       )}
       <TeamMap />

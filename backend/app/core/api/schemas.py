@@ -31,6 +31,7 @@ class CreateLeague(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     settings: LeagueSettings | None = None
     managers: list[Manager] | None = None
+    timezone: str | None = Field(None, max_length=64)   # the browser's zone at import; ignored when unknown
 
 
 class ManagerPatch(BaseModel):

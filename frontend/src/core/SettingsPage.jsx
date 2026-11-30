@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import useSaveShortcut from "../useSaveShortcut.js";
 
 const SLOT_TYPES = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL", "BN", "IR"];
-const BASE_KEYS = ["pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "ftm", "fg3m"];
+const BASE_KEYS = ["pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "ftm", "fta", "fg3m", "fg3a", "oreb", "dreb", "pf"];
 const INJURY_STATUSES = ["healthy", "day_to_day", "out_short_term", "out_long_term", "out_season"];
 const SLEEPER_RAW = ["DTD", "Out", "IR"];
 const STATS = ["pts", "reb", "ast", "stl", "blk"];
