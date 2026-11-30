@@ -30,7 +30,8 @@ LIMITS = {
     "login_email": [("email", 3, 15 * 60), ("ip", 10, 3600)],
     "tg_link": [("user_id", 5, 3600)],
     "tg_sent": [("user_id", 100, 24 * 3600)],
-    "sleeper_sync": [("user_id", 30, 3600)],   # each sync refetches from Sleeper; the season one empties the shared cache
+    "sleeper_sync": [("user_id", 30, 3600)],
+    "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues": 2 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
 UI_DEFAULTS = {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}   # display settings, per account (Settings > Appearance)
 EVENT_KEEP_DAYS = 90   # usage events (with their IPs) older than this are deleted by prune(), run with the daily backup

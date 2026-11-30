@@ -519,3 +519,20 @@ def test_leagues_from_an_older_import_are_upgraded_once(pulled, monkeypatch):
     assert "lg-old" in done and "lg-free" not in done and lg.sleeper_import_version == api_leagues.SLEEPER_IMPORT_VERSION
     assert (lg.waiver_days, lg.waiver_hour) == ([0, 1], 2) and any(c.startswith("waivers:") for c in done["lg-old"])
     assert api_leagues.upgrade_leagues(state) == {}
+
+
+def test_find_sleeper_leagues_by_username(pulled, monkeypatch):
+    """A Sleeper username lists that user's NBA leagues this season (name, id, size); an unknown user is a 404; a
+    malformed name never reaches Sleeper (422); odd league ids from Sleeper are dropped; it is rate limited."""
+    client, state, *_ = pulled
+    asked = []
+    monkeypatch.setattr(state.platform, "fetch_user_id", lambda name: asked.append(name) or ("77" if name == "fan" else None), raising=False)
+    monkeypatch.setattr(state.platform, "fetch_user_leagues", lambda uid, season: [
+        {"league_id": "1411463084496703488", "name": "decided ", "status": "in_season", "total_rosters": 12},
+        {"league_id": "../admin", "name": "x"}], raising=False)
+    r = client.get("/api/leagues/sleeper/find", params={"username": "fan"})
+    assert r.json() == {"user_id": "77", "leagues": [{"league_id": "1411463084496703488", "name": "decided ", "status": "in_season", "teams": 12}]}
+    assert client.get("/api/leagues/sleeper/find", params={"username": "nobody"}).status_code == 404
+    assert client.get("/api/leagues/sleeper/find", params={"username": "../user/1"}).status_code == 422 and "../user/1" not in asked
+    codes = [client.get("/api/leagues/sleeper/find", params={"username": "fan"}).status_code for _ in range(20)]
+    assert codes[-1] == 429

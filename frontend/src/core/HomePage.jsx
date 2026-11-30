@@ -9,16 +9,33 @@ const UNSCORED = { dd: "double-doubles", qd: "quadruple-doubles", min: "minutes"
   flagrant: "flagrant fouls", ff: "flagrant fouls", ejection: "ejections" };
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 
-/** Home: the team map; plus, until a league is connected, a Sleeper username + league import form. */
+/** Home: the team map; plus, until a league is connected, the import: a Sleeper username finds that user's NBA leagues
+ *  this season to pick from (or a pasted league ID / link). */
 export default function HomePage({ leagueId, setLeagueId, setTab }) {
   const [username, setUsername] = useState("");
   const [league, setLeague] = useState("");
+  const [found, setFound] = useState(null);   // {user_id, leagues}: the username's leagues
+  const [paste, setPaste] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [warn, setWarn] = useState(null);   // {id, list}: scoring the app can't count, shown before opening the league
 
-  const connect = async () => {
-    const sid = sleeperId(league);
+  const find = async () => {
+    const name = username.trim();
+    if (!name) return;
+    setBusy(true); setError(""); setFound(null);
+    try {
+      const r = await api.get(`/leagues/sleeper/find?username=${encodeURIComponent(name)}`);
+      setFound(r);
+      if (!r.leagues.length) setPaste(true);
+    } catch (e) {
+      setError(/not found|No Sleeper user|422/i.test(e.message) ? `No Sleeper user named "${name}". Check the spelling, or paste your league link.` : e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connect = async (sid = sleeperId(league), userId = found?.user_id) => {
     if (!sid) return setError("Paste your Sleeper league ID or its link (the long number in sleeper.com/leagues/…).");
     setBusy(true); setError("");
     const want = `sleeper-${sid}`;
@@ -38,7 +55,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
       try { await api.post(`/leagues/${id}/sleeper/sync`); } catch { /* managers load on the next sync */ }
       // The name is a display name (what the league's users list has) or a username (looked up on Sleeper).
       const managers = await api.get(`/leagues/${id}/managers`), name = username.trim();
-      let me = managers.find((m) => m.name.toLowerCase() === name.toLowerCase());
+      let me = (userId && managers.find((m) => m.sleeper_user_id === userId)) || managers.find((m) => m.name.toLowerCase() === name.toLowerCase());
       if (!me && /^[A-Za-z0-9_.-]{1,40}$/.test(name)) {
         const hit = (await api.get(`/leagues/${id}/sleeper/user?name=${encodeURIComponent(name)}`)).manager_id;
         me = managers.find((m) => m.manager_id === hit);
@@ -55,16 +72,31 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
     }
   };
 
-  const go = (e) => e.key === "Enter" && !busy && username.trim() && league.trim() && connect();
+  const go = (e) => e.key === "Enter" && !busy && username.trim() && (paste ? league.trim() && connect() : find());
   return (
     <div className="home" data-testid="home-page">
       {!leagueId && (
         <div className="home-import" data-testid="home-import-form">
-          <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} onKeyDown={go}
-            placeholder="Sleeper username" aria-label="Sleeper username" data-testid="home-username" />
-          <input type="text" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={go}
-            placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" data-testid="home-league" />
-          <button className="primary" onClick={connect} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import">{busy ? "Importing…" : "Connect"}</button>
+          <input type="text" value={username} onChange={(e) => { setUsername(e.target.value); setFound(null); }} onKeyDown={go}
+            placeholder="Sleeper username" aria-label="Sleeper username" autoComplete="username" data-testid="home-username" />
+          {paste && <input type="text" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={go}
+            placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" data-testid="home-league" />}
+          {paste
+            ? <button className="primary" onClick={() => connect()} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import">{busy ? "Importing…" : "Connect"}</button>
+            : <button className="primary" onClick={find} disabled={busy || !username.trim()} data-testid="home-find">{busy ? "Looking…" : "Find my leagues"}</button>}
+          {found?.leagues.length > 0 && (
+            <div className="home-leagues" data-testid="home-leagues">
+              <span className="small muted">Pick your league</span>
+              {found.leagues.map((l) => (
+                <button key={l.league_id} disabled={busy} onClick={() => connect(l.league_id, found.user_id)} data-testid={`home-league-${l.league_id}`}>
+                  <strong>{l.name || `League ${l.league_id}`}</strong><span className="small muted">{l.teams} teams{l.status === "in_season" ? " · in season" : ""}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {found && !found.leagues.length && <div className="small muted home-note">No NBA leagues this season for {username.trim()}. Paste your league link instead.</div>}
+          <button className="link small home-paste" onClick={() => setPaste(!paste)} data-testid="home-paste-toggle">
+            {paste ? "Find my leagues by username instead" : "Or paste a league ID or link"}</button>
           {error && <div className="error">{error}</div>}
           {warn && (
             <div className="home-warn" role="alert" data-testid="home-scoring-warn">

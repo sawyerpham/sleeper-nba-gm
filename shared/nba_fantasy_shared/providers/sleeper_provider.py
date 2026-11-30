@@ -332,6 +332,10 @@ class SleeperProvider:
         data = self._get_json(f"user/{name}", f"Sleeper GET /user/{name}")
         return str(data["user_id"]) if data and data.get("user_id") else None
 
+    def fetch_user_leagues(self, user_id: str, season: str) -> list[dict]:
+        """The NBA leagues a Sleeper user is in for a season ('2026'), as Sleeper's league documents."""
+        return self._get_json(f"user/{user_id}/leagues/nba/{season}", f"Sleeper GET /user/{user_id}/leagues/nba/{season}") or []
+
     def fetch_league(self, sleeper_league_id: str) -> PlatformLeague | None:
         """Fetch a league document, cache it on disk, and normalise it; None when the league doesn't exist."""
         data = self._get_json(f"league/{sleeper_league_id}", f"Sleeper GET /league/{sleeper_league_id}")

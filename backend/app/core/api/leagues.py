@@ -41,6 +41,32 @@ def own_id(state: AppState, wanted: str, user_id: int) -> str:
     return f"{wanted}-u{user_id}"
 
 
+SLEEPER_USERNAME = r"^[A-Za-z0-9_.-]{1,40}$"
+
+
+@router.get("/sleeper/find", dependencies=[Depends(limited("sleeper_find"))])
+def find_sleeper_leagues(username: str = Query(..., pattern=SLEEPER_USERNAME), state: AppState = Depends(get_state)) -> dict:
+    """The NBA leagues a Sleeper username is in this season, for Home's league picker: {user_id, leagues: [{league_id,
+    name, status, teams}]}; 404 for an unknown username. Public Sleeper data, the same any visitor of sleeper.com sees."""
+    from nba_fantasy_shared.providers.base import CallFailed
+
+    from ... import config
+
+    find_user, find_leagues = getattr(state.platform, "fetch_user_id", None), getattr(state.platform, "fetch_user_leagues", None)
+    if not find_user or not find_leagues:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper provider not configured")
+    try:
+        uid = find_user(username)
+        if not uid:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No Sleeper user named {username}")
+        docs = find_leagues(uid, config.DEFAULT_ROSTER_SEASON[:4])
+    except CallFailed as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sleeper unavailable, try again") from exc
+    leagues = [{"league_id": str(d["league_id"]), "name": str(d.get("name") or "")[:100], "status": d.get("status"),
+                "teams": d.get("total_rosters")} for d in docs if isinstance(d, dict) and re.fullmatch(r"\d{6,25}", str(d.get("league_id", "")))]
+    return {"user_id": uid, "leagues": leagues}
+
+
 @router.get("")
 def list_leagues(request: Request, state: AppState = Depends(get_state)) -> list[dict]:
     """List the signed-in user's leagues (id, name, status)."""
