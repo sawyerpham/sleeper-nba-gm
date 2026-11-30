@@ -81,6 +81,8 @@ export default function App({ user }) {
 
 function AppleSeason({ leagueId, leagueName, view, onWeek }) {
   const s = useSeason(leagueId, onWeek);
+  // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
+  useEffect(() => { if (view !== "week") s.clearMatchup(); }, [view]);
   const [focusRid, setFocusRid] = useState(null);
   const [pill, setPill] = useState(null);
   useEffect(() => {

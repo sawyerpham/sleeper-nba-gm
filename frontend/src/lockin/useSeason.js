@@ -50,7 +50,7 @@ export default function useSeason(leagueId, onWeek) {
   const openMatchup = (rid) => { setWeek(null); setMatchup({ rid }); close(); onWeek?.(); };
 
   return {
-    week, setWeek, data, plan, error, tick, syncing, sync, setLock, matchup, openMatchup,
+    week, setWeek, data, plan, error, tick, syncing, sync, setLock, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,
