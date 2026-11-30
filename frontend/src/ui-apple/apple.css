@@ -149,9 +149,9 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-widget .ap-num:not(.sm) { font-size: var(--fs-4xl); }
   /* Standings: two lines per team (team · record / points · last 5 · FAAB); the column header doesn't map, so it goes. */
   .ap .ap-st-head { display: none; }
-  .ap .ap-st-row { grid-template-columns: 26px minmax(0, 1fr) auto auto; grid-template-areas: "rank team team rec" "rank pts form faab"; gap: 4px 10px; padding: 10px 12px; }
-  .ap-st-row > :nth-child(1) { grid-area: rank; } .ap-st-row > :nth-child(2) { grid-area: team; min-width: 0; } .ap-st-row > :nth-child(3) { grid-area: rec; }
-  .ap-st-row > :nth-child(4) { grid-area: pts; } .ap-st-row > :nth-child(5) { grid-area: form; } .ap-st-row > :nth-child(6) { grid-area: faab; }
+  .ap .ap-st-row { grid-template-columns: 26px minmax(0, 1fr) auto auto; grid-template-areas: "rank team team team" "rank pts form faab"; gap: 4px 10px; padding: 10px 12px; }
+  .ap-st-row > :nth-child(1) { grid-area: rank; } .ap-st-row > :nth-child(2) { grid-area: team; min-width: 0; }
+  .ap-st-row > :nth-child(3) { grid-area: pts; } .ap-st-row > :nth-child(4) { grid-area: form; } .ap-st-row > :nth-child(5) { grid-area: faab; }
   .ap-st-pts { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
   .ap-st-form { gap: 4px; } .ap-st-form i { width: 9px; height: 9px; }
   main.ap-main, main.ap-main:not(:has(.ap-page)) { padding: calc(64px + env(safe-area-inset-top)) 0 0; }
@@ -179,15 +179,15 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap .team-ranks { gap: 18px; } .ap .team-ranks-row { font-size: var(--fs-sm); }
 .ap table.depth-grid td { padding-block: 6px; } .ap .dg-cell img { width: 28px; height: 28px; }
 .ap .news-wrap > .news-teams { order: 2; }
-.ap-st-head, .ap-st-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) 120px minmax(0, 1.2fr) 110px 64px; gap: 14px; align-items: center; padding: 10px 14px; }
+.ap-st-head, .ap-st-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.2fr) 110px 64px; gap: 14px; align-items: center; padding: 10px 14px; }
 .ap-st-head { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); padding-block: 4px; }
 .ap-st-row { border-radius: 4px; margin-top: 4px; background: var(--panel-2, transparent); }
 .ap-st-row.clickable { cursor: pointer; } .ap-st-row.clickable:hover { background: var(--hover); }
 .ap-st-row.in { box-shadow: inset 0 0 0 1px var(--border-inner); }
 .ap-st-row.me, .ap-st-row.me:hover { background: var(--primary-soft); }
 .ap-st-rank { font-size: var(--fs-2xl); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
-.ap-st-rec, .ap-st-pts { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ap-st-rec strong, .ap-st-pts strong { font-size: var(--fs-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ap-st-pts { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ap-st-pts strong { font-size: var(--fs-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ap-st-form { display: flex; gap: 6px; }
 .ap-st-form i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border); }
 .ap-st-form i.w { background: var(--ok); border-color: var(--ok); } .ap-st-form i.l { background: var(--danger); border-color: var(--danger); } .ap-st-form i.t { background: var(--muted); border-color: var(--muted); }

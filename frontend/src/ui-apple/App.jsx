@@ -246,7 +246,7 @@ function AppleStandings({ data, onPick }) {
   return (
     <div className="panel ap-st" data-testid="standings">
       <h3>Standings</h3>
-      <div className="ap-st-head"><span>#</span><span>Team</span><span>Record</span><span>Points</span><span>Last 5</span><span>FAAB</span></div>
+      <div className="ap-st-head"><span>#</span><span>Team</span><span>Points</span><span>Last 5</span><span>FAAB</span></div>
       {teams.map((t, i) => {
         const diff = t.fpts_against != null ? t.fpts - t.fpts_against : null;
         return (
@@ -254,7 +254,6 @@ function AppleStandings({ data, onPick }) {
             <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && i < cut ? "in" : ""} clickable`} onClick={() => onPick(t.roster_id)}>
               <b className="ap-st-rank">{i + 1}</b>
               <TeamName t={t} size={32} rank={false} mine={t.is_user} />
-              <span className="ap-st-rec"><strong>{t.wins}-{t.losses}{t.ties ? `-${t.ties}` : ""}</strong></span>
               <span className="ap-st-pts"><strong>{fp(t.fpts)}</strong>
                 {diff != null && <span className="small muted">PA {fp(t.fpts_against)}<b className={diff >= 0 ? "good-text" : "warn-text"}> {diff >= 0 ? "+" : "−"}{fp(Math.abs(diff))}</b></span>}</span>
               <span className="ap-st-form" title={t.results ? `Last ${Math.min(5, t.results.length)}: ${t.results.slice(-5).split("").join(" ")}` : ""}>

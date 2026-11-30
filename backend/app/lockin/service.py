@@ -565,7 +565,7 @@ GAME_MINUTES = 135
 
 def _team_tag(team: dict) -> dict:
     """A team's identity fields as the frontend's TeamName shows them."""
-    return {k: team.get(k) for k in ("roster_id", "name", "user", "avatar", "wins", "losses", "last", "rank")}
+    return {k: team.get(k) for k in ("roster_id", "name", "user", "avatar", "wins", "losses", "ties", "last", "rank")}
 
 
 def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict | None) -> dict:
