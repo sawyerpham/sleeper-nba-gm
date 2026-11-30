@@ -32,6 +32,15 @@ export function reseat(before, after, pos, positions, fixed = new Set()) {
   return out;
 }
 
+/** One swapSteps step in words, the lineup player first and the bench player second: "Swap Reaves (PG) for Harden".
+ *  Steps run in order on the lineup the earlier steps left, so a player an earlier step benched is the bench player
+ *  of a later one. Two starters trading slots: "Swap A (PG) and B (SG)". */
+export function swapText(s, name) {
+  if (s.from === "BN") return `Swap ${name(s.out)} (${s.to}) for ${name(s.in)}`;
+  if (s.to === "BN") return `Swap ${name(s.in)} (${s.from}) for ${name(s.out)}`;
+  return `Swap ${name(s.in)} (${s.from}) and ${name(s.out)} (${s.to})`;
+}
+
 export function swapSteps(before, after, pos, shownAfter = false) {
   const cur = { ...before }, steps = [];
   const open = (sid) => cur[sid] !== after[sid] && cur[sid] !== "IR" && after[sid] !== "IR";

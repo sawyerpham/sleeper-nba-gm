@@ -3,6 +3,7 @@ import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
 import { GamePanel, TeamPanel, bestLineup, watchTitle } from "./SeasonPage.jsx";
+import { swapText } from "./swaps.js";
 
 
 export function CurrentCard({ s, leagueId }) {
@@ -75,7 +76,7 @@ export function callsOf(data, plan) {
   const games = Object.fromEntries(Object.entries(data.players).map(([sid, p]) => [sid, p.games]));
   const name = (sid) => data.players[sid]?.name || sid;
   const swaps = bestLineup(plan, nowMs, data.roster_positions, false, games).pairs.map((p) => ({
-    key: `now-${p.n}`, kind: "swap", when: "now", title: `Swap ${name(p.in)} (${p.from}) and ${name(p.out)} (${p.to})`, sid: p.in, sid2: p.out, tone: "even",
+    key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sid: p.in, sid2: p.out, tone: "even",
   }));
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({

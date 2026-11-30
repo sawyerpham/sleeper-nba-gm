@@ -12,7 +12,7 @@ import { useWatch } from "../core/watch.js";
 import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
 import { fmt, setZone, timeOf, tipInfo } from "./tz.js";
-import { reseat, swapSteps } from "./swaps.js";
+import { reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
 import useBackdrop from "../core/useBackdrop.js";
@@ -589,7 +589,7 @@ function SwapArrows({ pairs, side, names, gutter = ARROW_GUTTER }) {
         const head = (y) => `${end - 6},${y - 5} ${end + 1},${y} ${end - 6},${y + 5}`;
         return (
           <g key={l.n} style={{ color }}>
-            <title>{`Swap ${names(l.in)} (${l.from}) and ${names(l.out)} (${l.to})`}</title>
+            <title>{swapText(l, names)}</title>
             <path d={d} className="swap-path" />
             <polygon points={head(l.y1)} fill="currentColor" />
             <polygon points={head(l.y2)} fill="currentColor" />
