@@ -239,6 +239,9 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
                       "fpts_against": round(s.get("fpts_against", 0) + s.get("fpts_against_decimal", 0) / 100, 2),
                       "faab_used": s.get("waiver_budget_used", 0),
                       "players": r.get("players") or [], "starters": r.get("starters") or [], "reserve": r.get("reserve") or []})
+    # League standing, in the standings table's order: wins, then points for.
+    for rank, t in enumerate(sorted(teams, key=lambda t: (-t["wins"], -t["fpts"])), 1):
+        t["rank"] = rank
 
     pairs: dict[int, list[dict]] = {}
     for m in matchups:
@@ -562,7 +565,7 @@ GAME_MINUTES = 135
 
 def _team_tag(team: dict) -> dict:
     """A team's identity fields as the frontend's TeamName shows them."""
-    return {k: team.get(k) for k in ("roster_id", "name", "user", "avatar", "wins", "losses", "last")}
+    return {k: team.get(k) for k in ("roster_id", "name", "user", "avatar", "wins", "losses", "last", "rank")}
 
 
 def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict | None) -> dict:
