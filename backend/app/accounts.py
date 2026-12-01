@@ -323,10 +323,13 @@ class Accounts:
 
     # --- admin stats ---
 
-    def add_banner(self, text: str, user_id: int | None = None) -> int:
-        """Post a site banner to everyone (user_id None) or one user; its id."""
+    def add_banners(self, text: str, user_ids: list[int] | None = None) -> list[int]:
+        """Post a site banner to everyone (user_ids None) or to each of the users; the new ids. One post shares one `at`,
+        which is how the admin list groups it and takes it down together."""
+        at = time.time()
         with self._lock:
-            return self._db.execute("INSERT INTO banners (at, text, user_id) VALUES (?, ?, ?)", (time.time(), text, user_id)).lastrowid
+            return [self._db.execute("INSERT INTO banners (at, text, user_id) VALUES (?, ?, ?)", (at, text, uid)).lastrowid
+                    for uid in (user_ids or [None])]
 
     def banner_for(self, user_id: int) -> dict | None:
         """The newest banner for this user (to everyone or to them) that they haven't dismissed, else None. Dismissing it
@@ -341,13 +344,15 @@ class Accounts:
         self._q("""UPDATE users SET banner_seen = MAX(banner_seen, ?) WHERE id = ? AND EXISTS
                    (SELECT 1 FROM banners WHERE id = ? AND (user_id IS NULL OR user_id = ?))""", banner_id, user_id, banner_id, user_id)
 
-    def banners(self, limit: int = 100) -> list[dict]:
-        """The latest banners for the admin panel, newest first: text, when, who to (None = everyone) and how many
-        of its recipients have dismissed it."""
-        return [dict(r) for r in self._q("""SELECT b.id, b.at, b.text, b.user_id, u.email AS to_email,
-                                              (SELECT COUNT(*) FROM users x WHERE x.banner_seen >= b.id
-                                               AND (b.user_id IS NULL OR x.id = b.user_id)) AS dismissed
-                                            FROM banners b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.id DESC LIMIT ?""", limit)]
+    def banners(self, limit: int = 20) -> list[dict]:
+        """The latest banner posts for the admin panel, newest first: text, when, whether it went to everyone, how many
+        users it was addressed to (and the address when just one) and how many have dismissed it."""
+        return [dict(r) for r in self._q("""SELECT MIN(b.id) AS id, b.at, b.text, b.user_id IS NULL AS everyone,
+                                              COUNT(*) AS recipients, MIN(u.email) AS to_email,
+                                              SUM((SELECT COUNT(*) FROM users x WHERE x.banner_seen >= b.id
+                                                   AND (b.user_id IS NULL OR x.id = b.user_id))) AS dismissed
+                                            FROM banners b LEFT JOIN users u ON u.id = b.user_id
+                                            GROUP BY b.at, b.text, b.user_id IS NULL ORDER BY id DESC LIMIT ?""", limit)]
 
     def sent_messages(self, user_id: int, limit: int = 50) -> list[dict]:
         """The latest Telegram messages sent to one user, newest first (text is None for ones sent before it was kept)."""
@@ -355,8 +360,16 @@ class Accounts:
                                          user_id, limit)]
 
     def delete_banner(self, banner_id: int) -> None:
-        """Take a banner down (nobody sees it any more)."""
-        self._q("DELETE FROM banners WHERE id = ?", banner_id)
+        """Take a banner post down for everyone it went to."""
+        self._q("DELETE FROM banners WHERE (at, text) = (SELECT at, text FROM banners WHERE id = ?)", banner_id)
+
+    def find_users(self, q: str, telegram_only: bool = False, limit: int = 20) -> list[dict]:
+        """Accounts whose email or Telegram name contains `q` (any case), by email; telegram_only keeps the ones a
+        Telegram message can reach. For the admin's recipient search."""
+        rows = self._q("""SELECT * FROM users WHERE (instr(lower(email), lower(?)) > 0 OR instr(lower(COALESCE(tg_name, '')), lower(?)) > 0)
+                          AND (? = 0 OR tg_chat_id IS NOT NULL) ORDER BY email""", q, q, int(telegram_only))
+        found = (self._user(r) for r in rows)
+        return [{"id": u["id"], "email": u["email"], "tg_name": u["tg_name"]} for u in found if u["telegram"] or not telegram_only][:limit]
 
     def stats(self) -> dict:
         """Counts for the admin panel: users, activity, leagues, Telegram, sign-ins and pushes, sign-ups per day for 14 days,

@@ -232,6 +232,10 @@ def test_admin_sends_a_telegram_message(app, monkeypatch):
     assert [m["text"] for m in log] == ["just you", "<b>Lineups lock</b> soon"]
     assert admin.get(f"/api/admin/sent/{plain_id}").json() == {"sent": []}
     assert fan.get(f"/api/admin/sent/{fan_id}").status_code == 403
+    find = lambda q, **p: [u["email"] for u in admin.get("/api/admin/users", params={"q": q, **p}).json()["users"]]
+    assert find("PLAIN") == ["plain@test.local"] and find("sam") == ["fan@test.local"]   # email, then Telegram name
+    assert find("test.local", telegram=True) == ["fan@test.local"]   # a plain user's leftover chat can't be picked
+    assert find("%") == [] and fan.get("/api/admin/users?q=a").status_code == 403
 
 
 def test_bot_token_format_is_checked_before_any_call(monkeypatch):
@@ -405,7 +409,7 @@ def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):
     shows only for them; taking one down hides it; only admins post."""
     fan, other, admin = TestClient(app), TestClient(app), TestClient(app)
     fan_id = sign_in(fan, "fan@test.local")["id"]
-    sign_in(other, "other@test.local")
+    other_id = sign_in(other, "other@test.local")["id"]
     sign_in(admin)
     assert fan.post("/api/admin/banner", json={"text": "hi"}).status_code == 403
     assert admin.post("/api/admin/banner", json={"text": "  "}).status_code == 400
@@ -422,6 +426,11 @@ def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):
                                                                                     ("Site update tonight", None, 1)]
     admin.delete(f"/api/admin/banner/{mine['ids'][0]}")
     assert fan.get("/api/auth/banner").json()["banner"] is None
+    both = admin.post("/api/admin/banner", json={"text": "Draft night", "user_ids": [fan_id, other_id]}).json()
+    post = both["banners"][0]
+    assert (post["recipients"], post["everyone"], len(both["banners"])) == (2, 0, 2)   # one line per post, not per person
+    left = admin.delete(f"/api/admin/banner/{post['id']}").json()["banners"]
+    assert [b["text"] for b in left] == ["Site update tonight"] and other.get("/api/auth/banner").json()["banner"]["id"] == first
 
 
 def test_a_made_up_banner_id_cannot_silence_banners(app):
@@ -433,7 +442,7 @@ def test_a_made_up_banner_id_cannot_silence_banners(app):
     accounts = app.state.app_state.accounts
     assert fan.post("/api/auth/banner/999999/dismiss").status_code == 200
     assert fan.post(f"/api/auth/banner/{2**70}/dismiss").status_code == 422
-    private = accounts.add_banner("only for other", other_id)
+    private = accounts.add_banners("only for other", [other_id])[0]
     fan.post(f"/api/auth/banner/{private}/dismiss")   # someone else's banner: not yours to dismiss
-    public = accounts.add_banner("for everyone")
+    public = accounts.add_banners("for everyone")[0]
     assert fan.get("/api/auth/banner").json()["banner"]["id"] == public

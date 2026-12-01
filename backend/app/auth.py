@@ -14,7 +14,7 @@ import os
 from typing import Literal
 
 import requests
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from .accounts import SESSION_TTL, UI_DEFAULTS, RateLimited
@@ -277,30 +277,36 @@ def admin_stats(request: Request) -> dict:
         u["leagues"] = [{"id": lid, "name": (info.get(lid) or {}).get("name"), "sleeper_id": (info.get(lid) or {}).get("sleeper_league_id"),
                          "season": (info.get(lid) or {}).get("roster_season")} for lid in u["leagues"]]
     return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
-            "banners": state.accounts.banners()}
+            "banners": state.accounts.banners(),
+            "telegram_recipients": len(state.accounts.telegram_recipients())}
 
 
 class BannerIn(BaseModel):
     """POST /admin/banner body: the text, and the users' ids (None = everyone)."""
     text: str = Field(min_length=1, max_length=500)
-    user_ids: list[int] | None = Field(None, min_length=1, max_length=100)
+    user_ids: list[int] | None = Field(None, min_length=1, max_length=1000)
 
 
 @admin_router.post("/banner")
 def admin_post_banner(body: BannerIn, request: Request) -> dict:
     """Post a banner across the top of the site for everyone or the chosen users, until they dismiss it (shown as plain
-    text). Each chosen user gets their own, so it can be taken down for one of them. 400 for a blank text, 404 (nothing
-    posted) for an unknown user."""
+    text). 400 for a blank text, 404 (nothing posted) for an unknown user."""
     accounts = get_state(request).accounts
     text = body.text.strip()
     if not text:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write a message first")
-    to = [None] if body.user_ids is None else list(dict.fromkeys(body.user_ids))
-    if any(uid is not None and (not 0 < uid < 2**62 or accounts.user(uid) is None) for uid in to):
+    to = None if body.user_ids is None else list(dict.fromkeys(body.user_ids))
+    if any(not 0 < uid < 2**62 or accounts.user(uid) is None for uid in to or []):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such user")
-    ids = [accounts.add_banner(text, uid) for uid in to]
+    ids = accounts.add_banners(text, to)
     log.info("%s posted banners %s to %s", request.state.user["email"], ids, body.user_ids or "everyone")
     return {"ids": ids, "banners": accounts.banners()}
+
+
+@admin_router.get("/users")
+def admin_find_users(request: Request, q: str = Query(min_length=1, max_length=100), telegram: bool = False) -> dict:
+    """Search accounts by email or Telegram name (first 20); `telegram` keeps only those a message can reach."""
+    return {"users": get_state(request).accounts.find_users(q.strip(), telegram)}
 
 
 @admin_router.get("/sent/{user_id}")
@@ -320,7 +326,7 @@ def admin_delete_banner(request: Request, banner_id: int = Path(ge=1, le=2**62))
 class TelegramMessageIn(BaseModel):
     """POST /admin/telegram/send body: the text, and the users' ids (None = everyone with Telegram linked)."""
     text: str = Field(min_length=1, max_length=2000)
-    user_ids: list[int] | None = Field(None, min_length=1, max_length=100)
+    user_ids: list[int] | None = Field(None, min_length=1, max_length=1000)
 
 
 @admin_router.post("/telegram/send")

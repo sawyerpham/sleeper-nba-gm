@@ -44,28 +44,64 @@ function BotSettings() {
   );
 }
 
-/** Checkboxes for who gets a message: `value` null is everyone, else the chosen user ids. */
-function UserPicker({ label, users, value, onChange, testid }) {
-  const toggle = (id, on) => onChange(on ? [...(value || []), id] : value.filter((x) => x !== id));
+/** Type to search accounts (email or Telegram name) and click one, or press Enter for the first. */
+function UserSearch({ telegram, exclude = [], onPick, label, testid }) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    if (!q.trim()) return undefined;
+    let live = true;
+    const t = setTimeout(() => api.get(`/admin/users?q=${encodeURIComponent(q.trim())}${telegram ? "&telegram=true" : ""}`)
+      .then((r) => { if (live) setFound({ q, users: r.users }); }).catch(() => {}), 200);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, telegram]);
+  const hits = q.trim() && found?.q === q ? found.users.filter((u) => !exclude.includes(u.id)) : null;
+  const pick = (u) => { onPick(u); setQ(""); };
   return (
-    <fieldset className="ap-admin-pick" data-testid={testid}>
-      <legend className="sr-only">{label}</legend>
-      <label><input type="checkbox" checked={value === null} onChange={(e) => onChange(e.target.checked ? null : [])} /> Everyone ({users.length})</label>
-      {users.map((u) => (
-        <label key={u.id}><input type="checkbox" checked={!!value?.includes(u.id)} onChange={(e) => toggle(u.id, e.target.checked)} /> {u.email}</label>
-      ))}
-    </fieldset>
+    <div className="ap-admin-search">
+      <input type="search" value={q} placeholder={label} aria-label={label} maxLength={100} data-testid={testid}
+        onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits?.length) pick(hits[0]); } }} />
+      {hits && (
+        <ul>{hits.length ? hits.map((u) => (
+          <li key={u.id}><button type="button" onClick={() => pick(u)}>{u.email}{u.tg_name && <span className="small muted"> {u.tg_name}</span>}</button></li>
+        )) : <li className="small muted">No match</li>}</ul>
+      )}
+    </div>
   );
 }
 
-/** Who a picker's value means, for the confirm box. */
-const chosen = (users, value) => (value === null ? `all ${users.length} users` : users.filter((u) => value.includes(u.id)).map((u) => u.email).join(", "));
+/** A chosen account as a tag; hovering strikes it through and shows an x, clicking removes it. */
+function Tag({ user, onRemove }) {
+  return (
+    <button type="button" className="ap-admin-tag" onClick={onRemove} aria-label={`Remove ${user.email}`} title="Remove">
+      <span>{user.email}</span><b aria-hidden="true">×</b>
+    </button>
+  );
+}
+
+/** Who gets a message: `value` null is everyone, else the chosen accounts (none chosen sends to nobody). */
+function Recipients({ total, telegram, value, onChange, testid }) {
+  const list = value || [];
+  return (
+    <div className="ap-admin-to" data-testid={testid}>
+      <label><input type="checkbox" checked={value === null} onChange={(e) => onChange(e.target.checked ? null : [])} /> Everyone ({total})</label>
+      <UserSearch telegram={telegram} exclude={list.map((u) => u.id)} onPick={(u) => onChange([...list, u])} label="Search to add people" testid={`${testid}-search`} />
+      {list.length > 0 && (
+        <div className="ap-admin-tags">{list.map((u) => <Tag key={u.id} user={u} onRemove={() => onChange(list.filter((x) => x.id !== u.id))} />)}</div>
+      )}
+    </div>
+  );
+}
+
+/** Who a Recipients value means, for the confirm box. */
+const chosen = (total, value) => (value === null ? `all ${total} users` : value.length > 5 ? `${value.length} users` : value.map((u) => u.email).join(", "));
 
 /** The last 50 Telegram messages sent to a chosen manager. `refresh` changes when new ones may have gone out. */
-function SentMessages({ users, refresh }) {
-  const [id, setId] = useState("");
+function SentMessages({ refresh }) {
+  const [user, setUser] = useState(null);
   const [got, setGot] = useState(null);
   const [error, setError] = useState("");
+  const id = user?.id;
   useEffect(() => {
     if (!id) return undefined;
     let live = true;
@@ -73,14 +109,12 @@ function SentMessages({ users, refresh }) {
       .catch((e) => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [id, refresh]);
-  const sent = got?.id === id ? got.sent : null;
+  const sent = id && got?.id === id ? got.sent : null;
   return (
     <section className="panel" data-testid="admin-sent">
       <h3>Telegram messages sent <span className="small muted">last 50 for one manager, newest first</span></h3>
-      <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Manager" data-testid="admin-sent-user">
-        <option value="">Select a manager</option>
-        {users.map((u) => <option key={u.id} value={u.id}>{u.email}{u.tg_name ? ` (${u.tg_name})` : ""}</option>)}
-      </select>
+      <UserSearch onPick={setUser} label="Search for a manager" testid="admin-sent-search" />
+      {user && <div className="ap-admin-tags"><Tag user={user} onRemove={() => setUser(null)} /></div>}
       {error && <p className="small error">{error}</p>}
       {sent && (!sent.length ? <p className="muted">Nothing sent to them yet.</p> : (
         <ul className="ap-admin-sent">{sent.map((m, i) => (
@@ -93,18 +127,17 @@ function SentMessages({ users, refresh }) {
 }
 
 /** Send a Telegram message from the bot to every linked user (premium and up) or the chosen ones. */
-function SendTelegram({ users }) {
-  const linked = users.filter((u) => u.telegram && u.role !== "user");
+function SendTelegram({ total }) {
   const [to, setTo] = useState(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const send = async (e) => {
     e.preventDefault();
-    if (!window.confirm(`Send this to ${chosen(linked, to)}?`)) return;
+    if (!window.confirm(`Send this to ${chosen(total, to)}?`)) return;
     setBusy(true); setMsg("");
     try {
-      const r = await api.post("/admin/telegram/send", { text, user_ids: to });
+      const r = await api.post("/admin/telegram/send", { text, user_ids: to && to.map((u) => u.id) });
       setMsg(`Sent to ${r.sent} of ${r.of}.`);
       if (r.sent) setText("");
     } catch (err) {
@@ -116,9 +149,9 @@ function SendTelegram({ users }) {
   return (
     <section className="panel" data-testid="admin-send">
       <h3>Send on Telegram</h3>
-      {!linked.length ? <p className="muted">Nobody has Telegram linked yet.</p> : (
+      {!total ? <p className="muted">Nobody has Telegram linked yet.</p> : (
         <form className="ap-admin-send" onSubmit={send}>
-          <UserPicker label="Send to" users={linked} value={to} onChange={setTo} testid="admin-send-to" />
+          <Recipients total={total} telegram value={to} onChange={setTo} testid="admin-send-to" />
           <textarea rows={3} maxLength={2000} placeholder="Message" aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-send-text" />
           <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-send-go">{busy ? "Sending…" : "Send"}</button>
         </form>
@@ -130,17 +163,17 @@ function SendTelegram({ users }) {
 
 /** Post a banner across the top of the site for everyone or chosen users (they see it until they dismiss it), and the
  *  latest banners with how many people dismissed each and a button to take one down. */
-function SiteBannerForm({ users, banners, onChange }) {
+function SiteBannerForm({ total, banners, onChange }) {
   const [to, setTo] = useState(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const post = async (e) => {
     e.preventDefault();
-    if (!window.confirm(`Show this banner to ${chosen(users, to)}?`)) return;
+    if (!window.confirm(`Show this banner to ${chosen(total, to)}?`)) return;
     setBusy(true); setMsg("");
     try {
-      const r = await api.post("/admin/banner", { text, user_ids: to });
+      const r = await api.post("/admin/banner", { text, user_ids: to && to.map((u) => u.id) });
       onChange(r.banners); setText(""); setMsg("Posted.");
     } catch (err) {
       setMsg(err.message);
@@ -153,14 +186,14 @@ function SiteBannerForm({ users, banners, onChange }) {
     <section className="panel" data-testid="admin-banner">
       <h3>Site banner <span className="small muted">shown at the top of the site until dismissed</span></h3>
       <form className="ap-admin-send" onSubmit={post}>
-        <UserPicker label="Show to" users={users} value={to} onChange={setTo} testid="admin-banner-to" />
+        <Recipients total={total} value={to} onChange={setTo} testid="admin-banner-to" />
         <textarea rows={2} maxLength={500} placeholder="Message" aria-label="Banner message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-banner-text" />
         <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-banner-go">{busy ? "Posting…" : "Post banner"}</button>
       </form>
       {msg && <p className="small" role="status">{msg}</p>}
       {banners?.length > 0 && (
         <ul className="ap-admin-banners">{banners.map((b) => (
-          <li key={b.id}><span>{b.text} <span className="small muted">· {b.to_email || "everyone"} · {when(b.at)} · {b.dismissed} dismissed</span></span>
+          <li key={b.id}><span>{b.text} <span className="small muted">· {b.everyone ? "everyone" : b.recipients > 1 ? `${b.recipients} people` : b.to_email} · {when(b.at)} · {b.dismissed} dismissed</span></span>
             <button className="small" onClick={() => remove(b)} data-testid={`admin-banner-del-${b.id}`}>Take down</button></li>
         ))}</ul>
       )}
@@ -235,9 +268,9 @@ export default function AdminPage({ onPoolChanged }) {
             </table>
           </section>
         )}
-        {st && <SentMessages users={st.recent} refresh={st.sent_7d} />}
-        {st && <SendTelegram users={st.recent} />}
-        {st && <SiteBannerForm users={st.recent} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} />}
+        {st && <SentMessages refresh={st.sent_7d} />}
+        {st && <SendTelegram total={st.telegram_recipients} />}
+        {st && <SiteBannerForm total={st.users} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} />}
         <BotSettings />
         <DataPage onPoolChanged={onPoolChanged} />
       </div>

@@ -235,8 +235,17 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-banner-x { flex: none; padding: 4px; border: 0; background: none; color: var(--muted); }
 .ap-admin-sent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }
 .ap-admin-sent li { display: flex; flex-direction: column; white-space: pre-line; overflow-wrap: anywhere; }
-.ap-admin-pick { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
-.ap-admin-pick input { width: auto; margin-right: 4px; }
+.ap-admin-to, .ap-admin-search { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
+.ap-admin-to input[type="checkbox"] { width: auto; margin-right: 4px; }
+.ap-admin-search ul { margin: 0; padding: 4px; list-style: none; max-height: 200px; overflow-y: auto; border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 8px; }
+.ap-admin-search li button { width: 100%; text-align: left; background: none; border: 0; overflow-wrap: anywhere; }
+.ap-admin-search li button:hover, .ap-admin-search li button:focus-visible { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.ap-admin-tags { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow-y: auto; margin: 4px 0; }
+.ap-admin-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ap-admin-tag b { visibility: hidden; }
+.ap-admin-tag:hover span, .ap-admin-tag:focus-visible span { text-decoration: line-through; }
+.ap-admin-tag:hover b, .ap-admin-tag:focus-visible b { visibility: visible; }
+@media (hover: none) { .ap-admin-tag b { visibility: visible; } }
 .ap-admin-leagues { display: flex; flex-direction: column; gap: 2px; }
 .ap-admin-banners { max-height: 240px; overflow-y: auto; margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ap-admin-banners li { display: flex; align-items: baseline; gap: 10px; }
