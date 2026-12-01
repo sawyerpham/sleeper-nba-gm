@@ -228,6 +228,8 @@ def test_admin_sends_a_telegram_message(app, monkeypatch):
     assert sent == [(7, "<b>Lineups lock</b> soon")]
     assert admin.post("/api/admin/telegram/send", json={"text": "x", "user_id": plain_id}).status_code == 404
     assert admin.post("/api/admin/telegram/send", json={"text": "just you", "user_id": fan_id}).json() == {"sent": 1, "of": 1}
+    log = admin.get("/api/admin/stats").json()["sent"]
+    assert [(m["email"], m["text"]) for m in log] == [("fan@test.local", "just you"), ("fan@test.local", "<b>Lineups lock</b> soon")]
 
 
 def test_bot_token_format_is_checked_before_any_call(monkeypatch):

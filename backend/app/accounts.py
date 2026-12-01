@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT 
   last_seen REAL, prefs TEXT, tg_chat_id INTEGER UNIQUE, tg_name TEXT);
 CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, email TEXT, user_id INTEGER, expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS leagues (league_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS events (at REAL NOT NULL, kind TEXT NOT NULL, user_id INTEGER, email TEXT, ip TEXT);
+CREATE TABLE IF NOT EXISTS events (at REAL NOT NULL, kind TEXT NOT NULL, user_id INTEGER, email TEXT, ip TEXT, text TEXT);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS banners (id INTEGER PRIMARY KEY, at REAL NOT NULL, text TEXT NOT NULL, user_id INTEGER);
 CREATE INDEX IF NOT EXISTS events_kind_at ON events (kind, at);
@@ -94,6 +94,8 @@ class Accounts:
                              ("banner_seen", "INTEGER NOT NULL DEFAULT 0")):
                 if col not in cols:
                     self._db.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+            if "text" not in {r[1] for r in self._db.execute("PRAGMA table_info(events)")}:
+                self._db.execute("ALTER TABLE events ADD COLUMN text TEXT")
 
     def _q(self, sql: str, *args) -> list[sqlite3.Row]:
         """Run one statement and return its rows."""
@@ -107,9 +109,9 @@ class Accounts:
 
     # --- usage events and rate limits ---
 
-    def log(self, kind: str, user_id: int | None = None, email: str | None = None, ip: str | None = None) -> None:
-        """Record one usage event (the admin stats and the rate limits count these)."""
-        self._q("INSERT INTO events (at, kind, user_id, email, ip) VALUES (?, ?, ?, ?, ?)", time.time(), kind, user_id, email, ip)
+    def log(self, kind: str, user_id: int | None = None, email: str | None = None, ip: str | None = None, text: str | None = None) -> None:
+        """Record one usage event (the admin stats and the rate limits count these); `text` is a sent Telegram message."""
+        self._q("INSERT INTO events (at, kind, user_id, email, ip, text) VALUES (?, ?, ?, ?, ?, ?)", time.time(), kind, user_id, email, ip, text)
 
     def check_limit(self, kind: str, **keys) -> None:
         """RateLimited when an event of `kind` would go over one of its LIMITS for the given keys (email / ip / user_id)."""
@@ -346,6 +348,11 @@ class Accounts:
                                               (SELECT COUNT(*) FROM users x WHERE x.banner_seen >= b.id
                                                AND (b.user_id IS NULL OR x.id = b.user_id)) AS dismissed
                                             FROM banners b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.id DESC LIMIT ?""", limit)]
+
+    def sent_messages(self, limit: int = 50) -> list[dict]:
+        """The latest Telegram messages sent to users, newest first (text is None for ones sent before it was kept)."""
+        return [dict(r) for r in self._q("""SELECT e.at, e.text, u.email FROM events e LEFT JOIN users u ON u.id = e.user_id
+                                            WHERE e.kind = 'tg_sent' ORDER BY e.at DESC LIMIT ?""", limit)]
 
     def delete_banner(self, banner_id: int) -> None:
         """Take a banner down (nobody sees it any more)."""

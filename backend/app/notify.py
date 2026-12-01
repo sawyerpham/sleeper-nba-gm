@@ -129,7 +129,7 @@ def send(text: str, chat_id: int | None, accounts=None) -> bool:
             return False
         r.raise_for_status()
         if accounts is not None:
-            accounts.log("tg_sent", user_id=uid)
+            accounts.log("tg_sent", user_id=uid, text=text)
         return True
     except requests.RequestException as exc:
         log.warning("telegram send failed: %s", _redact(exc))

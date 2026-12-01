@@ -277,7 +277,7 @@ def admin_stats(request: Request) -> dict:
         u["leagues"] = [{"id": lid, "name": (info.get(lid) or {}).get("name"), "sleeper_id": (info.get(lid) or {}).get("sleeper_league_id"),
                          "season": (info.get(lid) or {}).get("roster_season")} for lid in u["leagues"]]
     return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
-            "banners": state.accounts.banners()}
+            "banners": state.accounts.banners(), "sent": state.accounts.sent_messages()}
 
 
 class BannerIn(BaseModel):

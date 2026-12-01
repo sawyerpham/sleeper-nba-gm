@@ -194,6 +194,17 @@ export default function AdminPage({ onPoolChanged }) {
             </table>
           </section>
         )}
+        {st && (
+          <section className="panel" data-testid="admin-sent">
+            <h3>Telegram messages sent <span className="small muted">last 50, newest first</span></h3>
+            {!st.sent.length ? <p className="muted">Nothing sent yet.</p> : (
+              <ul className="ap-admin-sent">{st.sent.map((m, i) => (
+                <li key={i}><span className="small muted">{m.email || "unlinked chat"} · {when(m.at)}</span>
+                  <span className={m.text ? undefined : "muted"}>{m.text || "Text not saved (sent before this was added)"}</span></li>
+              ))}</ul>
+            )}
+          </section>
+        )}
         {st && <SendTelegram users={st.recent} />}
         {st && <SiteBannerForm users={st.recent} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} />}
         <BotSettings />

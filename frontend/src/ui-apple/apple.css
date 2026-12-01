@@ -233,6 +233,8 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   background: color-mix(in srgb, var(--primary) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
 .ap-banner > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .ap-banner-x { flex: none; padding: 4px; border: 0; background: none; color: var(--muted); }
+.ap-admin-sent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }
+.ap-admin-sent li { display: flex; flex-direction: column; white-space: pre-line; overflow-wrap: anywhere; }
 .ap-admin-leagues { display: flex; flex-direction: column; gap: 2px; }
 .ap-admin-banners { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ap-admin-banners li { display: flex; align-items: baseline; gap: 10px; }
