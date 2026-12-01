@@ -277,28 +277,36 @@ def admin_stats(request: Request) -> dict:
         u["leagues"] = [{"id": lid, "name": (info.get(lid) or {}).get("name"), "sleeper_id": (info.get(lid) or {}).get("sleeper_league_id"),
                          "season": (info.get(lid) or {}).get("roster_season")} for lid in u["leagues"]]
     return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
-            "banners": state.accounts.banners(), "sent": state.accounts.sent_messages()}
+            "banners": state.accounts.banners()}
 
 
 class BannerIn(BaseModel):
-    """POST /admin/banner body: the text, and one user's id (None = everyone)."""
+    """POST /admin/banner body: the text, and the users' ids (None = everyone)."""
     text: str = Field(min_length=1, max_length=500)
-    user_id: int | None = None
+    user_ids: list[int] | None = Field(None, min_length=1, max_length=100)
 
 
 @admin_router.post("/banner")
 def admin_post_banner(body: BannerIn, request: Request) -> dict:
-    """Post a banner across the top of the site for everyone or one user, until they dismiss it (shown as plain text).
-    400 for a blank text, 404 for an unknown user."""
+    """Post a banner across the top of the site for everyone or the chosen users, until they dismiss it (shown as plain
+    text). Each chosen user gets their own, so it can be taken down for one of them. 400 for a blank text, 404 (nothing
+    posted) for an unknown user."""
     accounts = get_state(request).accounts
     text = body.text.strip()
     if not text:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write a message first")
-    if body.user_id is not None and accounts.user(body.user_id) is None:
+    to = [None] if body.user_ids is None else list(dict.fromkeys(body.user_ids))
+    if any(uid is not None and (not 0 < uid < 2**62 or accounts.user(uid) is None) for uid in to):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such user")
-    bid = accounts.add_banner(text, body.user_id)
-    log.info("%s posted banner %s to %s", request.state.user["email"], bid, body.user_id or "everyone")
-    return {"id": bid, "banners": accounts.banners()}
+    ids = [accounts.add_banner(text, uid) for uid in to]
+    log.info("%s posted banners %s to %s", request.state.user["email"], ids, body.user_ids or "everyone")
+    return {"ids": ids, "banners": accounts.banners()}
+
+
+@admin_router.get("/sent/{user_id}")
+def admin_sent(request: Request, user_id: int = Path(ge=1, le=2**62)) -> dict:
+    """The last 50 Telegram messages sent to one user."""
+    return {"sent": get_state(request).accounts.sent_messages(user_id)}
 
 
 @admin_router.delete("/banner/{banner_id}")
@@ -310,24 +318,25 @@ def admin_delete_banner(request: Request, banner_id: int = Path(ge=1, le=2**62))
 
 
 class TelegramMessageIn(BaseModel):
-    """POST /admin/telegram/send body: the text, and one user's id (None = everyone with Telegram linked)."""
+    """POST /admin/telegram/send body: the text, and the users' ids (None = everyone with Telegram linked)."""
     text: str = Field(min_length=1, max_length=2000)
-    user_id: int | None = None
+    user_ids: list[int] | None = Field(None, min_length=1, max_length=100)
 
 
 @admin_router.post("/telegram/send")
 def admin_send_telegram(body: TelegramMessageIn, request: Request) -> dict:
-    """Send a message from the bot to one linked user or all of them (sent as plain text, so nothing in it is markup).
-    400 without a bot or a blank text, 404 when that user has no linked chat."""
+    """Send a message from the bot to the chosen linked users or all of them (sent as plain text, so nothing in it is
+    markup). 400 without a bot or a blank text, 404 (nothing sent) when a chosen user has no linked chat."""
     from . import notify
 
     accounts = get_state(request).accounts
     text = body.text.strip()
     if not notify.configured() or not text:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No bot set" if text else "Write a message first")
-    to = [u for u in accounts.telegram_recipients() if body.user_id is None or u["id"] == body.user_id]
-    if body.user_id is not None and not to:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That user has no linked Telegram")
+    ids = None if body.user_ids is None else set(body.user_ids)
+    to = [u for u in accounts.telegram_recipients() if ids is None or u["id"] in ids]
+    if ids is not None and len(to) < len(ids):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Someone chosen has no linked Telegram")
     sent = sum(notify.send(text, u["tg_chat_id"], accounts) for u in to)
     log.info("%s sent a Telegram message to %s of %s", request.state.user["email"], sent, len(to))
     return {"sent": sent, "of": len(to)}

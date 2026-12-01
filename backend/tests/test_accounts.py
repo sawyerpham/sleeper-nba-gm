@@ -226,10 +226,12 @@ def test_admin_sends_a_telegram_message(app, monkeypatch):
     assert admin.post("/api/admin/telegram/send", json={"text": "  "}).status_code == 400
     assert admin.post("/api/admin/telegram/send", json={"text": "<b>Lineups lock</b> soon"}).json() == {"sent": 1, "of": 1}
     assert sent == [(7, "<b>Lineups lock</b> soon")]
-    assert admin.post("/api/admin/telegram/send", json={"text": "x", "user_id": plain_id}).status_code == 404
-    assert admin.post("/api/admin/telegram/send", json={"text": "just you", "user_id": fan_id}).json() == {"sent": 1, "of": 1}
-    log = admin.get("/api/admin/stats").json()["sent"]
-    assert [(m["email"], m["text"]) for m in log] == [("fan@test.local", "just you"), ("fan@test.local", "<b>Lineups lock</b> soon")]
+    assert admin.post("/api/admin/telegram/send", json={"text": "x", "user_ids": [fan_id, plain_id]}).status_code == 404
+    assert admin.post("/api/admin/telegram/send", json={"text": "just you", "user_ids": [fan_id]}).json() == {"sent": 1, "of": 1}
+    log = admin.get(f"/api/admin/sent/{fan_id}").json()["sent"]
+    assert [m["text"] for m in log] == ["just you", "<b>Lineups lock</b> soon"]
+    assert admin.get(f"/api/admin/sent/{plain_id}").json() == {"sent": []}
+    assert fan.get(f"/api/admin/sent/{fan_id}").status_code == 403
 
 
 def test_bot_token_format_is_checked_before_any_call(monkeypatch):
@@ -407,18 +409,18 @@ def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):
     sign_in(admin)
     assert fan.post("/api/admin/banner", json={"text": "hi"}).status_code == 403
     assert admin.post("/api/admin/banner", json={"text": "  "}).status_code == 400
-    assert admin.post("/api/admin/banner", json={"text": "hi", "user_id": 999}).status_code == 404
-    first = admin.post("/api/admin/banner", json={"text": "Site update tonight"}).json()["id"]
+    assert admin.post("/api/admin/banner", json={"text": "hi", "user_ids": [fan_id, 999]}).status_code == 404
+    first = admin.post("/api/admin/banner", json={"text": "Site update tonight"}).json()["ids"][0]
     assert fan.get("/api/auth/banner").json()["banner"]["text"] == "Site update tonight"
     fan.post(f"/api/auth/banner/{first}/dismiss")
     assert fan.get("/api/auth/banner").json()["banner"] is None
     assert other.get("/api/auth/banner").json()["banner"]["id"] == first
-    mine = admin.post("/api/admin/banner", json={"text": "Your trial ends", "user_id": fan_id}).json()
+    mine = admin.post("/api/admin/banner", json={"text": "Your trial ends", "user_ids": [fan_id, fan_id]}).json()
     assert fan.get("/api/auth/banner").json()["banner"]["text"] == "Your trial ends"
     assert other.get("/api/auth/banner").json()["banner"]["id"] == first
     assert [(b["text"], b["to_email"], b["dismissed"]) for b in mine["banners"]] == [("Your trial ends", "fan@test.local", 0),
                                                                                     ("Site update tonight", None, 1)]
-    admin.delete(f"/api/admin/banner/{mine['id']}")
+    admin.delete(f"/api/admin/banner/{mine['ids'][0]}")
     assert fan.get("/api/auth/banner").json()["banner"] is None
 
 

@@ -235,8 +235,10 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-banner-x { flex: none; padding: 4px; border: 0; background: none; color: var(--muted); }
 .ap-admin-sent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }
 .ap-admin-sent li { display: flex; flex-direction: column; white-space: pre-line; overflow-wrap: anywhere; }
+.ap-admin-pick { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
+.ap-admin-pick input { width: auto; margin-right: 4px; }
 .ap-admin-leagues { display: flex; flex-direction: column; gap: 2px; }
-.ap-admin-banners { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ap-admin-banners { max-height: 240px; overflow-y: auto; margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ap-admin-banners li { display: flex; align-items: baseline; gap: 10px; }
 .ap-admin-banners li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* Telegram lead-time boxes inside the notification lines. */

@@ -341,7 +341,7 @@ class Accounts:
         self._q("""UPDATE users SET banner_seen = MAX(banner_seen, ?) WHERE id = ? AND EXISTS
                    (SELECT 1 FROM banners WHERE id = ? AND (user_id IS NULL OR user_id = ?))""", banner_id, user_id, banner_id, user_id)
 
-    def banners(self, limit: int = 10) -> list[dict]:
+    def banners(self, limit: int = 100) -> list[dict]:
         """The latest banners for the admin panel, newest first: text, when, who to (None = everyone) and how many
         of its recipients have dismissed it."""
         return [dict(r) for r in self._q("""SELECT b.id, b.at, b.text, b.user_id, u.email AS to_email,
@@ -349,10 +349,10 @@ class Accounts:
                                                AND (b.user_id IS NULL OR x.id = b.user_id)) AS dismissed
                                             FROM banners b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.id DESC LIMIT ?""", limit)]
 
-    def sent_messages(self, limit: int = 50) -> list[dict]:
-        """The latest Telegram messages sent to users, newest first (text is None for ones sent before it was kept)."""
-        return [dict(r) for r in self._q("""SELECT e.at, e.text, u.email FROM events e LEFT JOIN users u ON u.id = e.user_id
-                                            WHERE e.kind = 'tg_sent' ORDER BY e.at DESC LIMIT ?""", limit)]
+    def sent_messages(self, user_id: int, limit: int = 50) -> list[dict]:
+        """The latest Telegram messages sent to one user, newest first (text is None for ones sent before it was kept)."""
+        return [dict(r) for r in self._q("SELECT at, text FROM events WHERE kind = 'tg_sent' AND user_id = ? ORDER BY at DESC LIMIT ?",
+                                         user_id, limit)]
 
     def delete_banner(self, banner_id: int) -> None:
         """Take a banner down (nobody sees it any more)."""
