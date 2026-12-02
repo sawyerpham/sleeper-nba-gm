@@ -112,6 +112,43 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
     return fetch
 
 
+_final: dict[str, Any] = {}
+STATS_SETTLE_DAYS = 2   # the NBA's stat corrections land within a couple of days of a game
+
+
+def fetch_final(fetch: Fetch, url: str, ttl: int, final: Callable[[Any], bool]) -> Any:
+    """`url`'s answer from disk once it is final, else fetched (cached `ttl`) and saved for good when final(answer):
+    a finished draft, a finished week's transactions, a week's box scores STATS_SETTLE_DAYS after it ended (~1.7 MB a
+    week, ~40 MB a season). Kept in cache/sleeper_final/ across restarts."""
+    if url in _final:
+        return _final[url]
+    rel = f"cache/sleeper_final/{hashlib.sha1(url.encode()).hexdigest()}.json"
+    if DATA_STORE.exists(rel):
+        _final[url] = DATA_STORE.read_json(rel)
+        return _final[url]
+    data = fetch(url, ttl)
+    if data is not None and final(data):
+        DATA_STORE.write_json(rel, data, indent=None)
+        _final[url] = data
+    return data
+
+
+def _week_ended_days(fetch: Fetch, year: str, week: int) -> int | None:
+    """Days since the last game date of `week` (from the season schedule), None when the week is unknown."""
+    dates = week_dates(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []).get(week)
+    return (today_ct() - date.fromisoformat(dates[-1])).days if dates else None
+
+
+def week_stats(fetch: Fetch, year: str, week: int, live: bool) -> list[dict]:
+    """Sleeper's per-game box scores of one week: every LIVE_TTL for the week being played, else every DAY_TTL until
+    STATS_SETTLE_DAYS after the week ended, then read once and kept."""
+    url = f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular"
+    if live:
+        return fetch(url, LIVE_TTL) or []
+    ended = _week_ended_days(fetch, year, week)
+    return fetch_final(fetch, url, DAY_TTL, lambda _: ended is not None and ended >= STATS_SETTLE_DAYS) or []
+
+
 def today_ct(tz: ZoneInfo = CT) -> date:
     """Today's date in the given time zone."""
     return datetime.now(tz).date()
@@ -257,7 +294,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(16) as pool:
         days = {d: pool.submit(espn_day_safe, fetch, d, today) for d in dates}
-        for url, ttl in ((f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", WEEK_TTL),
+        for url, ttl in ((f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", INJURY_TTL),
                          (f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular", LIVE_TTL),
                          (f"{SLEEPER}/v1/league/{lid}", WEEK_TTL), (f"{SLEEPER}/v1/league/{lid}/rosters", LIVE_TTL),
                          (f"{SLEEPER}/v1/league/{lid}/users", WEEK_TTL), (f"{SLEEPER}/v1/league/{lid}/matchups/{week}", LIVE_TTL)):
@@ -265,25 +302,15 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     tips = {d: f.result() if f.result() is not None else sleeper_day(schedule, d) for d, f in days.items()}
 
     proj, stats, injury, injury_tags = {}, {}, {}, {}
-    for e in fetch(f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", WEEK_TTL) or []:
+    # The projections' player objects carry Sleeper's live injury tags (checked 2026-12-02: every hurt player in
+    # /players/nba is there, with today's GTDs), so they are the injury feed too, at INJURY_TTL.
+    for e in fetch(f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", INJURY_TTL) or []:
         proj[(str(e["player_id"]), e["date"])] = e.get("stats") or {}
         pl = e.get("player") or {}
         if pl.get("injury_status"):
             note = " - ".join(x for x in (pl.get("injury_body_part"), pl.get("injury_notes")) if x)
             injury[str(e["player_id"])] = (SLEEPER_INJURY.get(pl["injury_status"], "day_to_day"), f"{pl['injury_status']}: {note}".rstrip(": "))
             injury_tags[str(e["player_id"])] = pl["injury_status"]
-    live = fetch(SLEEPER_PLAYERS, INJURY_TTL) or {}
-    for sid in {k[0] for k in proj}:
-        pl = live.get(sid)
-        if pl is None:
-            continue
-        if pl.get("injury_status"):
-            note = " - ".join(x for x in (pl.get("injury_body_part"), pl.get("injury_notes")) if x)
-            injury[sid] = (SLEEPER_INJURY.get(pl["injury_status"], "day_to_day"), f"{pl['injury_status']}: {note}".rstrip(": "))
-            injury_tags[sid] = pl["injury_status"]
-        else:
-            injury.pop(sid, None)
-            injury_tags.pop(sid, None)
     for e in fetch(f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular", LIVE_TTL) or []:
         stats[(str(e["player_id"]), e["date"])] = e.get("stats") or {}
 
@@ -427,7 +454,7 @@ def team_stat_rows(fetch: Fetch, year: str) -> tuple[list[dict], set[str]]:
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
     last = max((int(g["week"]) for g in schedule if g.get("status") == "complete"), default=0)
     rows = [e for w in range(1, last + 1)
-            for e in fetch(f"{SLEEPER}/stats/nba/{year}/{w}?season_type=regular", LIVE_TTL if w == last else DAY_TTL) or []]
+            for e in week_stats(fetch, year, w, w == last)]
     return rows, done
 
 
@@ -875,8 +902,7 @@ def _player_out(q, locks: dict) -> dict:
             "lock_at": q.lock_at, "x_final": q.x_final}
 
 
-SLEEPER_PLAYERS = SLEEPER + "/v1/players/nba"
-INJURY_TTL = 10 * 60
+INJURY_TTL = 10 * 60   # this week's projections, the injury feed: Sleeper's CDN refreshes them every 10 min (max-age=600)
 OUT_TAGS = {"Out", "IR", "Sus", "Doubtful"}
 
 
@@ -884,16 +910,30 @@ def sleeper_injuries(fetch: Fetch) -> dict[str, dict]:
     """Every NBA player Sleeper tags as hurt right now: sleeper id -> {sid, name, team, pos, status, group, body, note,
     starter (first on Sleeper's depth chart at his spot)}.
     group "out" (Out, IR, suspended, doubtful) or "q" (questionable / game-time / day-to-day). Colours the depth
-    charts' names and fills the Team card's Injuries tab and the News tab's teams report; {} if Sleeper fails."""
+    charts' names and fills the Team card's Injuries tab and the News tab's teams report; {} if Sleeper fails.
+    Tags come from this week's projections (the week view's cached copy, INJURY_TTL); depth order, which they lack, from
+    the /players/nba copy the provider keeps on disk (refreshed at most once a day, as Sleeper asks)."""
     try:
-        feed = fetch(SLEEPER_PLAYERS, INJURY_TTL) or {}
+        state = fetch(f"{SLEEPER}/v1/state/nba", WEEK_TTL) or {}
+        rows = fetch(f"{SLEEPER}/projections/nba/{state['season']}/{state['week']}?season_type=regular", INJURY_TTL) or []
     except Exception:
         return {}
+    feed = {str(e["player_id"]): e.get("player") or {} for e in rows}
+    depth = _depth_orders(fetch)
     return {sid: {"sid": sid, "name": p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(),
                   "team": p["team"], "pos": p.get("fantasy_positions") or [], "status": p["injury_status"],
                   "group": "out" if p["injury_status"] in OUT_TAGS else "q",
-                  "body": p.get("injury_body_part"), "note": p.get("injury_notes"), "starter": p.get("depth_chart_order") == 1}
+                  "body": p.get("injury_body_part"), "note": p.get("injury_notes"), "starter": depth.get(sid) == 1}
             for sid, p in feed.items() if p.get("injury_status") and p.get("team")}
+
+
+def _depth_orders(fetch: Fetch) -> dict[str, int]:
+    """sleeper id -> depth chart order, from the provider's once-a-day /players/nba copy ({} without one)."""
+    try:
+        payload = fetch.platform.load_players_payload()[0]
+    except Exception:
+        return {}
+    return {sid: p["depth_chart_order"] for sid, p in payload.items() if p.get("depth_chart_order")}
 
 
 def injury_report(hurt: dict[str, dict]) -> list[dict]:
@@ -1133,20 +1173,27 @@ def trending(fetch: Fetch) -> list[str]:
     return out
 
 
+def draft_picks(fetch: Fetch, draft_id: str) -> tuple[dict, list[dict]]:
+    """A Sleeper draft and its picks: re-read every DAY_TTL until Sleeper calls it complete, then read once and kept."""
+    done = lambda d: isinstance(d, dict) and d.get("status") == "complete"
+    draft = fetch_final(fetch, f"{SLEEPER}/v1/draft/{draft_id}", DAY_TTL, done) or {}
+    return draft, fetch_final(fetch, f"{SLEEPER}/v1/draft/{draft_id}/picks", DAY_TTL, lambda _: done(draft)) or []
+
+
 def _last_season_draft(fetch: Fetch, prev_lid: str | None, sid: str) -> list[dict]:
     """His pick in the previous season's draft of this league (Sleeper's previous_league_id): price, team, draft date."""
     if not prev_lid:
         return []
     prev = fetch(f"{SLEEPER}/v1/league/{prev_lid}", WEEK_TTL) or {}
     draft_id = prev.get("draft_id")
-    pk = next((p for p in (fetch(f"{SLEEPER}/v1/draft/{draft_id}/picks", WEEK_TTL) or []) if p.get("player_id") == sid), None) if draft_id else None
+    pk = next((p for p in draft_picks(fetch, draft_id)[1] if p.get("player_id") == sid), None) if draft_id else None
     if not pk:
         return []
     users = {u["user_id"]: u.get("display_name") for u in fetch(f"{SLEEPER}/v1/league/{prev_lid}/users", WEEK_TTL) or []}
     owner = {r["roster_id"]: users.get(r.get("owner_id")) for r in fetch(f"{SLEEPER}/v1/league/{prev_lid}/rosters", WEEK_TTL) or []}
     amount = (pk.get("metadata") or {}).get("amount")
     return [{"kind": "drafted", "team": owner.get(pk.get("roster_id")), "price": int(amount) if amount else None,
-             "when": (fetch(f"{SLEEPER}/v1/draft/{draft_id}", WEEK_TTL) or {}).get("start_time"), "season": prev.get("season")}]
+             "when": draft_picks(fetch, draft_id)[0].get("start_time"), "season": prev.get("season")}]
 
 
 def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
@@ -1157,8 +1204,9 @@ def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
     out = []
     league = fetch(f"{SLEEPER}/v1/league/{lid}", WEEK_TTL) or {}
     draft_id = league.get("draft_id")
-    drafted_at = (fetch(f"{SLEEPER}/v1/draft/{draft_id}", DAY_TTL) or {}).get("start_time") if draft_id else None
-    for pk in (fetch(f"{SLEEPER}/v1/draft/{draft_id}/picks", DAY_TTL) or []) if draft_id else []:
+    draft, picks = draft_picks(fetch, draft_id) if draft_id else ({}, [])
+    drafted_at = draft.get("start_time")
+    for pk in picks:
         if pk.get("player_id") == sid:
             amount = (pk.get("metadata") or {}).get("amount")
             if pk.get("is_keeper"):
@@ -1167,7 +1215,12 @@ def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
                         "price": int(amount) if amount else None, "when": drafted_at})
     moves = []
     for w in range(1, view["week"] + 1):
-        moves += fetch(f"{SLEEPER}/v1/league/{lid}/transactions/{w}", LIVE_TTL if w == view["week"] else DAY_TTL) or []
+        url = f"{SLEEPER}/v1/league/{lid}/transactions/{w}"
+        if w == view["week"]:
+            moves += fetch(url, LIVE_TTL) or []
+            continue
+        over = (_week_ended_days(fetch, session.league.roster_season.split("-")[0], w) or 0) >= 1
+        moves += fetch_final(fetch, url, DAY_TTL, lambda ts: over and not any(t.get("status") == "pending" for t in ts)) or []
     for t in sorted(moves, key=lambda t: t.get("status_updated") or 0):
         adds, drops = t.get("adds") or {}, t.get("drops") or {}
         if t.get("status") != "complete" or sid not in adds and sid not in drops:
@@ -1239,8 +1292,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
 
     year, log = session.league.roster_season.split("-")[0], []
     for w in range(view["week"], 0, -1):
-        ttl = LIVE_TTL if w == view["week"] else DAY_TTL
-        rows = [e for e in fetch(f"{SLEEPER}/stats/nba/{year}/{w}?season_type=regular", ttl) or []
+        rows = [e for e in week_stats(fetch, year, w, w == view["week"])
                 if str(e.get("player_id")) == sid and (e.get("stats") or {}).get("sp")]
         for e in sorted(rows, key=lambda e: e["date"], reverse=True):
             st = e["stats"]
@@ -1254,7 +1306,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
     team_abbr = me.get("team") or rec.team_abbr
     played, season_rows = {}, []
     for w in range(1, view["week"] + 1):
-        rows = fetch(f"{SLEEPER}/stats/nba/{year}/{w}?season_type=regular", LIVE_TTL if w == view["week"] else DAY_TTL) or []
+        rows = week_stats(fetch, year, w, w == view["week"])
         season_rows += rows
         for e in rows:
             if str(e.get("player_id")) == sid and (e.get("stats") or {}).get("sp"):
@@ -1377,7 +1429,7 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
                   key=lambda x: -(x[1].get("owned") or 0))[:WAIVER_SHOW]
     rows = {r.player_id: r for r in session.rank([], [pid for pid, _ in free])}
     stat_rows = [e for w in range(1, week + 1)
-                 for e in fetch(f"{SLEEPER}/stats/nba/{year}/{w}?season_type=regular", LIVE_TTL if w == week else DAY_TTL) or []]
+                 for e in week_stats(fetch, year, w, w == week)]
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
     avg = season_averages(stat_rows, {rows[pid].sleeper_id for pid, _ in free if pid in rows}, done, session.league.scoring)
     out = []

@@ -359,17 +359,28 @@ def test_game_card_shows_both_teams_before_the_tip_with_their_ranks(fixture_worl
 
 def test_sleeper_injuries_tag_every_hurt_player_red_or_yellow():
     """Sleeper injuries tag every hurt player red or yellow."""
+    from types import SimpleNamespace
+
     from app.lockin.service import sleeper_injuries
 
-    feed = {"1": {"full_name": "Zach Edey", "team": "MEM", "injury_status": "Out", "injury_body_part": "Ankle"},
-            "2": {"full_name": "Cedric Coward", "team": "MEM", "injury_status": "GTD", "injury_body_part": "Wrist"},
-            "3": {"full_name": "Healthy Guy", "team": "MEM", "injury_status": None},
-            "4": {"full_name": "Free Agent", "team": None, "injury_status": "Out"},
-            "5": {"full_name": "Long Term", "team": "BKN", "injury_status": "IR"}}
-    hurt = sleeper_injuries(lambda url, ttl: feed)
+    players = {"1": {"first_name": "Zach", "last_name": "Edey", "team": "MEM", "injury_status": "Out", "injury_body_part": "Ankle"},
+               "2": {"first_name": "Cedric", "last_name": "Coward", "team": "MEM", "injury_status": "GTD", "injury_body_part": "Wrist"},
+               "3": {"first_name": "Healthy", "last_name": "Guy", "team": "MEM", "injury_status": None},
+               "4": {"first_name": "Free", "last_name": "Agent", "team": None, "injury_status": "Out"},
+               "5": {"first_name": "Long", "last_name": "Term", "team": "BKN", "injury_status": "IR"}}
+    rows = [{"player_id": sid, "date": "2026-12-02", "player": p} for sid, p in players.items()]
+    calls = []
+
+    def fetch(url, ttl):
+        calls.append(url)
+        return {"season": "2026", "week": 7} if url.endswith("/v1/state/nba") else rows if "/projections/nba/2026/7?" in url else None
+    fetch.platform = SimpleNamespace(load_players_payload=lambda: ({"1": {"depth_chart_order": 1}, "2": {"depth_chart_order": 2}}, True, None))
+    hurt = sleeper_injuries(fetch)
     assert set(hurt) == {"1", "2", "5"}
     assert (hurt["1"]["group"], hurt["2"]["group"], hurt["5"]["group"]) == ("out", "q", "out")
-    assert hurt["1"]["body"] == "Ankle" and hurt["2"]["team"] == "MEM"
+    assert hurt["1"]["body"] == "Ankle" and hurt["2"]["team"] == "MEM" and hurt["1"]["name"] == "Zach Edey"
+    assert (hurt["1"]["starter"], hurt["2"]["starter"]) == (True, False)
+    assert not any("/v1/players/nba" in u for u in calls)   # the 2.5 MB list is Sleeper's once-a-day call, never this one
     assert sleeper_injuries(lambda url, ttl: (_ for _ in ()).throw(OSError("down"))) == {}
 
 
@@ -560,3 +571,31 @@ def test_a_league_url_sleeper_suddenly_404s_keeps_its_last_good_answer_across_re
     monkeypatch.setattr(service, "_cache", {})   # a restart
     answers["status"] = 404
     assert fetch(league, 0) == [{"roster_id": 1, "matchup_id": 3}] and fetch(other, 0) is None
+
+
+def test_settled_weeks_and_finished_drafts_are_read_once_and_kept(monkeypatch):
+    """A week's box scores are kept STATS_SETTLE_DAYS after it ended (not before); a draft once Sleeper calls it complete."""
+    from app.lockin import service
+
+    schedule = [{"date": "2026-11-29", "week": 6}, {"date": "2026-11-30", "week": 7}]
+    draft = {"status": "drafting"}
+    calls = []
+
+    def fetch(url, ttl):
+        calls.append(url)
+        return schedule if "/schedule/" in url else draft if url.endswith("/draft/D") else [{"player_id": "1"}]
+    stats = lambda: [u for u in calls if "/stats/" in u]
+    monkeypatch.setattr(service, "today_ct", lambda tz=None: date(2026, 11, 30))   # 1 day after week 6: not settled
+    service.week_stats(fetch, "2026", 6, live=False)
+    service.week_stats(fetch, "2026", 6, live=False)
+    assert len(stats()) == 2
+    monkeypatch.setattr(service, "today_ct", lambda tz=None: date(2026, 12, 1))    # 2 days after: read once, then kept
+    service.week_stats(fetch, "2026", 6, live=False)
+    monkeypatch.setattr(service, "_final", {})                                     # a restart
+    assert service.week_stats(fetch, "2026", 6, live=False) == [{"player_id": "1"}] and len(stats()) == 3
+
+    service.draft_picks(fetch, "D")
+    draft["status"] = "complete"
+    service.draft_picks(fetch, "D")
+    service.draft_picks(fetch, "D")
+    assert sum(u.endswith("/draft/D") for u in calls) == 2

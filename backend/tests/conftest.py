@@ -8,13 +8,14 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 @pytest.fixture(autouse=True)
 def _espn_days_in_tmp(tmp_path, monkeypatch):
-    """Keep what service saves on disk (finished ESPN days, last good Sleeper league answers) out of the real data dir,
+    """Keep what service saves on disk (finished ESPN days, last good and final Sleeper answers) out of the real data dir,
     and start every test with none."""
     from app.lockin import service
     from nba_fantasy_shared.storage.json_store import JsonStore
 
     monkeypatch.setattr(service, "DATA_STORE", JsonStore(tmp_path))
     monkeypatch.setattr(service, "_days", None)
+    monkeypatch.setattr(service, "_final", {})
 
 
 @pytest.fixture(scope="session")
