@@ -5,6 +5,9 @@ export const timeOf = (iso) => (iso ? fmt(iso, { hour: "numeric", minute: "2-dig
 export const tzAbbr = (ms = Date.now()) =>
   new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" }).formatToParts(ms).find((p) => p.type === "timeZoneName")?.value || "";
 
+/** Today as YYYY-MM-DD in the league's zone (matches game dates). */
+export const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: zone });
+
 const dayKey = (ms) => fmt(ms, { year: "numeric", month: "numeric", day: "numeric" });
 /** A tip time as the game popup says it: minutes to go, "18h 27m" (or "Tips soon"), and "Tomorrow, 5:00 PM". */
 export const tipInfo = (tip) => {

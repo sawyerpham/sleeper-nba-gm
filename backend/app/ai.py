@@ -297,7 +297,7 @@ def nba_data(fetch, store, today: str) -> dict:
     from .lockin.service import espn_injuries
 
     try:
-        arts = (fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50", 3600) or {}).get("articles", [])
+        arts = (fetch("https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50", 3600) or {}).get("articles", [])
     except Exception:
         arts = []
     since = (datetime.fromisoformat(today) - timedelta(days=3)).date().isoformat()

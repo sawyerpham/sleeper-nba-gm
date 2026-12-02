@@ -56,6 +56,27 @@ def test_week_view_joins_schedule_projections_scores_and_tips(fixture_world):
         season.RETIRED.discard("999")
 
 
+def test_week_view_still_loads_when_espn_refuses_us(fixture_world):
+    """ESPN blocking the server (403 since 2026-12-02) leaves games without tips: earlier days finished, the rest to come."""
+    s = make_session(fixture_world, sleeper_league_id="L1")
+    s.players[JOKIC] = s.players[JOKIC].model_copy(update={"sleeper_id": "999", "team_abbr": "DEN"})
+    s.managers[0] = s.managers[0].model_copy(update={"sleeper_roster_id": 1})
+    canned = {
+        "schedule/nba/regular/2026": [{"date": "2026-10-20", "week": 1, "home": {"team": "DEN"}, "away": {"team": "LAL"}},
+                                      {"date": "2026-10-22", "week": 1, "home": {"team": "PHX"}, "away": {"team": "DEN"}}],
+        "league/L1/rosters": [{"roster_id": 1, "owner_id": "u1", "players": ["999"], "starters": ["999"], "settings": {}}],
+    }
+
+    def fetch(url, ttl):
+        if "espn.com" in url:
+            raise OSError("403 Client Error: Forbidden")
+        return next((v for k, v in canned.items() if k in url), None)
+
+    w = week_view(s, fetch, today=date(2026, 10, 21))
+    g1, g2 = w["players"]["999"]["games"]
+    assert (g1["state"], g2["state"]) == ("post", "pre") and g1["tip"] is None
+
+
 def test_best_games_ranks_every_players_games_by_league_fp_with_the_game(fixture_world):
     """Best games: anyone's games (rostered or not) ranked by league FP, best first, with stat line and ESPN game."""
     from app.lockin.service import best_games
@@ -500,3 +521,22 @@ def test_seasons_turn_over_on_july_first():
     assert current_seasons(date(2026, 11, 30)) == ("2026-27", "2025-26")
     assert current_seasons(date(2027, 6, 30)) == ("2026-27", "2025-26")
     assert current_seasons(date(2027, 7, 1)) == ("2027-28", "2026-27")
+
+
+def test_a_finished_espn_day_is_fetched_once_and_kept_across_restarts(monkeypatch):
+    """A day whose games are all final is read from ESPN once and then from disk; a day still being played is not saved."""
+    from app.lockin import service
+
+    def board(state):
+        return {"events": [{"id": "1", "date": "2026-12-01T00:00Z", "status": {"type": {"state": state}},
+                            "competitions": [{"competitors": [{"homeAway": "home", "team": {"abbreviation": "DEN"}},
+                                                              {"homeAway": "away", "team": {"abbreviation": "LAL"}}]}]}]}
+    calls = []
+    fetch = lambda url, ttl: calls.append(url) or board("in" if "20261202" in url else "post")
+    today = date(2026, 12, 2)
+    assert service.espn_day(fetch, "2026-12-01", today)["DEN"]["state"] == "post"
+    assert service.espn_day(fetch, "2026-12-02", today)["DEN"]["state"] == "in"
+    monkeypatch.setattr(service, "_days", None)   # a restart: memory gone, the disk file stays
+    service.espn_day(fetch, "2026-12-01", today)
+    service.espn_day(fetch, "2026-12-02", today)
+    assert [u[-8:] for u in calls] == ["20261201", "20261202", "20261202"]

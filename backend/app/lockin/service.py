@@ -10,6 +10,7 @@ Times are Central (the league's clock); a fantasy week runs Monday-Sunday (Sleep
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
@@ -23,8 +24,12 @@ from nba_fantasy_shared.providers.sleeper_limit import priority
 from nba_fantasy_shared.reconcile.names import normalize_name
 from nba_fantasy_shared.scoring import base_points
 from nba_fantasy_shared.scoring.formula import score_game
+from nba_fantasy_shared.storage.json_store import JsonStore
+
+from ..config import DEFAULT_DATA_DIR
 
 CT = ZoneInfo("America/Chicago")
+log = logging.getLogger(__name__)
 
 
 def league_tz(lg) -> ZoneInfo:
@@ -34,8 +39,8 @@ def league_tz(lg) -> ZoneInfo:
     except Exception:
         return CT
 SLEEPER = "https://api.sleeper.app"
-ESPN_SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={}"
-LIVE_TTL, WEEK_TTL, DAY_TTL = 90, 30 * 60, 6 * 3600
+ESPN_SCOREBOARD = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={}"
+LIVE_TTL, WEEK_TTL, DAY_TTL, FUTURE_TTL = 90, 30 * 60, 6 * 3600, 3 * 3600
 ESPN_TEAM = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS"}
 STAT_KEYS = {"pts": "pts", "reb": "reb", "ast": "ast", "stl": "stl", "blk": "blk", "tov": "to",
              "fgm": "fgm", "fga": "fga", "ftm": "ftm", "fta": "fta", "fg3m": "tpm", "fg3a": "tpa",
@@ -127,9 +132,31 @@ def current_week(weeks: dict[int, list[str]], today: date) -> int:
     return max(weeks) if weeks else 1
 
 
+# Days whose games are all final, as espn_day returns them (~3.6 KB a day, ~600 KB a season): a finished day never
+# changes, so it is read from ESPN once and kept across restarts. Tests point DAYS_STORE at a temp dir (conftest).
+DAYS_STORE, DAYS_REL = JsonStore(DEFAULT_DATA_DIR), "cache/espn_days.json"
+_days: dict[str, dict] | None = None
+_days_lock = threading.Lock()
+
+
+def _saved_days() -> dict[str, dict]:
+    """The finished days saved on disk (loaded once)."""
+    global _days
+    if _days is None:
+        try:
+            _days = DAYS_STORE.read_json(DAYS_REL)
+        except (OSError, ValueError):
+            _days = {}
+    return _days
+
+
 def espn_day(fetch: Fetch, day: str, today: date) -> dict[str, dict]:
-    """team code -> {tip (UTC ISO), state pre/in/post, detail, opp, home, record, opp_record} for one date's games."""
-    ttl = LIVE_TTL if day >= (today - timedelta(days=1)).isoformat() else DAY_TTL
+    """team code -> {tip (UTC ISO), state pre/in/post, detail, opp, home, record, opp_record} for one date's games.
+    A finished day comes from disk; today and yesterday refresh every LIVE_TTL, later days every FUTURE_TTL."""
+    saved = _saved_days().get(day)
+    if saved is not None:
+        return saved
+    ttl = FUTURE_TTL if day > today.isoformat() else LIVE_TTL if day >= (today - timedelta(days=1)).isoformat() else DAY_TTL
     data = fetch(ESPN_SCOREBOARD.format(day.replace("-", "")), ttl) or {}
     out: dict[str, dict] = {}
     for e in data.get("events", []):
@@ -144,7 +171,23 @@ def espn_day(fetch: Fetch, day: str, today: date) -> dict[str, dict]:
                          "opp": teams[other], "home": side == "home", "record": rec[side], "opp_record": rec[other],
                          "score": score[side] if st["state"] != "pre" else None, "opp_score": score[other] if st["state"] != "pre" else None,
                          "period": e["status"].get("period") or 0, "clock": float(e["status"].get("clock") or 0)}
+    if out and all(g["state"] == "post" for g in out.values()):
+        with _days_lock:
+            _saved_days()[day] = out
+            DAYS_STORE.write_json(DAYS_REL, _days, indent=None)
     return out
+
+
+def espn_day_safe(fetch: Fetch, day: str, today: date) -> dict[str, dict] | None:
+    """espn_day, retried once; None when ESPN still fails (blocked or down) so pages load without tip times and live
+    status instead of failing. The watcher (notify.slate_hot) calls espn_day itself, since it polls anyway on failure."""
+    for attempt in (1, 2):
+        try:
+            return espn_day(fetch, day, today)
+        except Exception as exc:
+            if attempt == 2:
+                log.warning("ESPN scoreboard for %s unavailable: %s", day, exc)
+    return None
 
 
 BOX_KEYS = ("pts", "reb", "ast", "blk", "fgm", "fga", "ftm", "fta", "to", "pf")
@@ -175,13 +218,13 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     lid = lg.sleeper_league_id
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(16) as pool:
-        days = {d: pool.submit(espn_day, fetch, d, today) for d in dates}
+        days = {d: pool.submit(espn_day_safe, fetch, d, today) for d in dates}
         for url, ttl in ((f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", WEEK_TTL),
                          (f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular", LIVE_TTL),
                          (f"{SLEEPER}/v1/league/{lid}", WEEK_TTL), (f"{SLEEPER}/v1/league/{lid}/rosters", LIVE_TTL),
                          (f"{SLEEPER}/v1/league/{lid}/users", WEEK_TTL), (f"{SLEEPER}/v1/league/{lid}/matchups/{week}", LIVE_TTL)):
             pool.submit(fetch, url, ttl)
-    tips = {d: f.result() if not f.exception() else espn_day(fetch, d, today) for d, f in days.items()}
+    tips = {d: f.result() for d, f in days.items()}
 
     proj, stats, injury, injury_tags = {}, {}, {}, {}
     for e in fetch(f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", WEEK_TTL) or []:
@@ -268,7 +311,9 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
             opp = plays.get((d, team)) if team else None
             if opp is None:
                 continue
-            tip, p, st = tips.get(d, {}).get(team, {}), proj.get((sid, d)), stats.get((sid, d))
+            tip, p, st = (tips.get(d) or {}).get(team, {}), proj.get((sid, d)), stats.get((sid, d))
+            if tips.get(d) is None:  # ESPN down: finished before today, not started from today on (no tip times, no live)
+                tip = {"state": "post" if d < today.isoformat() else "pre"}
             played = bool(st and (st.get("sp") or st.get("gp")))
             games.append({"date": d, "opp": opp, "home": tip.get("home"), "tip": tip.get("tip"), "state": tip.get("state", "pre"),
                           "detail": tip.get("detail", ""), "proj": round(projected_fp(p, lg.scoring, bonus), 2) if p else None,
@@ -303,7 +348,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     iso = today.isoformat()
     sday = (datetime.now(ZoneInfo("America/New_York")) - timedelta(hours=SLEEPER_FLIP_HOUR)).date().isoformat()
     gap = not preview and bool(tips.get(sday)) and all(t["state"] == "post" for t in tips[sday].values())
-    day = iso if preview else next((d for d in dates if d > iso or (d == iso and (not tips[d] or any(t["state"] != "post" for t in tips[d].values())))), None)
+    day = iso if preview else next((d for d in dates if d > iso or (d == iso and (not tips.get(d) or any(t["state"] != "post" for t in tips[d].values())))), None)
     return {"week": week, "weeks": sorted(weeks), "dates": dates, "league_name": league.get("name") or lg.name, "today": iso, "day": day,
             "now": None if preview else datetime.now(tz).isoformat(), "tz": tz.key, "roster_positions": positions,
             "sleeper_gap": gap,
@@ -313,7 +358,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
             "matchups": [sides for _, sides in sorted(pairs.items())], "players": players}
 
 
-ESPN_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={}"
+ESPN_SUMMARY = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={}"
 ESPN_BOX = {"points": "pts", "rebounds": "reb", "assists": "ast", "steals": "stl", "blocks": "blk", "turnovers": "to",
             "offensiveRebounds": "oreb", "defensiveRebounds": "dreb", "fouls": "pf", "plusMinus": "plus_minus"}
 ESPN_PAIRS = {"fieldGoalsMade-fieldGoalsAttempted": ("fgm", "fga"), "threePointFieldGoalsMade-threePointFieldGoalsAttempted": ("tpm", "tpa"),
@@ -404,7 +449,7 @@ ESPN_OLD = {"NJN": "NJ", "CHH": "CHA", "NOH": "NOP", "NOK": "NOP"}  # stats.nba.
 
 def find_event(fetch: Fetch, day: str, team: str, opp: str | None = None) -> str | None:
     """The ESPN event id of `team`'s game on `day` (any season; stats.nba.com team codes work), else its opponent's."""
-    games = espn_day(fetch, day, today_ct())
+    games = espn_day_safe(fetch, day, today_ct()) or {}
     hit = next((games[ESPN_OLD.get(t, t)] for t in (team, opp) if t and ESPN_OLD.get(t, t) in games), None)
     return hit and hit.get("event")
 
@@ -456,7 +501,7 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
     out = []
     for f, e in top:
         sid, st, pl, team = str(e["player_id"]), e["stats"], e.get("player") or {}, e.get("team")
-        rec, g = by_sid.get(sid), espn_day(fetch, e["date"], today).get(team, {})
+        rec, g = by_sid.get(sid), (espn_day_safe(fetch, e["date"], today) or {}).get(team, {})
         out.append({"sid": sid, "player_id": rec.player_id if rec else None,
                     "name": rec.full_name if rec else f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip(),
                     "pos": pl.get("fantasy_positions") or [], "team": team, "fp": round(f, 2),
@@ -924,7 +969,7 @@ IR_MIN_DAYS = 7
 _UNIT_DAYS = {"day": 1, "week": 7, "month": 30}
 
 
-ESPN_INJURIES = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
+ESPN_INJURIES = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
 
 
 def espn_injuries(fetch: Fetch) -> dict[str, dict]:
@@ -1142,7 +1187,7 @@ def next_game_of(week_games: list[dict], season_log: list[dict], team: str | Non
     row = next((r for r in season_log if r.get("status") == "pre_game" and r["date"] > today), None)
     if not row:
         return None
-    espn = espn_day(fetch, row["date"], date.fromisoformat(today)).get(team) or {}
+    espn = (espn_day_safe(fetch, row["date"], date.fromisoformat(today)) or {}).get(team) or {}
     return {**row, "state": "pre", **{k: espn.get(k) for k in ("tip", "event", "record", "opp_record")}}
 
 
@@ -1201,7 +1246,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
         wk = next((x for x in me.get("games", []) if x["date"] == last["date"]), None)
         last = {**last, "team": team_abbr, "state": wk["state"] if wk else "post", "detail": wk.get("detail") if wk else "Final",
                 "team_pts": (wk or {}).get("score") or last["team_pts"], "opp_pts": (wk or {}).get("opp_score") or last["opp_pts"],
-                "event": (wk or {}).get("event") or (espn_day(fetch, last["date"], date.fromisoformat(view["today"])).get(team_abbr) or {}).get("event")}
+                "event": (wk or {}).get("event") or ((espn_day_safe(fetch, last["date"], date.fromisoformat(view["today"])) or {}).get(team_abbr) or {}).get("event")}
     research = (fetch(f"{SLEEPER}/players/nba/research/regular/{year}/{view['week']}", WEEK_TTL) or {}).get(sid) or {}
     next_game = next_game_of(me.get("games", []), season_log, team_abbr, fetch, view["today"])
 

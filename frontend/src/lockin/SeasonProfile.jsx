@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api, qs } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
 import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
-import { fmt, tipInfo } from "./tz.js";
+import { fmt, tipInfo, todayIso } from "./tz.js";
 import DragScroll from "../core/DragScroll.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
 
@@ -159,7 +159,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
               {i > 0 && (r.stage || null) !== (rows[i - 1].stage || null) && (
                 <tr className="log-break"><td colSpan={3 + LOG_COLS.length}><div className="log-break-line">{STAGE_NAMES[rows[i - 1].stage] || "Regular season"}</div></td></tr>
               )}
-              <tr className={`${current && r.week === sea.week ? "this-week" : ""} ${r.week % 2 ? "wk-alt" : ""} ${r.fp == null ? "muted" : onOpenGame ? "clickable" : ""}`}
+              <tr className={`${r.date === todayIso() ? "is-today" : ""} ${r.week % 2 ? "wk-alt" : ""} ${r.fp == null ? "muted" : onOpenGame ? "clickable" : ""}`}
                 onClick={r.fp != null && onOpenGame ? () => open(r) : undefined}>
                 <td>{r.week}</td><td>{r.home ? "" : "@"}<TeamTag abbr={r.opp} /></td><td>{mmdd(r.date)}</td>
                 {LOG_COLS.map(([h, f, k]) => {

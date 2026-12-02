@@ -21,7 +21,7 @@ async function request(method, path, body) {
     }
   }
   if (!res.ok) {
-    const detail = data && data.detail !== undefined ? data.detail : res.statusText;
+    const detail = data && data.detail !== undefined ? data.detail : res.statusText || `Server error (${res.status})`;
     throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
   }
   return data;

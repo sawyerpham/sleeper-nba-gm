@@ -6,6 +6,16 @@ import pytest
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _espn_days_in_tmp(tmp_path, monkeypatch):
+    """Keep espn_day's saved finished days out of the real data dir, and start every test with none."""
+    from app.lockin import service
+    from nba_fantasy_shared.storage.json_store import JsonStore
+
+    monkeypatch.setattr(service, "DAYS_STORE", JsonStore(tmp_path))
+    monkeypatch.setattr(service, "_days", None)
+
+
 @pytest.fixture(scope="session")
 def fixtures_dir() -> Path:
     """The captured-API fixtures directory."""

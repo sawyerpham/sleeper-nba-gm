@@ -11,7 +11,7 @@ import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
 import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
-import { fmt, setZone, timeOf, tipInfo } from "./tz.js";
+import { fmt, setZone, timeOf, tipInfo, todayIso } from "./tz.js";
 import { reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
@@ -78,7 +78,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
         </nav>
         {tab === "schedule" && (
           <DragScroll vertical className="tp-schedule sec news-scroll" data-testid="team-schedule">{t.schedule.map((g) => (
-            <div key={g.date} className={`tp-game ${Math.floor((Date.parse(g.date) / 864e5 + 3) / 7) % 2 ? "wk-alt" : ""}`}>
+            <div key={g.date} className={`tp-game ${Math.floor((Date.parse(g.date) / 864e5 + 3) / 7) % 2 ? "wk-alt" : ""} ${g.date === todayIso() ? "is-today" : ""}`}>
               <span className="small muted tp-date">{dayName(g.date)} {md(g.date)}</span>
               <span className="muted tp-at">{g.home ? "vs" : "@"}</span>
               <TeamLink abbr={g.opp}><img src={teamLogo(g.opp)} alt="" width={22} height={22} /></TeamLink>
