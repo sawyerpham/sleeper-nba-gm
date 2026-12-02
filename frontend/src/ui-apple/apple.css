@@ -7,7 +7,15 @@
 :root[data-theme] .ap .ap-brand { background: none; border: 0; box-shadow: none; }
 .ap-brand-icon { flex: none; width: 42px; height: 42px; display: grid; place-items: center; font-size: var(--fs-2xl); border-radius: 4px; color: #fff;
   background: linear-gradient(160deg, #ff9f0a, #ff6a00); box-shadow: 0 4px 12px rgba(255, 106, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.ap-brand-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+:root[data-theme] .ap button.ap-brand-icon { padding: 0; border: 0; background: linear-gradient(160deg, #ff9f0a, #ff6a00); box-shadow: 0 4px 12px rgba(255, 106, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.ap-brand-text { position: relative; min-width: 0; flex: 1; line-height: 1.2; }
+:root[data-theme] .ap button.ap-league-btn { border: 0; box-shadow: none; display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
+:root[data-theme] .ap button.ap-league-btn:hover { background: var(--hover); }
+.ap-league-name { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.ap-league-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; margin: 0; padding: 4px; list-style: none; max-height: 50vh; overflow-y: auto; border-radius: 6px; background: var(--panel-solid); border: 1px solid var(--border-inner); box-shadow: var(--shadow); }
+:root[data-theme] .ap .ap-league-menu button { border: 0; box-shadow: none; display: block; width: 100%; padding: 6px 8px; border-radius: 4px; background: transparent; color: var(--text); text-align: left; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap .ap-league-menu button:hover { background: var(--hover); }
+.ap .ap-league-menu button.active { font-weight: 600; background: color-mix(in srgb, var(--primary) 16%, transparent); }
 .ap-brand-text strong { font-size: var(--fs-md); font-weight: 700; }
 .ap-brand-text small { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 10px; }

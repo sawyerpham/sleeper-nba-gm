@@ -40,6 +40,46 @@ function SiteBanner() {
   );
 }
 
+/** The league picker beside the logo: the account's leagues in a menu (loaded when opened); picking one makes it the active league. */
+function LeagueSwitch({ app }) {
+  const [open, setOpen] = useState(false);
+  const [leagues, setLeagues] = useState([]);
+  const box = React.useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    api.get("/leagues").then(setLeagues).catch(() => {});
+    const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const pick = (id) => {
+    setOpen(false);
+    if (id === app.leagueId) return;
+    app.setLeagueId(id);
+    if (app.tab === "home") app.setTab("standings");
+  };
+  return (
+    <div className="ap-brand-text" ref={box}>
+      <button className="ap-league-btn" onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} title="Switch league" data-testid="league-switch">
+        <span className="ap-league-name"><strong>NBA Fantasy</strong><small>{app.leagueName || "Choose a league"}</small></span>
+        <Icon name="chevron-down" />
+      </button>
+      {open && (
+        <ul className="ap-league-menu" role="listbox" data-testid="league-menu">
+          {leagues.map((l) => (
+            <li key={l.league_id}>
+              <button role="option" aria-selected={l.league_id === app.leagueId} className={l.league_id === app.leagueId ? "active" : ""} onClick={() => pick(l.league_id)} data-testid={`switch-${l.league_id}`}>{l.name}</button>
+            </li>
+          ))}
+          {!leagues.length && <li className="small muted">No leagues yet</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function App({ user }) {
   const app = useAppState();
   const { tab, setTab, leagueId, health } = app;
@@ -47,10 +87,10 @@ export default function App({ user }) {
   return (
     <div className="ap">
       <aside className="ap-side">
-        <button className="ap-brand" onClick={() => setTab("home")} data-testid="home">
-          <span className="ap-brand-icon"><Icon name="ball" /></span>
-          <span className="ap-brand-text"><strong>NBA Fantasy</strong><small>{app.leagueName || "Choose a league"}</small></span>
-        </button>
+        <div className="ap-brand">
+          <button className="ap-brand-icon" onClick={() => setTab("home")} aria-label="Home" title="Home" data-testid="home"><Icon name="ball" /></button>
+          <LeagueSwitch app={app} />
+        </div>
         <nav className="ap-nav">
           {side.map(([id, icon, label, c]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`tab-${id}`} style={{ "--c": c }}>
