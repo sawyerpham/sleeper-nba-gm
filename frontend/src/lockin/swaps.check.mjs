@@ -29,7 +29,7 @@ assert.deepEqual(replay(was, fixedBest, p3).length, 2);
 assert.deepEqual(replay({ grant: "PF", sabonis: "BN" }, { grant: "BN", sabonis: "PF" }, pos), ["sabonis<>grant"]);
 assert.deepEqual(swapSteps({ grant: "PF" }, { grant: "PF" }, pos), []);
 
-// Do now wording: lineup player first, bench player second, each step on the lineup the steps before it left.
+// Calls wording: lineup player first, bench player second, each step on the lineup the steps before it left.
 const named = swapSteps({ coward: "SG", wiggins: "PF", sabonis: "BN", grant: "PF" }, { coward: "BN", wiggins: "SG", sabonis: "PF", grant: "PF" }, pos)
   .map((s) => swapText(s, (sid) => sid));
 assert.deepEqual(named, ["Swap wiggins (PF) for sabonis", "Swap coward (SG) for wiggins"]);

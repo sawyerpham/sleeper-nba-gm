@@ -262,5 +262,5 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-admin-send button { align-self: flex-start; }
 @media (max-width: 699px) { .ap-admin-users { display: block; overflow-x: auto; } }
 
-/* Narrow window (the app's 1599px "narrow"): League Tonight drops the my-players photo column and its divider; the win-chance ring goes. */
+/* Narrow window (the app's 1599px "narrow"): NBA Games drops the my-players photo column and its divider; the win-chance ring goes. */
 @media (max-width: 1599px) { .ap-ring { display: none; } .ap .ap-game { grid-template-columns: minmax(max-content, 1fr) auto; } .ap-game .ap-mine { display: none; } }

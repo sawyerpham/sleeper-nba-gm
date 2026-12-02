@@ -13,7 +13,7 @@ season it runs a lineup engine for Sleeper's **Lock-In** format: at any minute o
 which finished games to lock, which bench player to swap in before the next tip, and how much each call changes the
 chance of winning the matchup. A 12-team league uses it every week, and it pushes its calls to Telegram.
 
-![The Today page: win chance, the next check-in, lockable games, League Tonight, the Do now list, and the matchup in Table view](docs/today.png)
+![The Today page: win chance, the next check-in, lockable games, NBA Games, the Calls list, and the matchup in Table view](docs/today.png)
 
 ## What it does
 
@@ -26,8 +26,8 @@ chance of winning the matchup. A 12-team league uses it every week, and it pushe
 - Keep or swap calls while games are live: where a starter's game is headed versus the bench player tipping later.
 - Injury watch (GTD / OUT) with the backup to start, the week's lockable games ranked by win-probability added, and the
   opponent's remaining projection and banked points.
-- Today: win chance, the next check-in, the week's lockable games and a "Do now" list of swaps and injury calls, with a
-  switch between the two managers in the matchup that shows either side. League Tonight lists the night's games with
+- Today: win chance, the next check-in, the week's lockable games and a "Calls" list of swaps and injury calls, with a
+  switch between the two managers in the matchup that shows either side. NBA Games lists the night's games with
   each team's record and marks your players, who are one click from their lineup card.
 - Live game cards from ESPN (score, box scores in league scoring, top performers, depth charts), player profiles with
   game logs and news, NBA team cards with records, ranks and schedules, the week's best games across the whole NBA.
