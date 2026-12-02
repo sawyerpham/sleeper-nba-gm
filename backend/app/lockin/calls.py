@@ -1,0 +1,71 @@
+"""A call's short wording (a Today watch line: OUT, GTD, lock, swap check), built once here: the Today page draws it
+with colours, Telegram sends it as text. words() gives {"title": segs, "line": segs | None, "sub": [segs, ...]}: the
+title (and a second white line) say what to do; the grey `sub` lines only add the numbers, assuming the title was read.
+A seg is a plain string or {"name": ...}, {"pos": ...}, {"status": word, "out": bool} or {"time": iso} (the reader
+formats it in the league's time zone).
+
+"Expected FP" is where a game is headed: before the tip his projection, mid-game points so far plus his rate × the
+minutes left (weekplan.live_estimate)."""
+
+from __future__ import annotations
+
+# Sleeper injury tag -> (short word, red?) as the app's injury tags show them (core/InjuryTag.jsx).
+STATUS = {"Out": ("OUT", True), "IR": ("OUT", True), "Sus": ("SUS", True), "Suspended": ("SUS", True), "Doubtful": ("D", True),
+          "DTD": ("DTD", False), "GTD": ("GTD", False), "Questionable": ("Q", False), "Probable": ("P", False)}
+
+
+def _status(tag: str | None, fallback: str) -> dict:
+    """His tag's word, else the fallback (OUT is red, the rest yellow)."""
+    word, out = STATUS.get(tag, (tag, False)) if tag else (fallback, fallback == "OUT")
+    return {"status": word, "out": out}
+
+
+def _pct(x: float) -> str:
+    """0.351 -> "35%" (half up, like the page's other percentages)."""
+    return f"{int(x * 100 + 0.5)}%"
+
+
+def _n(x: float) -> str:
+    """11.9 -> "11.9", 12.0 -> "12"."""
+    return f"{x:g}"
+
+
+def words(w: dict, tag: str | None = None) -> dict:
+    """The call for one watch line; `tag` is the starter's Sleeper injury tag (GTD / Out ...)."""
+    name, backup, at = {"name": w["name"]}, {"name": w.get("backup")}, {"pos": w.get("slot")}
+    kind, decision = w["kind"], w.get("decision")
+    if kind == "gtd":
+        return {"title": [name, " ", at, " is ", _status(tag, "GTD")], "line": ["If ", _status(None, "OUT"), ", start ", backup, " ", at], "sub": []}
+    if kind == "out":
+        return {"title": [name, " ", at, " is ", _status(tag, "OUT")], "sub": [],
+                "line": ["Start ", backup, " ", at, " now"] if w.get("backup") else ["Nobody on the bench tonight fits ", at]}
+    if kind == "lock":
+        odds = w.get("win_lock") is not None and w.get("win_wait") is not None
+        return {"title": ["Lock ", name, " ", at, f" for {_n(w['x'])} FP"], "line": None,
+                "sub": [[f"{_pct(w['win_lock'])} WP now vs {_pct(w['win_wait'])} WP waiting" if odds else f"Beats the ~{_n(w['wait'])} FP still to come"]]}
+    if decision == "SWAP":
+        return {"title": ["Start ", backup, " for ", name, " ", at], "line": None,
+                "sub": [[name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"]]
+                + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if w.get("win_swap") is not None else [])}
+    if decision == "KEEP":
+        if w.get("win_keep") is not None:
+            return {"title": ["Keep ", name, " ", at, " over ", backup], "line": None,
+                    "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"]]}
+        return {"title": ["No swap for ", backup], "line": None, "sub": [["No starter he could replace is expected to finish low enough"]]}
+    opts = sorted(w.get("options") or [], key=lambda o: o["keep_if"])
+    return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None,
+            "sub": [["Start him for the lowest expected FP if"]]
+            + [[{"name": o["name"]}, " ", {"pos": o["slot"]}, f" is expected <{_n(o['keep_if'])} FP"] for o in opts]}
+
+
+def plain(segs: list, tz) -> str:
+    """A seg list as text (Telegram); times in `tz`."""
+    from datetime import datetime
+
+    def one(s) -> str:
+        if isinstance(s, str):
+            return s
+        if "time" in s:
+            return datetime.fromisoformat(s["time"].replace("Z", "+00:00")).astimezone(tz).strftime("%I:%M %p").lstrip("0")
+        return str(s.get("name") or s.get("pos") or s.get("status") or "")
+    return "".join(one(s) for s in segs)

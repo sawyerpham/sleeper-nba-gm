@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from app.notify import due, title
+from app.notify import due
 
 NOW = datetime(2026, 11, 8, 1, 0, tzinfo=timezone.utc)
 
@@ -29,9 +29,30 @@ def test_lineup_moves_are_due_before_the_tip_they_must_beat_in_one_message():
     assert not due(move_lines(moves), "2026-11-08", NOW, {k for k, _ in got})
 
 
-def test_title():
-    assert title({"kind": "out", "name": "A"}) == "A OUT: bench"
-    assert title({"kind": "swap", "name": "A", "backup": "B", "decision": "SWAP"}) == "SWAP: bench A, start B"
+def test_calls_read_the_same_on_telegram_as_on_the_today_page():
+    """Each call kind in the page's words (lockin.calls), as Telegram text; an OUT / GTD line ends with its injury note."""
+    from zoneinfo import ZoneInfo
+
+    from app.lockin.calls import words
+    from app.notify import body
+
+    tz = ZoneInfo("America/Chicago")
+
+    def msg(w, tag=None, **extra):
+        """The message for watch line w."""
+        return body({**w, "words": words(w, tag), **extra}, tz)
+    assert msg({"kind": "gtd", "name": "Jaime Jaquez Jr.", "slot": "PF", "backup": "Domantas Sabonis"}, "GTD", note="Ankle, day to day") == (
+        "Jaime Jaquez Jr. PF is GTD\nIf OUT, start Domantas Sabonis PF\nAnkle, day to day")
+    assert msg({"kind": "out", "name": "A", "slot": "SF", "backup": None}, "Out") == "A SF is OUT\nNobody on the bench tonight fits SF"
+    assert msg({"kind": "lock", "name": "Onyeka Okongwu", "slot": "C", "x": 11.9, "wait": 9.0, "win_lock": 0.351, "win_wait": 0.326}) == (
+        "Lock Onyeka Okongwu C for 11.9 FP\n35% WP now vs 33% WP waiting")
+    pending = {"kind": "swap", "decision": "PENDING", "name": "A", "slot": "PF", "backup": "Domantas Sabonis", "alarm": "2026-12-03T01:55Z",
+               "options": [{"name": "Walker Kessler", "slot": "C", "keep_if": 11.5}, {"name": "Jaime Jaquez Jr.", "slot": "PF", "keep_if": 10.3}]}
+    assert msg(pending) == ("Check Domantas Sabonis @ 7:55 PM\nStart him for the lowest expected FP if\n"
+                            "Jaime Jaquez Jr. PF is expected <10.3 FP\nWalker Kessler C is expected <11.5 FP")
+    swap = {"kind": "swap", "decision": "SWAP", "name": "A", "slot": "PF", "backup": "B", "est": 6.2, "swap": 10.5, "win_swap": 0.41, "win_keep": 0.35}
+    assert msg(swap) == "Start B for A PF\nA is expected to finish ~6.2 FP, B ~10.5 FP\n41% WP swapping vs 35% WP keeping"
+    assert body({"kind": "status", "text": "B is now Out"}, tz) == "B is now Out"
 
 
 def test_prefs_gate_lines_and_a_lock_call_needs_its_wpa():
@@ -109,7 +130,7 @@ def test_same_player_same_day_is_one_key_whoever_the_backup_is():
 
 def test_out_message_covers_the_status_push_and_the_lineup_move():
     """One injury = one message: the OUT line replaces 'is now Out' and the move lines for the starter and his backup."""
-    from app.notify import body, covered_sids, quiet_status
+    from app.notify import covered_sids, quiet_status
 
     out = {"kind": "out", "sid": "1", "backup_sid": "2", "name": "A", "text": "A is OUT tonight: bench him and start B at SF now."}
     gtd = {"kind": "gtd", "sid": "3", "backup_sid": "4", "name": "C", "text": "C is questionable: check."}
@@ -118,7 +139,6 @@ def test_out_message_covers_the_status_push_and_the_lineup_move():
     assert [(x["change"], x["sid"]) for x in quiet_status(status, [out, gtd])] == [("out", "5"), ("cleared", "1")]
     assert covered_sids([out, gtd], "d", "lg", set()) == set()
     assert covered_sids([out, gtd], "d", "lg", {"lg|d|out|1|"}) == {"1", "2"}
-    assert body(out) == out["text"] and body({"kind": "lock", "name": "X", "text": "why"}) == "Lock X now\nwhy"
 
 
 def test_one_injury_is_one_message_through_the_watcher(monkeypatch):

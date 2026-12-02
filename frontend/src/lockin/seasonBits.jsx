@@ -2,9 +2,8 @@ import React from "react";
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
-import { GamePanel, TeamPanel, bestLineup, pct } from "./SeasonPage.jsx";
+import { GamePanel, TeamPanel, bestLineup } from "./SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
-import { injWord } from "../core/InjuryTag.jsx";
 import { timeOf } from "./tz.js";
 import { swapText } from "./swaps.js";
 import { slateDate } from "./slate.js";
@@ -82,7 +81,7 @@ export function callsOf(data, plan) {
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
       key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: w.alarm, sid: w.sid, sid2: w.backup_sid,
-      tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...watchWords(w, data.players[w.sid]?.injury_tag),
+      tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
     }));
   const r = plan.roster;
   const roster = [
@@ -92,26 +91,11 @@ export function callsOf(data, plan) {
   return [...swaps, ...watch, ...roster];
 }
 
-/** An injury word (GTD, DTD, OUT) in its tag's colour. */
-/** A player's name, white even inside the grey lines. */
-const Pl = ({ children }) => <span className="ap-pl">{children}</span>;
-const Status = ({ tag, fallback }) => { const [word, cls] = tag ? injWord(tag) : [fallback, fallback === "OUT" ? "out" : ""]; return <b className={`ap-st-word ${cls}`}>{word}</b>; };
-
-/** A watch line as a call: the title (and a second white `line`) say what to do; `sub` lines only add the numbers behind
- *  it, assuming the title was read. "Expected FP" is where a game is headed: before the tip his projection, mid-game
- *  points so far plus his rate × minutes left (weekplan.live_estimate). Telegram keeps the backend's longer `text`. */
-function watchWords(w, tag) {
-  const at = <PosTag text={w.slot} />;
-  if (w.kind === "gtd") return { title: <>{w.name} {at} is <Status tag={tag} fallback="GTD" /></>, line: <>If <Status fallback="OUT" />, start {w.backup} {at}</> };
-  if (w.kind === "out") return { title: <>{w.name} {at} is <Status tag={tag} fallback="OUT" /></>, line: w.backup ? <>Start {w.backup} {at} now</> : <>Nobody on the bench tonight fits {at}</> };
-  if (w.kind === "lock") return { title: <>Lock {w.name} {at} for {w.x} FP</>,
-    sub: [w.win_lock != null && w.win_wait != null ? `${pct(w.win_lock)} WP now vs ${pct(w.win_wait)} WP waiting` : `Beats the ~${w.wait} FP still to come`] };
-  if (w.decision === "SWAP") return { title: <>Start {w.backup} for {w.name} {at}</>,
-    sub: [<><Pl>{w.name}</Pl> is expected to finish ~{w.est} FP, <Pl>{w.backup}</Pl> ~{w.swap} FP</>, ...(w.win_swap != null ? [`${pct(w.win_swap)} WP swapping vs ${pct(w.win_keep)} WP keeping`] : [])] };
-  if (w.decision === "KEEP") return w.win_keep != null
-    ? { title: <>Keep {w.name} {at} over {w.backup}</>, sub: [`${pct(w.win_keep)} WP keeping vs ${pct(w.win_swap)} WP swapping`] }
-    : { title: <>No swap for {w.backup}</>, sub: ["No starter he could replace is expected to finish low enough"] };
-  const opts = [...(w.options || [])].sort((a, b) => a.keep_if - b.keep_if);
-  return { title: <>Check {w.backup} @ {timeOf(w.alarm)}</>,
-    sub: [<>Start him for the lowest expected FP if</>, ...opts.map((o) => <><Pl>{o.name}</Pl> <PosTag text={o.slot} /> is expected &lt;{o.keep_if} FP</>)] };
+/** A call's words from the backend (lockin/calls.py, the same Telegram sends): names white, slots and injury words coloured. */
+function segs(xs) {
+  return xs.map((x, i) => typeof x === "string" ? x
+    : x.name != null ? <span key={i} className="ap-pl">{x.name}</span>
+    : x.pos ? <PosTag key={i} text={x.pos} />
+    : x.status ? <b key={i} className={`ap-st-word ${x.out ? "out" : ""}`}>{x.status}</b>
+    : x.time ? timeOf(x.time) : null);
 }

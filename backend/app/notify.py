@@ -246,18 +246,6 @@ def bot_loop(accounts) -> None:
             time.sleep(5)
 
 
-def title(w: dict) -> str:
-    """One-line headline for a watch line (same wording as the Season tab's list)."""
-    k = w["kind"]
-    if k == "gtd":
-        return f"{w['name']} GTD: check, else start {w['backup']}"
-    if k == "out":
-        return f"{w['name']} OUT: bench" + (f", start {w['backup']}" if w.get("backup") else "")
-    if k == "lock":
-        return f"Lock {w['name']} now"
-    return f"SWAP: bench {w['name']}, start {w['backup']}" if w.get("decision") == "SWAP" else f"{w.get('decision')}: {w['backup']} check"
-
-
 def _t(iso: str) -> datetime:
     """Parse a watch line's UTC time ("2026-11-08T00:30Z")."""
     return datetime.fromisoformat(iso.replace("Z", "+00:00"))
@@ -285,11 +273,15 @@ def due(lines: list[dict], date: str, now: datetime, sent: set[str], lid: str = 
     return out
 
 
-def body(w: dict) -> str:
-    """The message text: OUT / GTD / status lines already say everything in their text; swap and lock calls keep the headline above it."""
-    if w["kind"] in ("out", "gtd", "status", "injury") and w.get("text"):
-        return w["text"]
-    return f"{title(w)}\n{w.get('text', '')}"
+def body(w: dict, tz) -> str:
+    """The message text: a call (OUT, GTD, lock, swap check) in the Today page's words (lockin.calls), plus the injury
+    note an OUT / GTD line carries; status and injury-news lines are their text."""
+    from .lockin.calls import plain
+
+    c = w.get("words")
+    if not c:
+        return NL.join(x for x in (w.get("text"), w.get("note")) if x)
+    return NL.join(plain(x, tz) for x in [c["title"], c.get("line"), *c["sub"], [w["note"]] if w.get("note") else None] if x)
 
 
 def quiet_status(status: list[dict], watch: list[dict]) -> list[dict]:
@@ -397,8 +389,8 @@ def sorry(name: str) -> str:
 
 
 def with_injury(watch: list[dict], phrase: dict) -> list[dict]:
-    """OUT / GTD watch lines with the injury and days out added under their text."""
-    return [{**w, "text": NL.join((w["text"], phrase[w["sid"]]))} if w["kind"] in ("out", "gtd") and w["sid"] in phrase else w for w in watch]
+    """OUT / GTD watch lines with the injury and days out as their note (the message's last line)."""
+    return [{**w, "note": phrase[w["sid"]]} if w["kind"] in ("out", "gtd") and w["sid"] in phrase else w for w in watch]
 
 
 def injury_news(prev: dict, players: dict, mine: list[str], espn: dict, today) -> list[dict]:
@@ -504,7 +496,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         news = [n for n in news_all if n["sid"] not in has_injury]
         fresh = {x["sid"] for x in status_all if x["change"] != "cleared"} | {n["sid"] for n in news_all}
         for key, w in due([retime(w, prefs) for w in watch + status + news if wanted(w, prefs, by_sid)], date, now, sent, lid):
-            text = body(w)
+            text = body(w, ZoneInfo(view["tz"]))
             if w["sid"] in fresh and w["kind"] in ("out", "status", "injury") and w.get("change") != "cleared" and season_ending(espn.get(normalize_name(w["name"])), day0):
                 text = NL.join((text, sorry(w["name"])))
             if send(text, chat, accounts):

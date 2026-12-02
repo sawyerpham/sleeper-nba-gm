@@ -467,3 +467,21 @@ def test_a_made_up_banner_id_cannot_silence_banners(app):
     fan.post(f"/api/auth/banner/{private}/dismiss")   # someone else's banner: not yours to dismiss
     public = accounts.add_banners("for everyone")[0]
     assert fan.get("/api/auth/banner").json()["banner"]["id"] == public
+
+
+def test_tab_addresses_load_the_app_and_unknown_api_paths_stay_404(tmp_path, fixtures_dir, monkeypatch):
+    """/today, /league ... get index.html (the app picks the tab from the path); real files are served as they are; any
+    other path (an unknown /api/ one included) is still a 404, not the app page."""
+    from app import main
+
+    (tmp_path / "dist" / "assets").mkdir(parents=True)
+    (tmp_path / "dist" / "index.html").write_text("<html>app</html>")
+    (tmp_path / "dist" / "assets" / "a.js").write_text("js")
+    monkeypatch.setattr(main, "STATIC_DIR", tmp_path / "dist")
+    c = TestClient(create_app(AppState(JsonStore(tmp_path / "data"), FixtureStatsProvider(fixtures_dir), FixturePlatformProvider(fixtures_dir))))
+    for path in ("/", "/today", "/league", "/waivers/"):
+        r = c.get(path)
+        assert r.status_code == 200 and "app" in r.text, path
+    assert c.get("/assets/a.js").text == "js"
+    assert c.get("/api/nope").status_code == 404 and c.get("/api/nope").headers["content-type"].startswith("application/json")
+    assert c.get("/nope").status_code == 404

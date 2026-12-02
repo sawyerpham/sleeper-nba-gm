@@ -9,9 +9,14 @@ import useBackdrop from "./useBackdrop.js";
 
 
 export const SEASON_VIEWS = { season: "week", news: "news", standings: "league", waivers: "waivers" };
+/** Each tab's address (the server serves the app at these: backend app/main.py TAB_PATHS). Settings is a popup, no address. */
+const PATHS = { home: "/home", season: "/today", standings: "/league", news: "/news", waivers: "/waivers", draft: "/draft", admin: "/admin" };
+const tabAt = (path) => Object.keys(PATHS).find((t) => PATHS[t] === path.replace(/\/+$/, ""));
 
 export function useAppState() {
   const [tab, setTab] = useState(() => {
+    const at = tabAt(window.location.pathname);
+    if (at) return at;
     const t = localStorage.getItem("da.tab");
     const connected = !!localStorage.getItem("da.league");
     if (!t || t === "home") return connected ? "standings" : "home";
@@ -34,7 +39,20 @@ export function useAppState() {
     else localStorage.removeItem("da.league");
   }, []);
 
-  useEffect(() => { localStorage.setItem("da.tab", tab); }, [tab]);
+  // The tab lives in the address: a tab change is a history entry (Back goes to the previous tab), the first one at "/"
+  // just rewrites the address; Back / Forward set the tab from it.
+  const first = React.useRef(true);
+  useEffect(() => {
+    localStorage.setItem("da.tab", tab);
+    const path = PATHS[tab];
+    if (path && window.location.pathname !== path) window.history[first.current ? "replaceState" : "pushState"](null, "", path + window.location.search + window.location.hash);
+    first.current = false;
+  }, [tab]);
+  useEffect(() => {
+    const back = () => { const t = tabAt(window.location.pathname); if (t) setTab(t); };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
 
   const [leagueName, setLeagueName] = useState("");
   // The chosen league is per browser (localStorage), the leagues are per account: on a new device (or after

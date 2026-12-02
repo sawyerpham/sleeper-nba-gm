@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from nba_fantasy_shared.providers.base import CallRunner, RetryPolicy
 from nba_fantasy_shared.providers.nba_api_provider import NbaApiProvider
@@ -57,6 +58,23 @@ def build_default_state(data_dir=None) -> AppState:
     stats = NbaApiProvider(CallRunner(policy))
     platform = SleeperProvider(store, CallRunner(policy))
     return AppState(store, stats, platform)
+
+
+TAB_PATHS = {"home", "today", "league", "news", "waivers", "draft", "admin"}   # frontend core/Shell.jsx PATHS
+
+
+class AppFiles(StaticFiles):
+    """The built frontend, plus index.html at each tab's address (/today, /league ...): the app picks the tab from the
+    path. Anything else that isn't a file stays a 404."""
+
+    async def get_response(self, path: str, scope):
+        """The file at `path`, or the app page for a tab path."""
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404 or path.replace(os.sep, "/").strip("/") not in TAB_PATHS:   # Starlette joins with the OS separator
+                raise
+            return await super().get_response("index.html", scope)
 
 
 def create_app(state: AppState | None = None) -> FastAPI:
@@ -130,7 +148,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     if STATIC_DIR.is_dir():
-        app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
+        app.mount("/", AppFiles(directory=STATIC_DIR, html=True), name="frontend")
     return app
 
 
