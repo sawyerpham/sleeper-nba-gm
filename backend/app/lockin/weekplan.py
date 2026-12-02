@@ -569,18 +569,24 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
     seated = [p for p in players if seat.get(id(p))]
 
     def can_replace(s: PlanPlayer, b: PlanPlayer) -> bool:
-        """Can b take s's place: straight into his slot, or with other movable starters sliding along (Reaves PG/SG
-        to PG so an SG/SF fits at SG)?"""
+        """Can b take s's place: straight into his slot, or with other starters sliding along (Reaves PG/SG to PG so an
+        SG/SF fits at SG)? Only starters still movable at b's check-in can slide: anyone whose game tips before b's is
+        in his game by then and keeps his slot, so a PF/C backup then replaces only a PF or C."""
         if seat[id(s)] in roster.candidate_slots(b.eligibility):
             return True
         if not slot_counts:
             return False
-        was = {id(p): p.seat for p in players}
+        check = _minutes(_today(b, today).tip)
+        stuck = [p for p in seated if p is not s and p not in pinned and _today(p, today) and _minutes(_today(p, today).tip) < check]
+        was = {id(p): (p.seat, p.slot) for p in players}
+        for p in stuck:
+            p.slot = seat[id(p)]   # held where today's lineup seats him (seat_players pins by .slot)
+        fixed = [p for p in pinned if p is not s] + stuck
         rest = [p for p in seated if p is not s]
-        seat_players([b] + [p for p in rest if p not in pinned], slot_counts, [p for p in pinned if p is not s])
+        seat_players([b] + [p for p in rest if p not in fixed], slot_counts, fixed)
         ok = b.seat is not None and all(p.seat for p in rest)
         for p in players:
-            p.seat = was[id(p)]
+            p.seat, p.slot = was[id(p)]
         return ok
 
     for s in starters:
@@ -621,7 +627,8 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
             s, slot, call = max((o for o in opts if o[2]["decision"] == "PENDING"), key=lambda o: o[2]["gain"])
             lines_ = ", ".join(f"{o[0].name} {o[2]['keep_if']}+" for o in sorted(opts, key=lambda o: o[2]["keep_if"]))
             short = f"Decided {ALARM_LEAD_MIN} min before {b.name}'s tip, from how the starters he could replace are playing."
-            text = (f"{b.name} plays later tonight and could replace one of these starters. {ALARM_LEAD_MIN} minutes before his tip, "
+            slots = " or ".join(sorted({o[1] for o in opts}, key=lambda x: list(slot_counts or {}).index(x) if x in (slot_counts or {}) else 99))
+            text = (f"{b.name} plays later tonight and could replace a starter at {slots}. {ALARM_LEAD_MIN} minutes before his tip, "
                     f"the site checks how their games are going and swaps him in for whoever is furthest below the score worth "
                     f"keeping ({lines_}). If everyone is above his line, nobody moves.")
             decision = "PENDING"

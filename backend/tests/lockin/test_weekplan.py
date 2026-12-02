@@ -254,6 +254,25 @@ def test_every_later_bench_player_is_watched_and_targets_the_starter_the_swap_is
     assert {m["sid"]: m["to"] for m in t.moves} == {"a": "BN", "grimes": "SG"}
 
 
+def test_a_later_backup_only_replaces_starters_he_can_reach_once_earlier_games_have_tipped():
+    """Sabonis (PF/C, 8 pm) is watched against the PF and C starters only: the SF/PF and SG/SF starters who could slide
+    over to open a guard slot are in their 7 pm games by his check-in, so they stay put."""
+    from app.lockin.weekplan import plan_today
+
+    today, seven, eight = "2026-10-21", "2026-10-21T23:00Z", "2026-10-22T00:00Z"
+    slots = {"SG": 1, "SF": 1, "PF": 1, "C": 1}
+    sg = pp("kpj", ["PG", "SG"], "SG", [Game(today, 9, tip=seven)])
+    sf = pp("coward", ["SG", "SF"], "SF", [Game(today, 12, tip=seven)])
+    pf = pp("pj", ["SF", "PF", "C"], "PF", [Game(today, 11, tip=seven)])
+    c = pp("kessler", ["C"], "C", [Game(today, 12, tip=seven)])
+    sab = pp("sabonis", ["PF", "C"], "BN", [Game(today, 14, tip=eight)])
+    players = [sg, sf, pf, c, sab]
+    plan_week(players, slots)
+    w = next(x for x in plan_today(players, slots, today, now="2026-10-21T18:00Z").watch if x["kind"] == "swap")
+    assert {o["sid"] for o in w["options"]} == {"pj", "kessler"}
+    assert "a starter at PF or C." in w["text"]
+
+
 def test_a_day_without_games_seats_by_next_tip():
     """A day without games seats by next tip."""
     from app.lockin.weekplan import plan_today
