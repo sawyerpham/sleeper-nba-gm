@@ -702,6 +702,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                 odds = q.win_lock is not None and q.win_wait is not None
                 reminders.append({"kind": "lock", "sid": q.sid, "name": q.name, "slot": q.seat, "by": nxt.tip,
                                   "alarm": _minus_minutes(nxt.tip, LOCK_REMINDER_MIN), "decision": "LOCK",
+                                  "x": round(q.x, 1), "wait": round(wait, 1), "win_lock": q.win_lock, "win_wait": q.win_wait,
                                   "short": f"Lock his {q.x:.1f} in {q.seat}: " + (f"{q.win_lock:.0%} to win vs {q.win_wait:.0%} waiting."
                                                                                   if odds else f"beats the ~{wait:.1f} still to come."),
                                   "text": (f"Locking {q.name}'s {q.x:.1f} in the {q.seat} slot gives you a {q.win_lock:.0%} chance to win "

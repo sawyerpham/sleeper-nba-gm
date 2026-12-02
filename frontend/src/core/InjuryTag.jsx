@@ -3,6 +3,8 @@ const INJ_TAG = {
   Doubtful: ["D", "out", "doubtful"], DTD: ["DTD", "", "day-to-day"], GTD: ["GTD", "", "game-time decision"],
   Questionable: ["Q", "", "questionable"], Probable: ["P", "ok", "probable"],
 };
+/** A tag's short word and colour class: ["GTD", ""] (yellow), ["OUT", "out"] (red). */
+export const injWord = (tag) => INJ_TAG[tag] || [tag, ""];
 export const isOut = (tag) => INJ_TAG[tag]?.[1] === "out";
 export const isDoubt = (tag) => INJ_TAG[tag]?.[1] === "";
 export function injuryTip(tag, note) {

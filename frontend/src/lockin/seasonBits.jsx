@@ -2,7 +2,10 @@ import React from "react";
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
-import { GamePanel, TeamPanel, bestLineup, watchTitle } from "./SeasonPage.jsx";
+import { GamePanel, TeamPanel, bestLineup, pct } from "./SeasonPage.jsx";
+import { PosTag } from "../core/Pos.jsx";
+import { injWord } from "../core/InjuryTag.jsx";
+import { timeOf } from "./tz.js";
 import { swapText } from "./swaps.js";
 import { slateDate } from "./slate.js";
 
@@ -78,13 +81,35 @@ export function callsOf(data, plan) {
   }));
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
-      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: w.alarm, title: watchTitle(w), short: w.short, text: w.text, sid: w.sid, sid2: w.backup_sid,
-      tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even",
+      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: w.alarm, sid: w.sid, sid2: w.backup_sid,
+      tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...watchWords(w, data.players[w.sid]?.injury_tag),
     }));
   const r = plan.roster;
   const roster = [
-    ...(r?.illegal.length ? [{ key: "illegal", kind: "alert", when: "now", title: `Roster illegal: ${r.illegal.join(", ")} healthy on IR`, text: "Drop or trade someone: Sleeper blocks lineup changes and locks.", tone: "bad" }] : []),
-    ...(r?.ir_candidates.length ? [{ key: "ir", kind: "alert", when: "now", title: `IR open: move ${r.ir_candidates.join(", ")} to IR`, tone: "even" }] : []),
+    ...(r?.illegal.length ? [{ key: "illegal", kind: "alert", when: "now", title: `Roster illegal: ${r.illegal.join(", ")} healthy on IR`, sub: ["Sleeper blocks lineup changes and locks until you drop or trade someone"], tone: "bad" }] : []),
+    ...(r?.ir_candidates.length ? [{ key: "ir", kind: "alert", when: "now", title: `Move ${r.ir_candidates.join(", ")} to IR`, tone: "even" }] : []),
   ];
   return [...swaps, ...watch, ...roster];
+}
+
+/** An injury word (GTD, DTD, OUT) in its tag's colour. */
+const Status = ({ tag, fallback }) => { const [word, cls] = tag ? injWord(tag) : [fallback, fallback === "OUT" ? "out" : ""]; return <b className={`ap-st-word ${cls}`}>{word}</b>; };
+
+/** A watch line as a call: the title (and a second white `line`) say what to do; `sub` lines only add the numbers behind
+ *  it, assuming the title was read. "Expected FP" is where a game is headed: before the tip his projection, mid-game
+ *  points so far plus his rate × minutes left (weekplan.live_estimate). Telegram keeps the backend's longer `text`. */
+function watchWords(w, tag) {
+  const at = <PosTag text={w.slot} />;
+  if (w.kind === "gtd") return { title: <>{w.name} is <Status tag={tag} fallback="GTD" /> {at}</>, line: <>If <Status fallback="OUT" />, start {w.backup} {at}</> };
+  if (w.kind === "out") return { title: <>{w.name} is <Status tag={tag} fallback="OUT" /> {at}</>, line: w.backup ? <>Start {w.backup} {at} now</> : <>Nobody on the bench tonight fits {at}</> };
+  if (w.kind === "lock") return { title: <>Lock {w.name}&rsquo;s {w.x} FP {at}</>,
+    sub: [w.win_lock != null && w.win_wait != null ? `${pct(w.win_lock)} to win vs ${pct(w.win_wait)} waiting` : `Beats the ~${w.wait} FP still to come`] };
+  if (w.decision === "SWAP") return { title: <>Start {w.backup} for {w.name} {at}</>,
+    sub: [`${w.name} is expected to finish ~${w.est} FP, ${w.backup} ~${w.swap} FP`, ...(w.win_swap != null ? [`${pct(w.win_swap)} to win vs ${pct(w.win_keep)} keeping`] : [])] };
+  if (w.decision === "KEEP") return w.win_keep != null
+    ? { title: <>Keep {w.name} {at} over {w.backup}</>, sub: [`${pct(w.win_keep)} to win vs ${pct(w.win_swap)} swapping`] }
+    : { title: <>No swap for {w.backup}</>, sub: ["No starter he could replace is expected to finish low enough"] };
+  const opts = [...(w.options || [])].sort((a, b) => a.keep_if - b.keep_if);
+  return { title: <>Check {w.backup} @ {timeOf(w.alarm)}</>,
+    sub: [<>Start {w.backup} for the lowest expected FP if</>, ...opts.map((o) => <>{o.name} <PosTag text={o.slot} /> is expected &lt;{o.keep_if} FP</>)] };
 }
