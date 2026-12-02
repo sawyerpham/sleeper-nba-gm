@@ -9,6 +9,7 @@ const KINDS = [
   ["dtd", "Player GTD / DTD", "a questionable starter", "dtd_lead", "min before his tip, and any player newly listed GTD / DTD"],
   ["cleared", "Player cleared to play", "a GTD / DTD / Out player whose tag is gone (or Probable)"],
   ["moves", "Lineup moves", "the swaps to make in Sleeper,", "moves_lead", "min before the tip they must beat"],
+  ["league", "League activity", "waiver claims, free agent moves, trades and team names in your league"],
 ];
 
 export function useNotify() {

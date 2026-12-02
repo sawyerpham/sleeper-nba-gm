@@ -409,6 +409,39 @@ def find_event(fetch: Fetch, day: str, team: str, opp: str | None = None) -> str
     return hit and hit.get("event")
 
 
+def weekly_report(view: dict) -> dict | None:
+    """Sleeper's weekly report for a finished week (None while it is still going): the best and worst manager by points
+    as a share of the best lineup they could have played (every starting slot a different player with his best game of
+    the week, seated highest first by weekplan.seat_players, which is optimal for slot filling), and the highest and
+    lowest scorer."""
+    from collections import Counter
+
+    from .weekplan import PlanPlayer, seat_players
+
+    if not view["dates"] or view["today"] <= view["dates"][-1]:
+        return None
+    counts = Counter(s for s in view["roster_positions"] if s not in ("BN", "IR"))
+    team = {t["roster_id"]: t for t in view["teams"]}
+    rows = []
+    for m in (m for pair in view["matchups"] for m in pair if m["roster_id"] in team):
+        best = []
+        for sid in m.get("players") or []:
+            p = view["players"].get(sid) or {}
+            fps = [g["fp"] for g in p.get("games", []) if g["fp"] is not None]
+            if fps:
+                best.append((max(fps), PlanPlayer(sid=sid, name=p["name"], eligibility=p["pos"], slot="BN", games=[])))
+        best.sort(key=lambda b: -b[0])
+        seat_players([q for _, q in best], counts)
+        perfect, pts = sum(v for v, q in best if q.seat), m.get("points") or 0.0
+        rows.append({**_team_tag(team[m["roster_id"]]), "points": round(pts, 2), "perfect": round(perfect, 2),
+                     "share": round(pts / perfect, 3) if perfect else None})
+    rated = [r for r in rows if r["share"] is not None]
+    if not rated:
+        return None
+    return {"week": view["week"], "best": max(rated, key=lambda r: r["share"]), "worst": min(rated, key=lambda r: r["share"]),
+            "high": max(rows, key=lambda r: r["points"]), "low": min(rows, key=lambda r: r["points"])}
+
+
 def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, today: date | None = None) -> list[dict]:
     """The League tab's Best games: the week's n best single games by any NBA player (rostered or not) in league FP,
     from Sleeper's weekly box scores, best first: the player, his stat line, and the game (ESPN: event id, score,

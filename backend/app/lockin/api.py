@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
 from ..auth import limited
@@ -36,6 +36,7 @@ from .service import (
     trending,
     waivers,
     week_view,
+    weekly_report,
     write_lock,
     write_watch,
 )
@@ -61,16 +62,35 @@ def week(league_id: str, week: int | None = Query(None, ge=1), state: AppState =
 
 
 @router.get("/plan")
-def plan(league_id: str, week: int | None = Query(None, ge=1), roster_id: int | None = Query(None),
+def plan(league_id: str, request: Request, week: int | None = Query(None, ge=1), roster_id: int | None = Query(None),
          today: date | None = Query(None, description="preview another day's lineup (testing)"),
          state: AppState = Depends(get_state)) -> dict:
-    """Lock / pass / where to seat every player of one team this week (default: yours), today's lineup and the opponent."""
+    """Lock / pass / where to seat every player of one team this week (default: yours), today's lineup and the opponent.
+    A premium account's own plan uses the news facts DeepSeek read (ai.adjust)."""
+    from ..ai import adjust
+
     session = _session(state, league_id)
     try:
         fetch = _fetch(state)
         view = week_view(session, fetch, week, today)
+        if roster_id is None and request.state.user["telegram"]:
+            view = adjust(view, state.store)
         manual = read_locks(state.store, league_id, view["week"])
         return team_plan(session, view, roster_id, manual, fetch)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.get("/report")
+def report(league_id: str, request: Request, week: int = Query(..., ge=1), state: AppState = Depends(get_state)) -> dict:
+    """The League tab's weekly report for a finished week (best / worst manager, highest / lowest scorer; None while the
+    week is still going), and for a premium account the week's AI recap once written."""
+    from ..ai import recap
+
+    session = _session(state, league_id)
+    try:
+        return {"report": weekly_report(week_view(session, _fetch(state), week)),
+                "recap": recap(state.store, league_id, week) if request.state.user["telegram"] else None}
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -189,8 +209,11 @@ def player_past_log(league_id: str, player_id: int, season: str = Query(..., pat
 
 
 @router.get("/news")
-def news(league_id: str, state: AppState = Depends(get_state)) -> dict:
-    """Fantasy news: notes on your players, then on the other teams' players."""
+def news(league_id: str, request: Request, state: AppState = Depends(get_state)) -> dict:
+    """Fantasy news: notes on your players, then on the other teams' players; for a premium account, DeepSeek's one-line
+    takeaway under each story on your players (`ai`) once read."""
+    from ..ai import story_key, takeaways
+
     session = _session(state, league_id)
     fetch = _fetch(state)
     try:
@@ -204,6 +227,10 @@ def news(league_id: str, state: AppState = Depends(get_state)) -> dict:
         for n in notes:
             role = _team_role(session, rosters.get(n["team"], []), n["player_id"]) if n.get("player_id") else None
             n["role"] = role and {"label": role["label"], "star": role["star"]}
+    if request.state.user["telegram"]:
+        take = takeaways(state.store, {n["sid"] for n in out.get("mine", [])})
+        for n in out.get("mine", []):
+            n["ai"] = take.get(story_key(n["sid"], n))
     return out
 
 

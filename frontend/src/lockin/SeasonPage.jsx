@@ -662,6 +662,7 @@ function NewsNote({ n, open, owner }) {
       </div>
       <div className="news-title">{title}</div>
       {n.story && <div className="small news-story">{n.story}</div>}
+      {n.ai && <div className="small news-ai" data-testid="news-ai"><b>Takeaway</b> {n.ai}</div>}
     </div>
   );
 }
@@ -816,13 +817,41 @@ function BestGames({ leagueId, week, openPid, openGame }) {
   );
 }
 
+/** Sleeper's weekly report (best / worst manager by share of their best possible lineup, highest / lowest scorer) for the
+ *  week shown once it's over, else the week before; a premium account's AI recap of that week under it. */
+function WeekReport({ data, leagueId }) {
+  const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];
+  const week = over ? data.week : data.week - 1;
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    setR(null);
+    if (week >= 1) api.get(`/leagues/${leagueId}/season/report` + qs({ week })).then(setR).catch(() => setR(null));
+  }, [leagueId, week]);
+  const rep = r?.report;
+  if (!rep) return null;
+  const share = (t) => `${Math.round(t.share * 100)}% of their best possible lineup (${fp(t.perfect)} FP)`;
+  const tile = (label, t, line) => (
+    <div className="wr-tile"><span className="ap-label">{label}</span>{line && <span className="small muted">{line}</span>}
+      <div className="wr-team"><TeamName t={t} size={28} /><strong>{fp(t.points)}</strong></div></div>
+  );
+  return (
+    <div className="panel" data-testid="week-report">
+      <h3>Week {rep.week} report</h3>
+      <div className="wr-grid">{tile("Best manager", rep.best, share(rep.best))}{tile("Worst manager", rep.worst, share(rep.worst))}{tile("Highest scorer", rep.high)}{tile("Lowest scorer", rep.low)}</div>
+      {r.recap && <div className="wr-recap" data-testid="week-recap"><span className="ap-label">Recap</span><p>{r.recap}</p></div>}
+    </div>
+  );
+}
+
 export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchup, Standings }) {
   const team = Object.fromEntries(data.teams.map((t) => [t.roster_id, t]));
   const [shown, setShown] = useState(null);
   const show = (rid) => (openMatchup ? openMatchup(rid) : api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: rid })).then(setShown).catch(() => setShown(null)));
   const standings = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
+  const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // a finished week: winner bold white, loser grey
   return (
     <>
+      <WeekReport data={data} leagueId={leagueId} />
       <div className="panel">
         <h3>Matchups</h3>
         <div className="league-matchups">
@@ -831,7 +860,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
               {pair.map((m) => {
                 const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m);
                 return (
-                  <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${other && (m.points || 0) > (other.points || 0) ? "lead" : ""}`}
+                  <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
                     onClick={() => show(m.roster_id)} data-tip={openMatchup ? "Jump to this team's matchup" : "Show this team's roster and games"}>
                     <TeamName t={t} size={22} mine={!!t.is_user} /><strong>{fp(m.points || 0)}</strong>
                   </div>

@@ -642,7 +642,7 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .best-fp { flex: none; min-width: 64px; text-align: right; font-size: var(--fs-xl); font-weight: 900; line-height: 1; }
 .best-fp small { margin-left: 2px; font-size: var(--fs-3xs); color: var(--muted); font-weight: 700; }
 .lm-row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; } .lm-row > strong { flex: none; }
-.lm-row.lead strong { color: var(--ok); }
+.lm-row > strong { color: var(--text); font-weight: 600; } .lm-row.won > strong { font-weight: 800; } .lm-row.lost > strong { color: var(--muted); font-weight: 500; }
 .season-block table { width: 100%; }
 .news-item { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .news-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .news-top strong { min-width: 0; } .news-date { flex: none; color: var(--text); white-space: nowrap; }
@@ -1231,3 +1231,13 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   :is(.game-chip.graph, .game-chip) .gch-lockbtn.corner { width: 28px; height: 28px; top: -12px; right: -10px; border-width: 1px; }
   :is(.game-chip.graph, .game-chip) .gch-lockbtn.corner .gch-lock { width: 13px; height: 15px; }
 }
+/* League tab: the weekly report (SeasonPage WeekReport). */
+.wr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.wr-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--border-inner); }
+.wr-team { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; min-width: 0; }
+.wr-team strong { flex: none; font-variant-numeric: tabular-nums; }
+.wr-recap { margin-top: 14px; }
+.wr-recap p { margin: 6px 0 0; max-width: 75ch; white-space: pre-line; line-height: 1.5; }
+/* News: DeepSeek's one-line takeaway under a story on your player (premium). */
+.news-ai { margin-top: 4px; max-width: 70ch; color: var(--text); }
+.news-ai b { margin-right: 6px; color: var(--primary); font-weight: 700; }

@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 
 from nba_fantasy_shared.reconcile.names import normalize_name
 
+from . import ai
 from .accounts import RateLimited
 from .core.api.deps import get_state
 
@@ -64,6 +65,7 @@ class NotifyPrefs(BaseModel):
     dtd: bool = True
     cleared: bool = True
     moves: bool = True
+    league: bool = True
 
 
 def read_prefs(accounts, user_id: int) -> dict:
@@ -478,7 +480,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
                 continue
             seen.add((owner["id"], sleeper_id))
             view = week_view(session, fetch, None)
-            plan = team_plan(session, view, None, read_locks(state.store, lid, view["week"]))
+            plan = team_plan(session, ai.adjust(view, state.store), None, read_locks(state.store, lid, view["week"]))
             espn = espn_injuries(fetch)
         except Exception as exc:
             log.info("watch skipped %s: %s", lid, exc)
@@ -495,7 +497,10 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         news_all = injury_news(tags.setdefault(f"{lid}|injury", {}), view["players"], mine, espn, day0)
         news = [n for n in news_all if n["sid"] not in has_injury]
         fresh = {x["sid"] for x in status_all if x["change"] != "cleared"} | {n["sid"] for n in news_all}
-        for key, w in due([retime(w, prefs) for w in watch + status + news if wanted(w, prefs, by_sid)], date, now, sent, lid):
+        take = ai.latest_takeaways(state.store, mine, now - timedelta(hours=24))
+        lines = [{**w, "note": NL.join(x for x in (w.get("note"), take[w["sid"]]) if x)} if w["kind"] in ("out", "gtd", "status", "injury")
+                 and w["sid"] in take else w for w in watch + status + news]
+        for key, w in due([retime(w, prefs) for w in lines if wanted(w, prefs, by_sid)], date, now, sent, lid):
             text = body(w, ZoneInfo(view["tz"]))
             if w["sid"] in fresh and w["kind"] in ("out", "status", "injury") and w.get("change") != "cleared" and season_ending(espn.get(normalize_name(w["name"])), day0):
                 text = NL.join((text, sorry(w["name"])))
@@ -510,6 +515,65 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         if moves and send(moves_text([m for _, m in moves], free, ZoneInfo(view["tz"])), chat, accounts):
             sent.update(k for k, _ in moves)
             log.info("sent %s", [k for k, _ in moves])
+        if prefs["league"] and sleeper_id:
+            from .core.services.sleeper_changelog import player_namer
+
+            try:
+                activity = league_activity(fetch, sleeper_id, view["week"], view["players"], player_namer(state.store), sent, lid)
+            except Exception as exc:
+                log.info("league activity skipped %s: %s", lid, exc)
+                activity = []
+            for keys, text in activity:
+                if send(text, chat, accounts):
+                    sent.update(keys)
+                    log.info("sent %s", keys)
+
+
+def league_activity(fetch, sleeper_id: str, week: int, players: dict, name, sent: set[str], lid: str) -> list[tuple[list[str], str]]:
+    """The league's new moves as Sleeper's chat words them: one message for the waiver claims processed, one per free
+    agent move, trade or commissioner move, one per new team name. Returns (keys, text) pairs; the keys go into `sent`
+    once sent. The first look at a league only records what is already there."""
+    from .lockin.service import LIVE_TTL, SLEEPER
+
+    base = f"{SLEEPER}/v1/league/{sleeper_id}"
+    users = {u["user_id"]: u for u in fetch(f"{base}/users", LIVE_TTL) or []}
+    owner = {r["roster_id"]: users.get(r.get("owner_id"), {}).get("display_name") or f"roster {r['roster_id']}" for r in fetch(f"{base}/rosters", LIVE_TTL) or []}
+    txs = [t for leg in (week, week + 1) for t in fetch(f"{base}/transactions/{leg}", LIVE_TTL) or [] if t.get("status") == "complete"]
+    seeded = f"{lid}|activity"
+    def who(pid: str) -> str:
+        """A player with his position and NBA team: "Jusuf Nurkić C · UTA"."""
+        p = players.get(str(pid)) or {}
+        tail = " ".join(x for x in ("/".join(p.get("pos") or []) or None, p.get("team") and f"· {p['team']}") if x)
+        return f"{p.get('name') or name(pid)}{f' {tail}' if tail else ''}"
+    def moves(t: dict, rid: int) -> list[str]:
+        """One roster's side of a transaction: + added, - dropped."""
+        return [f"+ {who(p)}" for p, r in (t.get("adds") or {}).items() if r == rid] + [f"- {who(p)}" for p, r in (t.get("drops") or {}).items() if r == rid]
+    out, claims = [], []
+    for t in sorted(txs, key=lambda t: t.get("status_updated") or 0):
+        key = f"{lid}|tx|{t['transaction_id']}"
+        if key in sent:
+            continue
+        rids = t.get("roster_ids") or []
+        if t.get("type") == "waiver":
+            bid = (t.get("settings") or {}).get("waiver_bid")
+            claims.append((key, NL.join([f"{owner.get(rids[0])}:" if rids else "?:", *moves(t, rids[0] if rids else None)] + ([f"${bid}"] if bid else []))))
+        elif t.get("type") == "trade":
+            out.append(([key], NL.join(["Trade:"] + [f"{owner.get(r)} gets " + (", ".join(who(p) for p, x in (t.get("adds") or {}).items() if x == r) or "nothing") for r in rids])))
+        else:
+            what = "made a free agent move" if t.get("type") == "free_agent" else "commissioner move"
+            out.append(([key], NL.join([f"{owner.get(rids[0]) if rids else '?'} {what}:", *(moves(t, rids[0]) if rids else [])])))
+    if claims:
+        out.insert(0, ([k for k, _ in claims], (NL * 2).join([f"{len(claims)} new waiver claim{'s' if len(claims) != 1 else ''} processed"] + [c for _, c in claims])))
+    for uid, u in users.items():
+        team = (u.get("metadata") or {}).get("team_name")
+        key = f"{lid}|team|{uid}|{team}"
+        if team and key not in sent:
+            out.append(([key], f"{u.get('display_name')} updated their team name: {team}"))
+    if seeded not in sent:   # first look: remember everything, send nothing
+        sent.update(k for keys, _ in out for k in keys)
+        sent.add(seeded)
+        return []
+    return out
 
 
 def start_watcher(state) -> None:

@@ -400,3 +400,25 @@ def test_alerts_go_out_at_the_users_lead_time():
     assert move_lines([{"sid": "1", "to": "SG", "by": tip}], prefs["moves_lead"])[0]["alarm"] == "2026-11-21T00:10:00+00:00"
     d = NotifyPrefs().model_dump()
     assert (d["lock_lead"], d["swap_lead"], d["dtd_lead"], d["moves_lead"]) == (30, 5, 30, 30)
+
+
+def test_league_activity_reads_like_sleepers_chat_and_starts_quiet():
+    """The first look records what's there; then waiver claims come as one message, a free agent move and a new team name
+    as their own, each sent once."""
+    from app.notify import league_activity
+
+    tx = lambda i, kind, adds=None, drops=None, bid=None: {"transaction_id": str(i), "type": kind, "status": "complete", "status_updated": i,
+                                                           "roster_ids": [1], "adds": adds, "drops": drops, "settings": {"waiver_bid": bid} if bid else {}}
+    data = {"users": [{"user_id": "u1", "display_name": "ryank4308", "metadata": {"team_name": "Old"}}],
+            "rosters": [{"roster_id": 1, "owner_id": "u1"}], "transactions/7": [tx(1, "waiver", {"10": 1}, None, 6)], "transactions/8": []}
+    fetch = lambda url, ttl: data[url.split("/league/s/")[1]]
+    players = {"10": {"name": "Jusuf Nurkić", "pos": ["C"], "team": "UTA"}, "11": {"name": "Tre Jones", "pos": ["PG", "SG"], "team": "CHI"}}
+    sent = set()
+    assert league_activity(fetch, "s", 7, players, lambda p: f"P{p}", sent, "lg") == []
+    data["transactions/7"] += [tx(2, "waiver", {"11": 1}, {"12": 1}, 4), tx(3, "free_agent", None, {"10": 1})]
+    data["users"][0]["metadata"]["team_name"] = "The chosen one"
+    got = league_activity(fetch, "s", 7, players, lambda p: f"P{p}", sent, "lg")
+    assert [t for _, t in got] == ["1 new waiver claim processed\n\nryank4308:\n+ Tre Jones PG/SG · CHI\n- P12\n$4",
+                                   "ryank4308 made a free agent move:\n- Jusuf Nurkić C · UTA", "ryank4308 updated their team name: The chosen one"]
+    sent.update(k for keys, _ in got for k in keys)
+    assert league_activity(fetch, "s", 7, players, lambda p: f"P{p}", sent, "lg") == []
