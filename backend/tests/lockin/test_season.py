@@ -56,14 +56,15 @@ def test_week_view_joins_schedule_projections_scores_and_tips(fixture_world):
         season.RETIRED.discard("999")
 
 
-def test_week_view_still_loads_when_espn_refuses_us(fixture_world):
-    """ESPN blocking the server (403 since 2026-12-02) leaves games without tips: earlier days finished, the rest to come."""
+def test_week_view_falls_back_on_sleepers_schedule_when_espn_refuses_us(fixture_world):
+    """ESPN blocking the server (403 since 2026-12-02): state, score and record come from Sleeper's schedule, no tip times."""
     s = make_session(fixture_world, sleeper_league_id="L1")
     s.players[JOKIC] = s.players[JOKIC].model_copy(update={"sleeper_id": "999", "team_abbr": "DEN"})
     s.managers[0] = s.managers[0].model_copy(update={"sleeper_roster_id": 1})
     canned = {
-        "schedule/nba/regular/2026": [{"date": "2026-10-20", "week": 1, "home": {"team": "DEN"}, "away": {"team": "LAL"}},
-                                      {"date": "2026-10-22", "week": 1, "home": {"team": "PHX"}, "away": {"team": "DEN"}}],
+        "schedule/nba/regular/2026": [{"date": "2026-10-20", "week": 1, "status": "complete", "home": {"team": "DEN", "points": 110, "record": "1-0"},
+                                       "away": {"team": "LAL", "points": 99, "record": "0-1"}},
+                                      {"date": "2026-10-22", "week": 1, "status": "pre_game", "home": {"team": "PHX"}, "away": {"team": "DEN"}}],
         "league/L1/rosters": [{"roster_id": 1, "owner_id": "u1", "players": ["999"], "starters": ["999"], "settings": {}}],
     }
 
@@ -75,6 +76,7 @@ def test_week_view_still_loads_when_espn_refuses_us(fixture_world):
     w = week_view(s, fetch, today=date(2026, 10, 21))
     g1, g2 = w["players"]["999"]["games"]
     assert (g1["state"], g2["state"]) == ("post", "pre") and g1["tip"] is None
+    assert (g1["home"], g1["score"], g1["opp_score"], g1["record"], g2["score"]) == (True, 110, 99, "1-0", None)
 
 
 def test_best_games_ranks_every_players_games_by_league_fp_with_the_game(fixture_world):

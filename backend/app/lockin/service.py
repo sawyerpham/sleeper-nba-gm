@@ -190,6 +190,27 @@ def espn_day_safe(fetch: Fetch, day: str, today: date) -> dict[str, dict] | None
     return None
 
 
+SLEEPER_STATE = {"pre_game": "pre", "complete": "post"}
+
+
+def sleeper_day(schedule: list[dict], day: str) -> dict[str, dict]:
+    """espn_day's shape from Sleeper's schedule, for when ESPN can't be read: state, score and record, without tip time,
+    clock or ESPN event id. Sleeper says pre_game / complete (seen 2026-12-02); any other status is taken as live.
+    ponytail: live status guessed, check a real in-game status and map it if it differs."""
+    out: dict[str, dict] = {}
+    for g in schedule:
+        if g["date"] != day:
+            continue
+        state = SLEEPER_STATE.get(g.get("status"), "in")
+        for side, other in (("home", "away"), ("away", "home")):
+            me, them = g[side], g[other]
+            out[me["team"]] = {"tip": None, "state": state, "detail": "Final" if state == "post" else "", "event": None,
+                               "opp": them["team"], "home": side == "home", "record": me.get("record"), "opp_record": them.get("record"),
+                               "score": me.get("points") if state != "pre" else None, "opp_score": them.get("points") if state != "pre" else None,
+                               "period": 0, "clock": 0.0}
+    return out
+
+
 BOX_KEYS = ("pts", "reb", "ast", "blk", "fgm", "fga", "ftm", "fta", "to", "pf")
 SLEEPER_FLIP_HOUR = 4
 
@@ -224,7 +245,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
                          (f"{SLEEPER}/v1/league/{lid}", WEEK_TTL), (f"{SLEEPER}/v1/league/{lid}/rosters", LIVE_TTL),
                          (f"{SLEEPER}/v1/league/{lid}/users", WEEK_TTL), (f"{SLEEPER}/v1/league/{lid}/matchups/{week}", LIVE_TTL)):
             pool.submit(fetch, url, ttl)
-    tips = {d: f.result() for d, f in days.items()}
+    tips = {d: f.result() if f.result() is not None else sleeper_day(schedule, d) for d, f in days.items()}
 
     proj, stats, injury, injury_tags = {}, {}, {}, {}
     for e in fetch(f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", WEEK_TTL) or []:
@@ -311,9 +332,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
             opp = plays.get((d, team)) if team else None
             if opp is None:
                 continue
-            tip, p, st = (tips.get(d) or {}).get(team, {}), proj.get((sid, d)), stats.get((sid, d))
-            if tips.get(d) is None:  # ESPN down: finished before today, not started from today on (no tip times, no live)
-                tip = {"state": "post" if d < today.isoformat() else "pre"}
+            tip, p, st = tips.get(d, {}).get(team, {}), proj.get((sid, d)), stats.get((sid, d))
             played = bool(st and (st.get("sp") or st.get("gp")))
             games.append({"date": d, "opp": opp, "home": tip.get("home"), "tip": tip.get("tip"), "state": tip.get("state", "pre"),
                           "detail": tip.get("detail", ""), "proj": round(projected_fp(p, lg.scoring, bonus), 2) if p else None,
@@ -348,7 +367,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     iso = today.isoformat()
     sday = (datetime.now(ZoneInfo("America/New_York")) - timedelta(hours=SLEEPER_FLIP_HOUR)).date().isoformat()
     gap = not preview and bool(tips.get(sday)) and all(t["state"] == "post" for t in tips[sday].values())
-    day = iso if preview else next((d for d in dates if d > iso or (d == iso and (not tips.get(d) or any(t["state"] != "post" for t in tips[d].values())))), None)
+    day = iso if preview else next((d for d in dates if d > iso or (d == iso and (not tips[d] or any(t["state"] != "post" for t in tips[d].values())))), None)
     return {"week": week, "weeks": sorted(weeks), "dates": dates, "league_name": league.get("name") or lg.name, "today": iso, "day": day,
             "now": None if preview else datetime.now(tz).isoformat(), "tz": tz.key, "roster_positions": positions,
             "sleeper_gap": gap,
