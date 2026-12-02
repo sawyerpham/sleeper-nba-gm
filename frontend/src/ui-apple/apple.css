@@ -170,7 +170,8 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-top { flex-wrap: wrap; gap: 10px; }
   .season-tools-x { width: 100%; }
   .ap-title { font-size: var(--fs-5xl); }
-  .ap-sheet-wrap { padding: 48px 12px; }
+  .ap-sheet-wrap { padding: 12px; }
+  .ap-sheet { height: 70vh; height: 70dvh; } /* dvh: the visible height, with Safari's address bar */
   .modal { min-width: 0; max-width: calc(100vw - 24px); }
   .settings-modal { width: calc(100vw - 24px); height: calc(100vh - 96px); }
   .ap .ap-nav button[data-testid="tab-draft"] { display: none; } /* the Draft room is desktop-only */
