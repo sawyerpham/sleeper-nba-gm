@@ -165,7 +165,11 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-st-form { gap: 4px; } .ap-st-form i { width: 9px; height: 9px; }
   main.ap-main, main.ap-main:not(:has(.ap-page)) { padding: calc(64px + env(safe-area-inset-top)) 0 0; }
   main.ap-main:not(:has(.ap-page)) { padding-inline: 12px; }
-  main.ap-main { overflow-x: auto; } /* desktop-only pages (the Draft room) scroll sideways instead of widening the page */
+  /* Pages never drag sideways: anything a few px too wide is clipped, and the sideways bounce is off. Only the desktop-only
+     Draft room (reached from a saved tab) scrolls sideways instead of widening the page. */
+  main.ap-main { overflow-x: clip; }
+  main.ap-main:has(.ap-view-draft) { overflow-x: auto; }
+  html, body { overscroll-behavior-x: none; }
   .ap-page { padding: 14px 12px; }
   .ap-top { flex-wrap: wrap; gap: 10px; }
   .season-tools-x { width: 100%; }

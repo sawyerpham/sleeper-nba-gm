@@ -1210,6 +1210,7 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   .matchup.mobile .mu-name { font-size: var(--fs-md); }
   .matchup.mobile .mu-sub .nick { display: inline; }
   .matchup.mobile .chips-lane { grid-area: lane; padding-right: 10px; }
+  .matchup.mobile .mu-who { pointer-events: none; } /* only the headshot opens the player card; the name area is just text */
   .home-import { padding-inline: 12px; }
   .home-import input { min-width: 0; flex: 1 1 100%; }
   /* Wide tables (depth charts, game logs, box scores, settings lists) swipe sideways inside their box. */
