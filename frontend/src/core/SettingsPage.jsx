@@ -26,9 +26,6 @@ export default function SettingsPage({ leagueId }) {
   const [saved, setSaved] = useState(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
-  const [sleeperId, setSleeperId] = useState("");
-  const [preview, setPreview] = useState(null);
-  const [applyFields, setApplyFields] = useState({ name: false, scoring: true, roster_slots: true, num_managers: false, keepers: true, budget: true, waivers: true });
   const [managers, setManagers] = useState([]);
   const loadManagers = useCallback(() => {
     if (leagueId) api.get(`/leagues/${leagueId}/managers`).then(setManagers).catch(() => setManagers([]));
@@ -38,7 +35,7 @@ export default function SettingsPage({ leagueId }) {
 
   const load = useCallback(() => {
     if (!leagueId) return;
-    api.get(`/leagues/${leagueId}/settings`).then((data) => { setS(data); setSaved(data); setSleeperId(data.sleeper_league_id || ""); }).catch((e) => setError(e.message));
+    api.get(`/leagues/${leagueId}/settings`).then((data) => { setS(data); setSaved(data); }).catch((e) => setError(e.message));
   }, [leagueId]);
   useEffect(() => { load(); }, [load]);
 
@@ -68,27 +65,6 @@ export default function SettingsPage({ leagueId }) {
     set({ roster_slots: count > 0 ? [...others, { slot, count }] : others });
   };
   const mandatory = s.roster_slots.filter((r) => r.slot !== "IR").reduce((a, r) => a + r.count, 0);
-
-  const doPreview = async () => {
-    setError(""); setPreview(null);
-    try {
-      setPreview(await api.post(`/leagues/${leagueId}/sleeper/preview`, { sleeper_league_id: sleeperId.trim() }));
-    } catch (e) {
-      setError(e.message);
-    }
-  };
-  const doApply = async () => {
-    setError("");
-    try {
-      const saved = await api.post(`/leagues/${leagueId}/sleeper/apply`, {
-        sleeper_league_id: sleeperId.trim(), apply: Object.keys(applyFields).filter((k) => applyFields[k]),
-      });
-      setS(saved); setPreview(null);
-      setMsg("Applied Sleeper league settings.");
-    } catch (e) {
-      setError(e.message);
-    }
-  };
 
   const bonus = s.scoring.bonuses;
   const setBonus = (i, patch) => setDeep("scoring", { bonuses: bonus.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
@@ -170,44 +146,16 @@ export default function SettingsPage({ leagueId }) {
       </div>
 
       <div className="panel">
-        <h3>Sleeper league (optional) <span className="muted small">— pulls the live league's scoring and roster</span></h3>
+        <h3>Sleeper league <span className="muted small">— the league is linked when you import it</span></h3>
         <div className="row">
-          <input type="text" placeholder="sleeper league id" value={sleeperId} onChange={(e) => setSleeperId(e.target.value)} data-testid="sleeper-league-id" />
-          <button onClick={doPreview} disabled={!sleeperId.trim()} data-testid="sleeper-preview">Preview</button>
-        </div>
-        <div className="row" style={{ marginTop: 8 }}>
-          <label className="inline small" title="used by the data pull for managers, keepers, last year's auction, and by live draft sync">linked league
-            <input type="text" value={s.sleeper_league_id || ""} placeholder="none" onChange={(e) => set({ sleeper_league_id: e.target.value.trim() || null })} data-testid="linked-sleeper-league" />
-          </label>
           <label className="inline small" title="leave empty to sync the league's own draft; paste a Sleeper mock draft id (from sleeper.com/draft/nba/<id>) to test sync">sync draft id
             <input type="text" value={s.sleeper_draft_id || ""} placeholder="league's draft" onChange={(e) => set({ sleeper_draft_id: e.target.value.trim() || null })} data-testid="sleeper-draft-id" />
           </label>
           <label className="inline small" title="other Sleeper leagues with the same people (dynasty, old seasons, any format): used only to learn favourite teams, young/veteran lean and who drafted whom">history leagues
             <input type="text" key={(s.sleeper_history_league_ids || []).join(",")} defaultValue={(s.sleeper_history_league_ids || []).join(", ")} placeholder="ids, comma-separated" onBlur={(e) => set({ sleeper_history_league_ids: e.target.value.split(/[\s,]+/).filter(Boolean) })} data-testid="sleeper-history-ids" style={{ minWidth: 260 }} />
           </label>
-          <span className="small muted">Save, then pull data (Data pull, below) to fetch managers, keepers and past drafts.</span>
         </div>
-        {preview && (
-          <div>
-            <p className="small">{preview.league.name} · {preview.league.sport} · season {preview.league.season} · {preview.league.total_rosters} rosters · status {preview.league.status}</p>
-            <p className="small">Unknown keys: {preview.scoring_map.unknown_keys.join(", ") || "none"} · unsupported non-zero: {JSON.stringify(preview.scoring_map.unsupported_nonzero)} · missing expected: {preview.scoring_map.missing_expected.join(", ") || "none"}</p>
-            <table>
-              <thead><tr><th>field</th><th>current</th><th>Sleeper</th></tr></thead>
-              <tbody>
-                {preview.diffs.length === 0 && <tr><td colSpan="3" className="ok">No differences from the current settings.</td></tr>}
-                {preview.diffs.map((d, i) => <tr key={i}><td>{d.field}</td><td><code>{JSON.stringify(d.current)}</code></td><td><code>{JSON.stringify(d.sleeper)}</code></td></tr>)}
-              </tbody>
-            </table>
-            <div className="row">
-              Apply:
-              {Object.keys(applyFields).map((k) => <label key={k} className="inline"><input type="checkbox" checked={applyFields[k]} onChange={(e) => setApplyFields({ ...applyFields, [k]: e.target.checked })} /> {k}</label>)}
-              <button className="primary" onClick={doApply} data-testid="sleeper-apply">Apply selected</button>
-            </div>
-          </div>
-        )}
       </div>
-      <details className="panel panel-toggle" data-testid="advanced-settings">
-        <summary><h3>Advanced settings <span className="muted small">— roster slots, keepers and scoring: pulled from Sleeper automatically (hidden unless you need to override them)</span></h3></summary>
         <div className="panel">
           <h3>Roster slots <span className="muted small">— {mandatory} mandatory (non-IR) slots must be filled by draft's end; IR is optional</span></h3>
           <div className="row">
@@ -254,8 +202,6 @@ export default function SettingsPage({ leagueId }) {
           </table>
           <button onClick={() => setDeep("scoring", { bonuses: [...bonus, { id: `bonus_${bonus.length + 1}`, kind: "stat_threshold", stat: "pts", threshold: 30, bonus: 1 }] })}>Add bonus rule</button>
         </div>
-
-      </details>
 
       <div className="row sticky-bar">
         <button className="primary" onClick={save} data-testid="settings-save">Save settings (Ctrl+S)</button>

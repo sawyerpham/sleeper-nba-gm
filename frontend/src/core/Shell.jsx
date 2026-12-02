@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import LeaguePage from "./LeaguePage.jsx";
-import SettingsPage from "./SettingsPage.jsx";
 import NotifyPage from "./NotifyPage.jsx";
 import Icon from "./Icon.jsx";
 import { signOut } from "./Auth.jsx";
@@ -108,7 +107,6 @@ export function SettingsModal({ app, user }) {
       </div>}
       <div className="panel section-card" data-testid="section-league"><h2>League</h2>
         <LeaguePage leagueId={app.leagueId} setLeagueId={app.setLeagueId} />
-        {app.leagueId && <SettingsPage leagueId={app.leagueId} />}
       </div>
       </div>
     </div>

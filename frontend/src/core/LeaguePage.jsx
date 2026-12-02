@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import SleeperSync from "./SleeperSync.jsx";
+import SettingsPage from "./SettingsPage.jsx";
 import PlayerSearch from "./PlayerSearch.jsx";
 import useSaveShortcut from "../useSaveShortcut.js";
 
@@ -82,8 +83,8 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
   };
 
   return (
-    <details className="panel panel-toggle" data-testid="managers-toggle">
-      <summary><h3>Managers ({rows.length})</h3></summary>
+    <div className="panel" data-testid="managers-section">
+      <h3>Managers ({rows.length})</h3>
       <div className="grid2" style={{ marginBottom: 8 }}>
         <div>
           <div className="small muted">Paste names, one per line (or comma-separated), in manager order:</div>
@@ -131,7 +132,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
         {dirty && <span className="badge dirty">unsaved changes</span>}
         {msg && <span className="small">{msg}</span>}
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -157,8 +158,8 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
   };
   const managerName = (id) => managers.find((m) => m.manager_id === id)?.name || id;
   return (
-    <details className="panel panel-toggle" data-testid="keepers-toggle">
-      <summary><h3>Keeper history (prior seasons) <span className="muted small">— what each keeper cost in that season; this year's keepers and their prices are entered when you start the draft</span></h3></summary>
+    <div className="panel" data-testid="keepers-section">
+      <h3>Keeper history (prior seasons) <span className="muted small">— what each keeper cost in that season; this year's keepers and their prices are entered when you start the draft</span></h3>
       <div className="row small" style={{ marginBottom: 6 }}>
         season <input type="text" value={season} onChange={(e) => setSeason(e.target.value)} style={{ width: 100, minWidth: 0 }} />
         <button onClick={addAllManagers} data-testid="history-add-all">Add a row for every manager</button>
@@ -197,103 +198,63 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
         </tbody>
       </table>
       <div className="row"><button onClick={add}>Add row</button><button className="primary" onClick={save} disabled={!dirty}>Save history</button>{dirty && <span className="badge dirty">unsaved</span>}{msg && <span className="small">{msg}</span>}</div>
-    </details>
+    </div>
   );
 }
 
-export default function LeaguePage({ leagueId, setLeagueId }) {
-  const [leagues, setLeagues] = useState([]);
+/** One linked league's whole settings, shown once its arrow is opened: the Sleeper sync, managers, keeper history, then League settings. */
+function LeagueBody({ league, onDeleted }) {
+  const leagueId = league.league_id;
   const [doc, setDoc] = useState(null);
-  const [newId, setNewId] = useState("");
-  const [newName, setNewName] = useState("");
   const [error, setError] = useState("");
-  const [picked, setPicked] = useState(() => new Set());
-
-  const loadList = useCallback(() => api.get("/leagues").then(setLeagues).catch((e) => setError(e.message)), []);
-  const loadDoc = useCallback(() => {
-    if (!leagueId) return setDoc(null);
-    return api.get(`/leagues/${leagueId}`).then(setDoc).catch((e) => { setError(e.message); setDoc(null); });
-  }, [leagueId]);
-
-  useEffect(() => { loadList(); }, [loadList]);
+  const loadDoc = useCallback(() => api.get(`/leagues/${leagueId}`).then(setDoc).catch((e) => setError(e.message)), [leagueId]);
   useEffect(() => { loadDoc(); }, [loadDoc]);
-
-  const create = async () => {
-    setError("");
+  const remove = async () => {
+    if (!window.confirm(`Delete ${league.name || leagueId} and everything saved for it?`)) return;
     try {
-      const made = await api.post("/leagues", { league_id: newId.trim(), name: newName.trim() || newId.trim() });
-      setNewId(""); setNewName("");
-      await loadList();
-      setLeagueId(made.league.league_id);
+      await api.del(`/leagues/${leagueId}`);
+      onDeleted(leagueId);
     } catch (e) {
       setError(e.message);
     }
   };
+  if (!doc) return <p className={error ? "error" : "muted"}>{error || "Loading…"}</p>;
+  return (
+    <>
+      <SleeperSync leagueId={leagueId} sleeperLeagueId={doc.league.sleeper_league_id} onSynced={loadDoc} />
+      <ManagersEditor leagueId={leagueId} managers={doc.managers} draftStatus={doc.draft.status} reload={loadDoc} />
+      <KeeperHistoryEditor leagueId={leagueId} history={doc.keepers.history} managers={doc.managers} reload={loadDoc} />
+      <SettingsPage leagueId={leagueId} />
+      <div className="row"><button className="danger" onClick={remove} data-testid={`delete-league-${leagueId}`}>Delete this league</button>{error && <span className="error">{error}</span>}</div>
+    </>
+  );
+}
 
-  const remove = async (id) => {
-    if (!window.confirm(`Delete league ${id}?`)) return;
-    await api.del(`/leagues/${id}`);
+/** One collapsed arrow per linked league (its name and Sleeper id); the settings load only when it is opened. */
+function LeagueSection({ league, onDeleted }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="panel panel-toggle" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={`league-section-${league.league_id}`}>
+      <summary><h3>{league.name || league.league_id} <span className="muted small">{league.sleeper_league_id || ""}</span></h3></summary>
+      {open && <LeagueBody league={league} onDeleted={onDeleted} />}
+    </details>
+  );
+}
+
+/** Settings > League: one section per league the account has linked. */
+export default function LeaguePage({ leagueId, setLeagueId }) {
+  const [leagues, setLeagues] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api.get("/leagues").then(setLeagues).catch((e) => setError(e.message)); }, []);
+  const deleted = (id) => {
+    setLeagues((ls) => ls.filter((l) => l.league_id !== id));
     if (id === leagueId) setLeagueId("");
-    loadList();
   };
-
-  const toggle = (id) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const mocks = leagues.filter((l) => l.league_id.startsWith("mock-")).map((l) => l.league_id);
-  const removeMany = async () => {
-    const ids = [...picked];
-    if (!ids.length || !window.confirm(`Delete ${ids.length} league${ids.length > 1 ? "s" : ""}?\n\n${ids.join("\n")}`)) return;
-    setError("");
-    for (const id of ids) {
-      try { await api.del(`/leagues/${id}`); } catch (e) { setError(`${id}: ${e.message}`); }
-    }
-    if (ids.includes(leagueId)) setLeagueId("");
-    setPicked(new Set());
-    loadList();
-  };
-
   return (
     <div>
-      <h2>Leagues</h2>
       {error && <div className="error">{error}</div>}
-      <div className="panel">
-        <table>
-          <thead><tr>
-            <th><input type="checkbox" checked={leagues.length > 0 && picked.size === leagues.length} title="select all"
-              onChange={(e) => setPicked(new Set(e.target.checked ? leagues.map((l) => l.league_id) : []))} data-testid="league-pick-all" /></th>
-            <th>id</th><th>name</th><th>status</th><th>managers</th><th>picks</th><th>season</th><th></th></tr></thead>
-          <tbody>
-            {leagues.map((l) => (
-              <tr key={l.league_id} className={l.league_id === leagueId ? "selected" : ""}>
-                <td><input type="checkbox" checked={picked.has(l.league_id)} onChange={() => toggle(l.league_id)} data-testid={`league-pick-${l.league_id}`} /></td>
-                <td>{l.league_id}</td><td>{l.name}</td><td>{l.status}</td><td>{l.managers}</td><td>{l.picks}</td><td>{l.roster_season}</td>
-                <td>
-                  <button onClick={() => setLeagueId(l.league_id)} data-testid={`select-league-${l.league_id}`}>Select</button>{" "}
-                  <button className="danger" onClick={() => remove(l.league_id)}>Delete</button>
-                </td>
-              </tr>
-            ))}
-            {!leagues.length && <tr><td colSpan="8" className="muted">No leagues yet — create one below.</td></tr>}
-          </tbody>
-        </table>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button onClick={() => setPicked(new Set(mocks))} disabled={!mocks.length} data-testid="league-pick-mocks">Select mock leagues ({mocks.length})</button>
-          <button className="danger" onClick={removeMany} disabled={!picked.size} data-testid="league-delete-selected">Delete selected ({picked.size})</button>
-        </div>
-        <div className="row" style={{ marginTop: 8 }}>
-          <input type="text" placeholder="league id (letters, digits, - _ .)" value={newId} onChange={(e) => setNewId(e.target.value)} data-testid="create-league-id" />
-          <input type="text" placeholder="name" value={newName} onChange={(e) => setNewName(e.target.value)} data-testid="create-league-name" />
-          <button className="primary" onClick={create} disabled={!newId.trim()} data-testid="create-league-submit">Create league (12 managers, SPEC defaults)</button>
-        </div>
-      </div>
-
-      {doc && (
-        <>
-          <h2>{doc.league.name} <span className="muted small">({doc.league.league_id}, draft {doc.draft.status})</span></h2>
-          <SleeperSync leagueId={leagueId} sleeperLeagueId={doc.league.sleeper_league_id} onSynced={loadDoc} />
-          <ManagersEditor leagueId={leagueId} managers={doc.managers} draftStatus={doc.draft.status} reload={loadDoc} />
-          <KeeperHistoryEditor leagueId={leagueId} history={doc.keepers.history} managers={doc.managers} reload={loadDoc} />
-        </>
-      )}
+      {leagues && !leagues.length && <p className="muted">No leagues yet. Import one from Sleeper on the Home tab.</p>}
+      {(leagues || []).map((l) => <LeagueSection key={l.league_id} league={l} onDeleted={deleted} />)}
     </div>
   );
 }
