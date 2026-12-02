@@ -93,6 +93,8 @@ export function callsOf(data, plan) {
 }
 
 /** An injury word (GTD, DTD, OUT) in its tag's colour. */
+/** A player's name, white even inside the grey lines. */
+const Pl = ({ children }) => <span className="ap-pl">{children}</span>;
 const Status = ({ tag, fallback }) => { const [word, cls] = tag ? injWord(tag) : [fallback, fallback === "OUT" ? "out" : ""]; return <b className={`ap-st-word ${cls}`}>{word}</b>; };
 
 /** A watch line as a call: the title (and a second white `line`) say what to do; `sub` lines only add the numbers behind
@@ -103,13 +105,13 @@ function watchWords(w, tag) {
   if (w.kind === "gtd") return { title: <>{w.name} {at} is <Status tag={tag} fallback="GTD" /></>, line: <>If <Status fallback="OUT" />, start {w.backup} {at}</> };
   if (w.kind === "out") return { title: <>{w.name} {at} is <Status tag={tag} fallback="OUT" /></>, line: w.backup ? <>Start {w.backup} {at} now</> : <>Nobody on the bench tonight fits {at}</> };
   if (w.kind === "lock") return { title: <>Lock {w.name} {at} for {w.x} FP</>,
-    sub: [w.win_lock != null && w.win_wait != null ? `${pct(w.win_lock)} to win vs ${pct(w.win_wait)} waiting` : `Beats the ~${w.wait} FP still to come`] };
+    sub: [w.win_lock != null && w.win_wait != null ? `${pct(w.win_lock)} WP now vs ${pct(w.win_wait)} WP waiting` : `Beats the ~${w.wait} FP still to come`] };
   if (w.decision === "SWAP") return { title: <>Start {w.backup} for {w.name} {at}</>,
-    sub: [`${w.name} is expected to finish ~${w.est} FP, ${w.backup} ~${w.swap} FP`, ...(w.win_swap != null ? [`${pct(w.win_swap)} to win vs ${pct(w.win_keep)} keeping`] : [])] };
+    sub: [<><Pl>{w.name}</Pl> is expected to finish ~{w.est} FP, <Pl>{w.backup}</Pl> ~{w.swap} FP</>, ...(w.win_swap != null ? [`${pct(w.win_swap)} WP swapping vs ${pct(w.win_keep)} WP keeping`] : [])] };
   if (w.decision === "KEEP") return w.win_keep != null
-    ? { title: <>Keep {w.name} {at} over {w.backup}</>, sub: [`${pct(w.win_keep)} to win vs ${pct(w.win_swap)} swapping`] }
+    ? { title: <>Keep {w.name} {at} over {w.backup}</>, sub: [`${pct(w.win_keep)} WP keeping vs ${pct(w.win_swap)} WP swapping`] }
     : { title: <>No swap for {w.backup}</>, sub: ["No starter he could replace is expected to finish low enough"] };
   const opts = [...(w.options || [])].sort((a, b) => a.keep_if - b.keep_if);
   return { title: <>Check {w.backup} @ {timeOf(w.alarm)}</>,
-    sub: [<>Start {w.backup} for the lowest expected FP if</>, ...opts.map((o) => <>{o.name} <PosTag text={o.slot} /> is expected &lt;{o.keep_if} FP</>)] };
+    sub: [<>Start him for the lowest expected FP if</>, ...opts.map((o) => <><Pl>{o.name}</Pl> <PosTag text={o.slot} /> is expected &lt;{o.keep_if} FP</>)] };
 }
