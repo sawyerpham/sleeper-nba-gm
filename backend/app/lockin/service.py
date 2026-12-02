@@ -10,6 +10,7 @@ Times are Central (the league's clock); a fantasy week runs Monday-Sunday (Sleep
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import threading
@@ -75,12 +76,22 @@ def ir_worthy(injury: str, note: str | None) -> bool:
 
 Fetch = Callable[[str, int], Any]
 _cache: dict[str, tuple[float, Any]] = {}
+DATA_STORE = JsonStore(DEFAULT_DATA_DIR)   # the data dir; tests point it at a temp dir (conftest)
+LEAGUE_URL = f"{SLEEPER}/v1/league/"
+
+
+def _last_good_rel(url: str) -> str:
+    """Where the last good answer of a Sleeper league URL is kept on disk."""
+    return f"cache/sleeper_last_good/{hashlib.sha1(url.encode()).hexdigest()}.json"
 
 
 def http_fetch(platform: Any, background: bool = False) -> Fetch:
     """GET JSON through the Sleeper provider's HTTP session, cached per URL for `ttl` seconds (shared by every user, so
     owners of the same Sleeper league share each call); None on 404. `background` calls (the watcher) get the smaller
-    share of the server-wide Sleeper budget (sleeper_limit)."""
+    share of the server-wide Sleeper budget (sleeper_limit).
+    A league URL (league, matchups, rosters ...) that Sleeper suddenly answers 404 keeps its last good answer, from
+    memory or, after a restart, from disk: Sleeper's API has 404'd a live league and its week's matchups while the
+    Sleeper app still showed them (2026-12-02)."""
     def fetch(url: str, ttl: int) -> Any:
         """Cached GET: reuse a response younger than `ttl` seconds, else fetch it."""
         hit = _cache.get(url)
@@ -89,6 +100,12 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
         with priority(background):
             resp = platform.session.get(url, timeout=10)
         data = None if resp.status_code == 404 else (resp.raise_for_status() or resp.json())
+        if url.startswith(LEAGUE_URL):
+            rel = _last_good_rel(url)
+            if data is None:
+                data = hit[1] if hit else DATA_STORE.read_json(rel) if DATA_STORE.exists(rel) else None
+            elif not hit or hit[1] != data:
+                DATA_STORE.write_json(rel, data, indent=None)
         _cache[url] = (time.monotonic(), data)
         return data
     fetch.platform = platform
@@ -133,8 +150,8 @@ def current_week(weeks: dict[int, list[str]], today: date) -> int:
 
 
 # Days whose games are all final, as espn_day returns them (~3.6 KB a day, ~600 KB a season): a finished day never
-# changes, so it is read from ESPN once and kept across restarts. Tests point DAYS_STORE at a temp dir (conftest).
-DAYS_STORE, DAYS_REL = JsonStore(DEFAULT_DATA_DIR), "cache/espn_days.json"
+# changes, so it is read from ESPN once and kept across restarts.
+DAYS_REL = "cache/espn_days.json"
 _days: dict[str, dict] | None = None
 _days_lock = threading.Lock()
 
@@ -144,7 +161,7 @@ def _saved_days() -> dict[str, dict]:
     global _days
     if _days is None:
         try:
-            _days = DAYS_STORE.read_json(DAYS_REL)
+            _days = DATA_STORE.read_json(DAYS_REL)
         except (OSError, ValueError):
             _days = {}
     return _days
@@ -174,7 +191,7 @@ def espn_day(fetch: Fetch, day: str, today: date) -> dict[str, dict]:
     if out and all(g["state"] == "post" for g in out.values()):
         with _days_lock:
             _saved_days()[day] = out
-            DAYS_STORE.write_json(DAYS_REL, _days, indent=None)
+            DATA_STORE.write_json(DAYS_REL, _days, indent=None)
     return out
 
 

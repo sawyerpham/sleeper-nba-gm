@@ -542,3 +542,21 @@ def test_a_finished_espn_day_is_fetched_once_and_kept_across_restarts(monkeypatc
     service.espn_day(fetch, "2026-12-01", today)
     service.espn_day(fetch, "2026-12-02", today)
     assert [u[-8:] for u in calls] == ["20261201", "20261202", "20261202"]
+
+
+def test_a_league_url_sleeper_suddenly_404s_keeps_its_last_good_answer_across_restarts(monkeypatch):
+    """Sleeper's API 404'd a live league's matchups while its app showed them (2026-12-02): keep the last good answer."""
+    from types import SimpleNamespace
+
+    from app.lockin import service
+
+    answers = {"status": 200, "body": [{"roster_id": 1, "matchup_id": 3}]}
+    resp = lambda: SimpleNamespace(status_code=answers["status"], json=lambda: answers["body"], raise_for_status=lambda: None)
+    platform = SimpleNamespace(session=SimpleNamespace(get=lambda url, timeout: resp()))
+    fetch = service.http_fetch(platform)
+    league, other = service.LEAGUE_URL + "L1/matchups/7", service.SLEEPER + "/projections/nba/2026/7"
+    monkeypatch.setattr(service, "_cache", {})
+    assert fetch(league, 0) == fetch(other, 0) == [{"roster_id": 1, "matchup_id": 3}]
+    monkeypatch.setattr(service, "_cache", {})   # a restart
+    answers["status"] = 404
+    assert fetch(league, 0) == [{"roster_id": 1, "matchup_id": 3}] and fetch(other, 0) is None
