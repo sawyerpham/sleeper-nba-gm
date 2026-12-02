@@ -70,7 +70,7 @@ function LeagueSwitch({ app }) {
         <ul className="ap-league-menu" role="listbox" data-testid="league-menu">
           {leagues.map((l) => (
             <li key={l.league_id}>
-              <button role="option" aria-selected={l.league_id === app.leagueId} className={l.league_id === app.leagueId ? "active" : ""} onClick={() => pick(l.league_id)} data-testid={`switch-${l.league_id}`}>{l.name}</button>
+              <button role="option" aria-selected={l.league_id === app.leagueId} className={l.league_id === app.leagueId ? "active" : ""} onClick={() => pick(l.league_id)} data-testid={`switch-${l.league_id}`}><span>{l.name}</span>{l.league_id === app.leagueId && <Icon name="check" />}</button>
             </li>
           ))}
           {!leagues.length && <li className="small muted">No leagues yet</li>}
