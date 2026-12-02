@@ -173,7 +173,16 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-sheet-wrap { padding: 48px 12px; }
   .modal { min-width: 0; max-width: calc(100vw - 24px); }
   .settings-modal { width: calc(100vw - 24px); height: calc(100vh - 96px); }
+  .ap .ap-nav button[data-testid="tab-draft"] { display: none; } /* the Draft room is desktop-only */
+  /* The manager pill moves from the top bar into the lineup panel, above the manager's name (WeekView). */
+  .ap-top .ap-who { display: none; }
+  .matchup > .ap-who { display: flex; margin: 0 0 8px; }
+  :root[data-theme] .matchup > .ap-who button { flex: 1; max-width: none; }
 }
+/* NBA Games heading as the fold toggle on a phone (Slate). */
+:root[data-theme] .ap button.ap-fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ap-fold .ap-call-more { margin: 0 14px 0 auto; }
 /* News → Teams Report popup (phone): below the player/team cards it opens. */
 .teams-pop { z-index: 39; }
 .teams-pop .news-teams { width: auto; max-height: none; }
@@ -269,7 +278,12 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-admin-send { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
 .ap-admin-send textarea { width: 100%; resize: vertical; font: inherit; }
 .ap-admin-send button { align-self: flex-start; }
-@media (max-width: 699px) { .ap-admin-users { display: block; overflow-x: auto; } }
+@media (max-width: 699px) {
+  .ap-admin-users { display: block; overflow-x: auto; }
+  /* Emails, Sleeper ids and dates stay on one line; the table swipes sideways instead. */
+  .ap-admin-users :is(th, td) { white-space: nowrap; }
+  .ap-admin-users td:first-child { overflow-wrap: normal; }
+}
 
 /* Narrow window (the app's 1599px "narrow"): NBA Games drops the my-players photo column and its divider; the win-chance ring goes. */
 @media (max-width: 1599px) { .ap-ring { display: none; } .ap .ap-game { grid-template-columns: minmax(max-content, 1fr) auto; } .ap-game .ap-mine { display: none; } }

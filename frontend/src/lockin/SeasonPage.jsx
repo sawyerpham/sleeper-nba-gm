@@ -38,7 +38,7 @@ const useMedia = (q) => useSyncExternalStore(
 const useNarrow = () => useMedia(NARROW);
 const useThin = () => useMedia("(max-width: 999px)");
 /** Phone width: matches the 699px breakpoint in ui-apple/apple.css. */
-const useMobile = () => useMedia("(max-width: 699px)");
+export const useMobile = () => useMedia("(max-width: 699px)");
 
 export function TeamName({ t, cls = "", size = 24, record = true, rank = true, mine = false }) {
   const rec = record && t.wins != null;
@@ -383,7 +383,7 @@ export function flashEl(el) {
   el.addEventListener("animationend", () => el.classList.remove("ap-flash"), { once: true });
 }
 
-export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow, focus, pill }) {
+export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow, focus, pill, managerPill }) {
   const narrow = useNarrow(), thin = useThin(), mobile = useMobile(), arrows = useUiPref("swap_arrows") && !mobile, timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), gutter = !arrows ? 0 : narrow ? 60 : ARROW_GUTTER;
   const idxOf = (rid) => data.matchups.findIndex((pair) => pair.some((m) => m.roster_id === rid));
   const mineIdx = Math.max(0, idxOf(plan.roster_id));
@@ -481,14 +481,14 @@ export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow
   );
   const benchAt = L.lines.length + 2, irAt = benchAt + nBench + (nBench ? 1 : 0);
   return (
-    <div className={`panel matchup ${thin ? "thin" : ""} ${mobile ? "mobile" : ""} ${arrows ? "" : "no-arrows"} ${tableView ? "table-view" : ""}`} data-testid="my-week" style={{ "--gut": `${gutter}px` }}>
+    <div className={`panel matchup ${thin ? "thin" : ""} ${mobile ? "mobile" : ""} ${arrows ? "" : "no-arrows"} ${tableView && !mobile ? "table-view" : ""}`} data-testid="my-week" style={{ "--gut": `${gutter}px` }}>
       {timeline && !mobile && tl?.segments.length > 0 && <Timeline tl={tl} nowMs={nowMs} atMs={atMs} setAt={setAt} view={differs ? view : "best"} setView={setView} differs={differs} />}
       {gap && <div className="small muted mu-gap" data-testid="sleeper-gap">Sleeper still shows yesterday's lineup: the arrows start from it, so skip any move you've already made.</div>}
+      {mobile && managerPill}
       <div className="mu-head" {...swipe}>
         {arrows && <button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>}
         <div className="mu-team">
           <TeamName t={shown} cls="mc-name" size={34} mine={isMine} />
-          <span className="small muted">{shown.games_left} left</span>
           <span className="mu-score">{Math.abs(shown.expected - shown.points) >= 0.005 && <span className="mu-exp-total">{shown.expected}</span>}<span className="mc-points">{fp(shown.points)}</span></span>
         </div>
         <div className="mu-mid">
@@ -499,7 +499,7 @@ export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow
         </div>
         {!thin && <div className="mu-team right">
           {o && <span className="mu-score"><span className="mc-points">{fp(o.points)}</span>{Math.abs(o.expected - o.points) >= 0.005 && <span className="mu-exp-total">{o.expected}</span>}</span>}
-          {o && <span className="small muted">{o.games_left} left · {o.locked} locked</span>}
+          {o && <span className="small muted">{o.locked} locked</span>}
           {o ? <TeamName t={o} cls="mc-name" size={34} /> : <span className="mc-name">no opponent</span>}
         </div>}
         {arrows && <button className="mu-arrow neon-arrow" onClick={() => step(1)} data-tip="Next matchup" aria-label="Next matchup" data-testid="mu-next"><NeonArrow dir="right" /></button>}

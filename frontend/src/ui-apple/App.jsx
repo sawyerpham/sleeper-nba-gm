@@ -14,7 +14,7 @@ import { signOut } from "../core/Auth.jsx";
 import { useNBAMatches, findMatch, watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
-import { LeagueView, NewsView, TeamName, flashEl, WaiversView, WeekView, dayName, fp, lockEdge, lockableOf, pct, quarters, teamLogo, untilText } from "../lockin/SeasonPage.jsx";
+import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, fp, lockEdge, lockableOf, pct, quarters, teamLogo, untilText } from "../lockin/SeasonPage.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
 
 
@@ -151,13 +151,15 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
   const { data, plan } = s;
   const away = focusRid != null && focusRid !== plan.roster_id;
   const shown = away ? other : plan;
+  // On a phone the pill sits in the lineup panel, above the manager's name (WeekView), instead of in the top bar.
+  const managerPill = <ManagerPill data={data} rid={away ? focusRid : plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} onSwipe={(d) => setPill({ step: d })} />;
   return (
     <TeamLinkContext.Provider value={s.openTeam}>
       <div className={`ap-page ap-view-${view}`}>
         <div className="ap-top">
           <h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1>
           {(view === "week" || view === "league") && <WeekNav s={s} />}
-          {view === "week" && <ManagerPill data={data} rid={away ? focusRid : plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} onSwipe={(d) => setPill({ step: d })} />}
+          {view === "week" && managerPill}
           {s.error && <span className="small warn-text">{s.error}</span>}
           <SeasonTools s={s} leagueId={leagueId} />
         </div>
@@ -169,7 +171,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
                 <Slate data={data} s={s} rid={away ? focusRid : plan.roster_id} />
                 <Calls data={data} plan={shown} />
               </div>
-              <WeekView key={data.week} data={data} plan={plan} open={s.open} openGame={s.openGame} setLock={s.setLock} leagueId={leagueId} onShow={setFocusRid} focus={s.matchup} pill={pill} />
+              <WeekView key={data.week} data={data} plan={plan} open={s.open} openGame={s.openGame} setLock={s.setLock} leagueId={leagueId} onShow={setFocusRid} focus={s.matchup} pill={pill} managerPill={managerPill} />
             </section>
           </div>
         )}
@@ -316,13 +318,18 @@ function AppleStandings({ data, onPick }) {
   );
 }
 
+/** The day's NBA games; on a phone folded shut under its heading until tapped open. */
 function Slate({ data, s, rid }) {
   const { list: matches } = useNBAMatches();
   const { date, list } = slate(data, rid);
+  const mobile = useMobile();
+  const [open, setOpen] = useState(false);
+  const shut = mobile && !open;
+  const head = <>NBA Games <span className="small muted">{date > data.today ? `${dayName(date)} · ` : ""}{list.length} games</span></>;
   return (
     <section className="panel ap-group" data-testid="slate">
-      <h3>NBA Games <span className="small muted">{date > data.today ? `${dayName(date)} · ` : ""}{list.length} games</span></h3>
-      <div className="ap-games">
+      <h3>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</h3>
+      {!shut && <div className="ap-games">
       {list.map((g) => (
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
@@ -340,8 +347,8 @@ function Slate({ data, s, rid }) {
           </span>
         </div>
       ))}
-      </div>
-      {!list.length && <div className="ap-row ap-empty small muted">No games left this week.</div>}
+      </div>}
+      {!shut && !list.length && <div className="ap-row ap-empty small muted">No games left this week.</div>}
     </section>
   );
 }

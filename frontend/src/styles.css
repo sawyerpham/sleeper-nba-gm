@@ -964,6 +964,8 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .gch-lockbtn.corner .gch-lock { margin: 0; width: 11px; height: 13px; color: inherit; }
 .gch-lockbtn.corner:hover { background: var(--ok); color: var(--panel); }
 .gch-lockbtn.corner.unlock { background: var(--ok); color: var(--panel); border-color: var(--ok); }
+/* The padlock badge is small; an invisible ring around it makes a ~42px target that is easy to hit (bigger badge on touch screens). */
+.gch-lockbtn.corner::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
 .gch-lockbtn.corner.unlock:hover { background: var(--panel); color: var(--ok); }
 .gch-lockbtn.corner.watch { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .gch-lockbtn.corner.watch:hover { filter: brightness(1.2); }
@@ -1197,6 +1199,17 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   .matchup.mobile .mu-slot.first { border-top: 0; }
   .matchup.mobile .mu-slot .pos-tag, .matchup.mobile .mu-slot span { font-size: var(--fs-4xl); line-height: 1.1; }
   .matchup.mobile .mu-id { padding-right: 64px; }
+  /* Lineup card: a bigger headshot (and team logo) down the left; name, positions, injury tag and nickname, then the game
+     chips, to its right, so the chips use the room under the slot. */
+  .matchup.mobile .mu-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "hs who" "hs lane"; gap: 0 12px; align-items: center; }
+  .matchup.mobile .mu-id { display: contents; }
+  .matchup.mobile .mu-hs { grid-area: hs; margin: 8px 0 12px 12px; }
+  .matchup.mobile .mu-id .headshot { width: 64px !important; height: 64px !important; }
+  .matchup.mobile .mu-hs-badge { width: 56%; height: 56%; }
+  .matchup.mobile .mu-who { grid-area: who; padding: 8px 60px 0 0; }
+  .matchup.mobile .mu-name { font-size: var(--fs-md); }
+  .matchup.mobile .mu-sub .nick { display: inline; }
+  .matchup.mobile .chips-lane { grid-area: lane; padding-right: 10px; }
   .home-import { padding-inline: 12px; }
   .home-import input { min-width: 0; flex: 1 1 100%; }
   /* Wide tables (depth charts, game logs, box scores, settings lists) swipe sideways inside their box. */
@@ -1212,3 +1225,8 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 .home-leagues button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; padding: 10px 14px; }
 .home-note, .home-paste { flex-basis: 100%; text-align: center; }
 .home-import .home-paste { background: none; box-shadow: none; padding: 2px; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
+/* Touch screens: a bigger padlock badge, compact (graph) chips included; after the .graph sizes it overrides. */
+@media (hover: none), (max-width: 699px) {
+  :is(.game-chip.graph, .game-chip) .gch-lockbtn.corner { width: 28px; height: 28px; top: -12px; right: -10px; border-width: 1px; }
+  :is(.game-chip.graph, .game-chip) .gch-lockbtn.corner .gch-lock { width: 13px; height: 15px; }
+}
