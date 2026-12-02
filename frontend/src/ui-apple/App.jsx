@@ -253,9 +253,9 @@ function AppleStandings({ data, onPick }) {
         const diff = t.fpts_against != null ? t.fpts - t.fpts_against : null;
         return (
           <React.Fragment key={t.roster_id}>
-            <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && i < cut ? "in" : ""} clickable`} onClick={() => onPick(t.roster_id)}>
+            <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && i < cut ? "in" : ""}`}>
               <b className="ap-st-rank">{i + 1}</b>
-              <TeamName t={t} size={32} rank={false} mine={t.is_user} />
+              <button type="button" className="ap-st-team" onClick={() => onPick(t.roster_id)} title="Open this team"><TeamName t={t} size={32} rank={false} mine={t.is_user} /></button>
               <span className="ap-st-pts"><strong>{fp(t.fpts)}</strong>
                 {diff != null && <span className="small muted">PA {fp(t.fpts_against)}<b className={diff >= 0 ? "good-text" : "warn-text"}> {diff >= 0 ? "+" : "−"}{fp(Math.abs(diff))}</b></span>}</span>
               <span className="ap-st-form" title={t.results ? `Last ${Math.min(5, t.results.length)}: ${t.results.slice(-5).split("").join(" ")}` : ""}>

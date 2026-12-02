@@ -182,7 +182,9 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-st-head, .ap-st-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.2fr) 110px 64px; gap: 14px; align-items: center; padding: 10px 14px; }
 .ap-st-head { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); padding-block: 4px; }
 .ap-st-row { border-radius: 4px; margin-top: 4px; background: var(--panel-2, transparent); }
-.ap-st-row.clickable { cursor: pointer; } .ap-st-row.clickable:hover { background: var(--hover); }
+.ap button.ap-st-team { all: unset; box-sizing: border-box; justify-self: start; min-width: 0; max-width: 100%; cursor: pointer; border-radius: 6px; }
+.ap button.ap-st-team:hover .team-name-lines > :first-child { text-decoration: underline; }
+.ap button.ap-st-team:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .ap-st-row.in { box-shadow: inset 0 0 0 1px var(--border-inner); }
 .ap-st-row.me, .ap-st-row.me:hover { background: var(--primary-soft); }
 .ap-st-rank { font-size: var(--fs-2xl); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
