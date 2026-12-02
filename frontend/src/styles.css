@@ -1241,3 +1241,4 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 /* News: DeepSeek's one-line takeaway under a story on your player (premium). */
 .news-ai { margin-top: 4px; max-width: 70ch; color: var(--text); }
 .news-ai b { margin-right: 6px; color: var(--primary); font-weight: 700; }
+.panel > .wr-recap:first-child { margin-top: 0; }

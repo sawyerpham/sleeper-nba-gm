@@ -8,8 +8,13 @@ field by field (clean_facts) before it is saved. adjust() then changes that next
 OUT, questionable -> day-to-day, cleared -> healthy, a minutes limit scales his projection. The text is third-party
 data: the prompt says so and only the checked fields are used.
 
-Recap: once a week is over (the morning after its last day, RECAP_HOUR league time), a few sentences on its matchups
-and best games, from team names and numbers only; shown under the League tab's weekly report and sent on Telegram.
+Recap: once a week is over (the morning after its last day, RECAP_HOUR league time), two lines for the league's
+owner: where points were lost, and this week's games edge (never the scores or awards the League tab already shows);
+shown under the weekly report and sent on Telegram.
+
+Daily, from RECAP_HOUR: Your team (minutes trends, injured teammates who change a player's role, news, for the owner's
+players) and Around the NBA (major league-wide news with its fantasy fallout, from ESPN's stories and the long
+injuries of well-known players), both on the League tab.
 
 Env: DEEPSEEK_API_KEY (off without it), DEEPSEEK_MODEL (default deepseek-flash, as Poker Dictionary's coach)."""
 
@@ -23,6 +28,7 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -184,10 +190,150 @@ def latest_takeaways(store, sids, since: datetime) -> dict[str, str]:
     return out
 
 
-RECAP_PROMPT = """You write a short weekly recap for a 12-team NBA fantasy league's group chat. The data is JSON with the
-week's matchups (team names and final points), its best single games, and the standings. Write 4-6 sentences: the
-biggest win, the closest game, the best performance, one standings note. Fun and light, never mean, no emojis, no
-hashtags. Use team names exactly as given. Plain text only."""
+RECAP_PROMPT = """You write the weekly recap for ONE fantasy basketball manager. It is a lock-in league: each starting slot
+ends the week with one game. The manager already sees the scores, the standings and who was the best / worst manager, so
+never repeat those. The JSON has the starters whose counted game was below their best game of the week, the bench's best
+games, and this week's games left for them and their opponent. Write exactly two lines of plain text:
+Last week: where points were lost (player names and numbers).
+This week: the opponent and the games each roster has left.
+At most 25 words a line. Names and numbers, no adjectives, no hype, no jokes, no emojis. Use only the data given."""
+
+
+def recap_data(prev: dict, cur: dict) -> dict:
+    """What the recap is written from: the points the user left behind in the finished week (prev) and the games edge
+    in the week now under way (cur). Scores and the weekly report's awards are left out: the League tab shows them."""
+    me = next(t for t in prev["teams"] if t.get("is_user"))
+    pair = next(p for p in prev["matchups"] if any(m["roster_id"] == me["roster_id"] for m in p))
+    side = next(m for m in pair if m["roster_id"] == me["roster_id"])
+    counted = side.get("players_points") or {}
+    starters = [s for s in side.get("starters") or [] if s and s != "0"]
+    def best(sid: str) -> float:
+        """His best game of the week."""
+        return max((g["fp"] for g in (prev["players"].get(sid) or {}).get("games", []) if g["fp"] is not None), default=0.0)
+    who = lambda sid: (prev["players"].get(sid) or {}).get("name", sid)
+    missed = sorted(({"player": who(s), "counted": counted.get(s, 0.0), "best_game": best(s)} for s in starters
+                     if best(s) - counted.get(s, 0.0) >= 1), key=lambda x: x["counted"] - x["best_game"])[:3]
+    bench = sorted(({"player": who(s), "best_game": best(s)} for s in side.get("players") or [] if s not in starters and best(s) > 0),
+                   key=lambda x: -x["best_game"])[:3]
+    now_team = next(t for t in cur["teams"] if t.get("is_user"))
+    now_pair = next((p for p in cur["matchups"] if any(m["roster_id"] == now_team["roster_id"] for m in p)), [])
+    now_opp = next((t for m in now_pair for t in cur["teams"] if m["roster_id"] != now_team["roster_id"] and t["roster_id"] == m["roster_id"]), None)
+    return {"week": prev["week"], "last_week": {"missed": missed, "bench_best_games": bench},
+            "this_week": {"opponent": now_opp["name"] if now_opp else None, "games_left": games_left(cur, now_team),
+                          "opponent_games_left": games_left(cur, now_opp) if now_opp else None}}
+
+
+def games_left(view: dict, team: dict) -> int:
+    """Games still to start for a team's players (IR left out)."""
+    return sum(1 for sid in team["players"] if sid not in (team.get("reserve") or [])
+               for g in (view["players"].get(sid) or {}).get("games", []) if g["state"] != "post")
+
+
+TEAM_PROMPT = """You find what a fantasy basketball manager would only learn by research: going through every player's
+minutes, his team's injury report and the news. The JSON lists their players with minutes in recent games, projected
+minutes for the next game, back-to-backs, injured teammates (with ESPN's note) and recent news takeaways. Write 3 to 5
+lines, each starting with the player's name and one non-obvious point: a minutes trend against his projection, an injured
+teammate who likely raises or lowers his minutes or usage (say which and why), or something from the news that changes
+his outlook. Skip players with nothing notable and anything the manager can see at a glance (averages, schedules).
+At most 25 words a line. Plain text, no hype, no emojis. Use only the data given."""
+
+
+def team_injuries(fetch) -> dict[str, list[dict]]:
+    """ESPN's injury report by NBA team (Sleeper's codes): [{"player", "status", "note", "back"}]; {} if it fails."""
+    from .lockin.service import ESPN_INJURIES, ESPN_TEAM, NEWS_TTL
+
+    try:
+        data = fetch(ESPN_INJURIES, NEWS_TTL) or {}
+    except Exception:
+        return {}
+    out: dict[str, list[dict]] = {}
+    for t in data.get("injuries", []):
+        for i in t.get("injuries", []):
+            a = i.get("athlete") or {}
+            abbr = ((a.get("team") or {}).get("abbreviation") or "").upper()
+            out.setdefault(ESPN_TEAM.get(abbr, abbr), []).append({"player": a.get("displayName"), "status": i.get("status"),
+                                                                  "note": (i.get("shortComment") or "")[:200],
+                                                                  "back": ((i.get("details") or {}).get("returnDate") or "")[:10] or None})
+    return out
+
+
+def team_data(cur: dict, prev: dict, hurt: dict[str, list[dict]], store, now: datetime) -> dict:
+    """What the Your team section is written from: each of the user's players (IR left out) with his last five games'
+    minutes, his projected minutes next game, back-to-backs left this week, injured teammates and the last week's news."""
+    me = next(t for t in cur["teams"] if t.get("is_user"))
+    news: dict[str, list[dict]] = {}
+    for f in sorted(facts(store).values(), key=lambda f: f.get("published") or "", reverse=True):
+        if (f.get("published") or "") >= (now - timedelta(days=7)).isoformat() and f.get("takeaway"):
+            news.setdefault(f["sid"], []).append({"headline": f["headline"], "takeaway": f["takeaway"]})
+    out = []
+    for sid in me["players"]:
+        p = cur["players"].get(sid)
+        if not p or sid in (me.get("reserve") or []):
+            continue
+        played = [g for g in (prev["players"].get(sid) or {}).get("games", []) + p.get("games", []) if g["state"] == "post" and g.get("min")]
+        nxt = next((g for g in p.get("games", []) if g["state"] == "pre"), None)
+        out.append({"player": p["name"], "nba_team": p.get("team"), "positions": p.get("pos"),
+                    "minutes_last_games": [round(g["min"]) for g in played[-5:]],
+                    "projected_minutes_next": round(nxt["proj_min"]) if nxt and nxt.get("proj_min") else None,
+                    "back_to_backs_left": sum(1 for g in p.get("games", []) if g["state"] == "pre" and g.get("b2b")),
+                    "injured_teammates": [h for h in hurt.get(p.get("team") or "", []) if h["player"] != p["name"]][:5],
+                    "news": news.get(sid, [])[:3]})
+    return {"today": cur["today"], "players": out}
+
+
+NBA_PROMPT = """You pick the major NBA developments of the last few days that matter for fantasy basketball: a good player
+out for weeks or the season, a blockbuster trade, league penalties (lost draft picks, fines, suspensions), scandals.
+The JSON has ESPN's recent headlines and the long injuries of well-known players, with their teammates at the same
+positions. Write 0 to 5 lines, most important first: what happened, then who should see more or fewer minutes or touches
+because of it (only teammates named in the data). If nothing major happened, write exactly: Nothing major.
+At most 30 words a line. Plain text, no hype, no emojis. Use only the data given."""
+
+
+def nba_data(fetch, store, today: str) -> dict:
+    """What the Around the NBA section is written from: ESPN's stories of the last three days (game previews and recaps
+    left out), and the injured players among Sleeper's 150 best known who are out at least three weeks, with their
+    teammates at the same positions (depth chart order)."""
+    from .core.services.sleeper_changelog import PLAYERS_CACHE_REL
+    from .lockin.service import espn_injuries
+
+    try:
+        arts = (fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50", 3600) or {}).get("articles", [])
+    except Exception:
+        arts = []
+    since = (datetime.fromisoformat(today) - timedelta(days=3)).date().isoformat()
+    stories = [{"headline": a.get("headline"), "description": (a.get("description") or "")[:300]} for a in arts
+               if a.get("type") not in ("Preview", "Recap") and (a.get("published") or "") >= since][:30]
+    pool = (store.read_json(PLAYERS_CACHE_REL).get("payload") or {}) if store.exists(PLAYERS_CACHE_REL) else {}
+    from nba_fantasy_shared.reconcile.names import normalize_name
+    known = {normalize_name(p.get("full_name") or ""): p for p in pool.values() if p.get("team") and (p.get("search_rank") or 9999) <= 150}
+    long_out = []
+    for key, row in espn_injuries(fetch).items():
+        p = known.get(key)
+        if p and (row["back"] - datetime.fromisoformat(today).date()).days >= 21:
+            mates = sorted((q for q in pool.values() if q.get("team") == p["team"] and q is not p and q.get("depth_chart_order")
+                            and set(q.get("fantasy_positions") or []) & set(p.get("fantasy_positions") or [])), key=lambda q: q["depth_chart_order"])
+            long_out.append({"player": p["full_name"], "team": p["team"], "back": row["back"].isoformat(), "injury": row["what"], "note": row["comment"][:200],
+                             "teammates_same_position": [q.get("full_name") for q in mates[:4]]})
+    return {"today": today, "stories": stories, "long_injuries": long_out}
+
+
+BRIEF_FILE = "ai_brief.json"   # "nba" -> {date, text}; league id -> {date, text}: the daily Your team / Around the NBA sections
+
+
+def brief(store, key: str) -> dict | None:
+    """A saved daily section ({"date", "text"})."""
+    return (store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}).get(key)
+
+
+def write_brief(store, key: str, day: str, prompt: str, data: dict) -> str:
+    """Write and save one daily section."""
+    text = ask([{"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(data)}], 6000)
+    text = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines() if ln.strip())[:1500]
+    with lock:
+        all_ = store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}
+        all_[key] = {"date": day, "text": text}
+        store.write_json(BRIEF_FILE, all_)
+    return text
 
 
 def recap_due(view: dict, now: datetime) -> int | None:
@@ -201,20 +347,10 @@ def recap_due(view: dict, now: datetime) -> int | None:
     return view["week"] - 1 if (local.date().isoformat(), local.hour) >= (view["dates"][0], RECAP_HOUR) else None
 
 
-def write_recap(store, lid: str, prev: dict, best: list[dict]) -> str:
-    """Write and save the recap of a finished week's view; returns it."""
-    from .lockin.service import weekly_report
-
-    team = {t["roster_id"]: t["name"] for t in prev["teams"]}
-    owner = {sid: t["name"] for t in prev["teams"] for sid in t["players"]}
-    data = {"week": prev["week"],
-            "matchups": [[{"team": team.get(m["roster_id"]), "points": m.get("points")} for m in pair] for pair in prev["matchups"]],
-            "best_games": [{"player": b["name"], "fp": b["fp"], "fantasy_team": owner.get(b["sid"], "free agent")} for b in best[:5]],
-            "standings": sorted(({"team": t["name"], "wins": t["wins"], "losses": t["losses"]} for t in prev["teams"]), key=lambda t: -t["wins"])}
-    rep = weekly_report(prev)
-    if rep:
-        data["report"] = {k: {"team": rep[k]["name"], "points": rep[k]["points"], "share_of_best_lineup": rep[k]["share"]} for k in ("best", "worst", "high", "low")}
-    text = re.sub(r"[ \t]+", " ", ask([{"role": "system", "content": RECAP_PROMPT}, {"role": "user", "content": json.dumps(data)}], 4000))[:1500]
+def write_recap(store, lid: str, prev: dict, cur: dict) -> str:
+    """Write and save the user's recap of a finished week (prev), with an outlook on the week now under way (cur)."""
+    text = ask([{"role": "system", "content": RECAP_PROMPT}, {"role": "user", "content": json.dumps(recap_data(prev, cur))}], 4000)
+    text = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines() if ln.strip())[:1200]
     with lock:
         all_ = store.read_json(RECAP_FILE) if store.exists(RECAP_FILE) else {}
         all_.setdefault(lid, {})[str(prev["week"])] = {"text": text, "at": datetime.now(timezone.utc).isoformat()}
@@ -233,7 +369,7 @@ def ai_once(state) -> None:
     (and send on Telegram) the recap that's due. One league's failure doesn't stop the others."""
     from . import notify
     from .core.api.deps import _session
-    from .lockin.service import best_games, http_fetch, week_view
+    from .lockin.service import http_fetch, week_view
 
     fetch, accounts = http_fetch(state.platform, background=True), state.accounts
     for lid in state.leagues.list_ids():
@@ -247,12 +383,22 @@ def ai_once(state) -> None:
             read = read_news(state.store, fetch, view, mine)
             if read:
                 log.info("ai: read %s stories for %s", read, lid)
-            week = recap_due(view, datetime.now(timezone.utc))
+            now = datetime.now(timezone.utc)
+            week = recap_due(view, now)
             if week and not recap(state.store, lid, week):
-                text = write_recap(state.store, lid, week_view(session, fetch, week), best_games(session, fetch, week, 5))
+                text = write_recap(state.store, lid, week_view(session, fetch, week), view)
                 log.info("ai: wrote the week %s recap for %s", week, lid)
                 if owner["tg_chat_id"]:
                     notify.send(f"Week {week} recap\n{text}", owner["tg_chat_id"], accounts)
+            local = now.astimezone(ZoneInfo(view["tz"]))
+            day = local.date().isoformat()
+            if local.hour >= RECAP_HOUR and (brief(state.store, lid) or {}).get("date") != day:
+                prev = week_view(session, fetch, view["week"] - 1) if view["week"] > 1 else view
+                write_brief(state.store, lid, day, TEAM_PROMPT, team_data(view, prev, team_injuries(fetch), state.store, now))
+                log.info("ai: wrote today's Your team for %s", lid)
+            if local.hour >= RECAP_HOUR and (brief(state.store, "nba") or {}).get("date") != day:
+                write_brief(state.store, "nba", day, NBA_PROMPT, nba_data(fetch, state.store, view["today"]))
+                log.info("ai: wrote today's Around the NBA")
         except Exception as exc:
             log.warning("ai round skipped %s: %s", lid, exc)
 

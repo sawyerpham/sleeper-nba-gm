@@ -843,6 +843,19 @@ function WeekReport({ data, leagueId }) {
   );
 }
 
+/** A premium account's daily AI sections: Your team (things only research would turn up) and Around the NBA. */
+function AiBrief({ leagueId }) {
+  const [b, setB] = useState(null);
+  useEffect(() => { api.get(`/leagues/${leagueId}/season/brief`).then(setB).catch(() => setB(null)); }, [leagueId]);
+  if (!b?.team && !b?.nba) return null;
+  return (
+    <div className="panel" data-testid="ai-brief">
+      {b.team && <div className="wr-recap"><h3>Your team</h3><p>{b.team}</p></div>}
+      {b.nba && <div className="wr-recap"><h3>Around the NBA</h3><p>{b.nba}</p></div>}
+    </div>
+  );
+}
+
 export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchup, Standings }) {
   const team = Object.fromEntries(data.teams.map((t) => [t.roster_id, t]));
   const [shown, setShown] = useState(null);
@@ -852,6 +865,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
   return (
     <>
       <WeekReport data={data} leagueId={leagueId} />
+      <AiBrief leagueId={leagueId} />
       <div className="panel">
         <h3>Matchups</h3>
         <div className="league-matchups">

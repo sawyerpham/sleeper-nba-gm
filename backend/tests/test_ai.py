@@ -60,9 +60,35 @@ def test_the_recap_is_due_the_morning_the_next_week_starts_and_is_written_once(t
     assert ai.recap_due(v, datetime(2026, 11, 30, 14, 0, tzinfo=timezone.utc)) is None      # 8 am Chicago on the first day
     assert ai.recap_due(v, datetime(2026, 11, 30, 15, 0, tzinfo=timezone.utc)) == 6         # 9 am
     assert ai.recap_due({**v, "week": 1}, NOW) is None
+    store, asked = JsonStore(tmp_path), []
+    monkeypatch.setattr(ai, "ask", lambda messages, max_tokens=0: asked.append(json.loads(messages[1]["content"])) or "Last week: ...\n\nThis week: ...")
+    g = lambda fp: {"date": "2026-11-24", "state": "post", "fp": fp}
+    prev = {**v, "week": 6, "dates": ["2026-11-23", "2026-11-29"], "roster_positions": ["PG"],
+            "teams": [{"roster_id": 1, "name": "Goat", "is_user": True, "players": ["jj", "wk"]}, {"roster_id": 2, "name": "Rival", "players": []}],
+            "players": {"jj": {"name": "Jaime Jaquez Jr.", "pos": ["PG"], "games": [g(8), g(15)]}, "wk": {"name": "Walker Kessler", "pos": ["C"], "games": [g(12)]}},
+            "matchups": [[{"roster_id": 1, "points": 90, "starters": ["jj"], "players": ["jj", "wk"], "players_points": {"jj": 8}},
+                          {"roster_id": 2, "points": 95, "starters": [], "players": []}]]}
+    cur = {**v, "teams": [{"roster_id": 1, "name": "Goat", "is_user": True, "players": ["jj"]}, {"roster_id": 2, "name": "Rival", "players": ["wk"]}],
+           "matchups": [[{"roster_id": 1}, {"roster_id": 2}]]}
+    assert ai.write_recap(store, "lg", prev, cur) == "Last week: ...\nThis week: ..."
+    last, this = asked[0]["last_week"], asked[0]["this_week"]
+    assert last == {"missed": [{"player": "Jaime Jaquez Jr.", "counted": 8, "best_game": 15}], "bench_best_games": [{"player": "Walker Kessler", "best_game": 12}]}
+    assert this == {"opponent": "Rival", "games_left": 1, "opponent_games_left": 1}     # no scores: the League tab shows them
+    assert ai.recap(store, "lg", 6) == "Last week: ...\nThis week: ..." and ai.recap(store, "lg", 5) is None
+
+
+def test_your_team_lists_minutes_injured_teammates_and_news_for_your_active_players(tmp_path):
+    """Each of your players (IR left out): recent minutes across both weeks, next game's projected minutes, his team's
+    injured players other than him, and the last week's news takeaways."""
     store = JsonStore(tmp_path)
-    monkeypatch.setattr(ai, "ask", lambda messages, max_tokens=0: "Goat won big.")
-    prev = {**v, "week": 6, "dates": ["2026-11-23", "2026-11-29"], "matchups": [], "roster_positions": ["PG"],
-            "teams": [{"roster_id": 1, "name": "Goat", "wins": 5, "losses": 1, "players": []}]}
-    assert ai.write_recap(store, "lg", prev, []) == "Goat won big."
-    assert ai.recap(store, "lg", 6) == "Goat won big." and ai.recap(store, "lg", 5) is None
+    store.write_json(ai.NEWS_FILE, {"k": {"sid": "jj", "published": NOW.isoformat(), "headline": "Jaquez starts", "takeaway": "Starting now."}})
+    played = lambda m: {"date": "2026-11-28", "state": "post", "min": m}
+    cur = view()
+    cur["teams"][0] = {"roster_id": 1, "is_user": True, "players": ["jj", "ir"], "reserve": ["ir"]}
+    cur["players"]["jj"] = {**cur["players"]["jj"], "team": "MIA", "pos": ["SF"], "games": [played(30)] + cur["players"]["jj"]["games"]}
+    prev = {**cur, "players": {"jj": {"games": [played(22), played(25)]}}}
+    hurt = {"MIA": [{"player": "Jaime Jaquez Jr.", "status": "Out"}, {"player": "Tyler Herro", "status": "Out", "note": "foot"}]}
+    got = ai.team_data(cur, prev, hurt, store, NOW)["players"]
+    assert got == [{"player": "Jaime Jaquez Jr.", "nba_team": "MIA", "positions": ["SF"], "minutes_last_games": [22, 25, 30],
+                    "projected_minutes_next": 30, "back_to_backs_left": 0, "injured_teammates": [{"player": "Tyler Herro", "status": "Out", "note": "foot"}],
+                    "news": [{"headline": "Jaquez starts", "takeaway": "Starting now."}]}]

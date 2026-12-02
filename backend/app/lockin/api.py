@@ -95,6 +95,17 @@ def report(league_id: str, request: Request, week: int = Query(..., ge=1), state
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
+@router.get("/brief")
+def ai_brief(league_id: str, request: Request, state: AppState = Depends(get_state)) -> dict:
+    """Today's AI sections for a premium account (None otherwise, or before the first is written): Your team and
+    Around the NBA."""
+    from ..ai import brief
+
+    if not request.state.user["telegram"]:
+        return {"team": None, "nba": None}
+    return {"team": (brief(state.store, league_id) or {}).get("text"), "nba": (brief(state.store, "nba") or {}).get("text")}
+
+
 @router.get("/game")
 def game(league_id: str, event: str | None = Query(None, pattern=r"^\d+$"), day: date | None = Query(None, alias="date"),
          team: str | None = Query(None, pattern=r"^[A-Z]{2,4}$"), opp: str | None = Query(None, pattern=r"^[A-Z]{2,4}$"),
