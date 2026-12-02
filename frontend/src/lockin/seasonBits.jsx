@@ -100,9 +100,9 @@ const Status = ({ tag, fallback }) => { const [word, cls] = tag ? injWord(tag) :
  *  points so far plus his rate × minutes left (weekplan.live_estimate). Telegram keeps the backend's longer `text`. */
 function watchWords(w, tag) {
   const at = <PosTag text={w.slot} />;
-  if (w.kind === "gtd") return { title: <>{w.name} is <Status tag={tag} fallback="GTD" /> {at}</>, line: <>If <Status fallback="OUT" />, start {w.backup} {at}</> };
-  if (w.kind === "out") return { title: <>{w.name} is <Status tag={tag} fallback="OUT" /> {at}</>, line: w.backup ? <>Start {w.backup} {at} now</> : <>Nobody on the bench tonight fits {at}</> };
-  if (w.kind === "lock") return { title: <>Lock {w.name}&rsquo;s {w.x} FP {at}</>,
+  if (w.kind === "gtd") return { title: <>{w.name} {at} is <Status tag={tag} fallback="GTD" /></>, line: <>If <Status fallback="OUT" />, start {w.backup} {at}</> };
+  if (w.kind === "out") return { title: <>{w.name} {at} is <Status tag={tag} fallback="OUT" /></>, line: w.backup ? <>Start {w.backup} {at} now</> : <>Nobody on the bench tonight fits {at}</> };
+  if (w.kind === "lock") return { title: <>Lock {w.name} {at} for {w.x} FP</>,
     sub: [w.win_lock != null && w.win_wait != null ? `${pct(w.win_lock)} to win vs ${pct(w.win_wait)} waiting` : `Beats the ~${w.wait} FP still to come`] };
   if (w.decision === "SWAP") return { title: <>Start {w.backup} for {w.name} {at}</>,
     sub: [`${w.name} is expected to finish ~${w.est} FP, ${w.backup} ~${w.swap} FP`, ...(w.win_swap != null ? [`${pct(w.win_swap)} to win vs ${pct(w.win_keep)} keeping`] : [])] };
