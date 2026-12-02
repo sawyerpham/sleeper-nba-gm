@@ -4,6 +4,7 @@ import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
 import { GamePanel, TeamPanel, bestLineup, watchTitle } from "./SeasonPage.jsx";
 import { swapText } from "./swaps.js";
+import { slateDate } from "./slate.js";
 
 
 export function CurrentCard({ s, leagueId }) {
@@ -64,11 +65,8 @@ export function gamesOn(data, date, rid) {
 }
 
 export function slate(data, rid) {
-  for (const d of data.dates.filter((x) => x >= data.today)) {
-    const list = gamesOn(data, d, rid);
-    if (list.length) return { date: d, list };
-  }
-  return { date: data.today, list: [] };
+  const date = slateDate(data.dates, data.today, (d) => gamesOn(data, d, rid));
+  return date ? { date, list: gamesOn(data, date, rid) } : { date: data.today, list: [] };
 }
 
 export function callsOf(data, plan) {

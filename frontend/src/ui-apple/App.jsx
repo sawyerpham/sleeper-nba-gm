@@ -275,7 +275,7 @@ function Slate({ data, s, rid }) {
   const { date, list } = slate(data, rid);
   return (
     <section className="panel ap-group" data-testid="slate">
-      <h3>{date === data.today ? "League Tonight" : dayName(date)} <span className="small muted">{list.length} games</span></h3>
+      <h3>{date <= data.today ? "League Tonight" : dayName(date)} <span className="small muted">{list.length} games</span></h3>
       <div className="ap-games">
       {list.map((g) => (
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
