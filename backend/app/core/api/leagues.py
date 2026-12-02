@@ -70,8 +70,11 @@ def find_sleeper_leagues(username: str = Query(..., pattern=SLEEPER_USERNAME), s
 
 @router.get("")
 def list_leagues(request: Request, state: AppState = Depends(get_state)) -> list[dict]:
-    """List the signed-in user's leagues (id, name, status)."""
-    return state.list_leagues(state.accounts.owned(_user(request)["id"]))
+    """List the signed-in user's leagues (id, name, status); the demo account's is DEMO_LEAGUE_ID."""
+    from ...auth import demo_league, is_demo
+
+    user = _user(request)
+    return state.list_leagues([demo_league()] if is_demo(user) else state.accounts.owned(user["id"]))
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

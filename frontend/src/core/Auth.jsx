@@ -46,6 +46,18 @@ function Login({ error: initial }) {
       setBusy(false);
     }
   };
+  /** Sign in as the read-only demo (a real league) and reload into the app. */
+  const demo = async () => {
+    setBusy(true); setError("");
+    try {
+      await api.post("/auth/demo", {});
+      try { localStorage.removeItem("da.league"); } catch { /* storage blocked */ }
+      window.location.reload();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
   return (
     <div className="ap-login">
       <form className="panel ap-login-card" onSubmit={submit} data-testid="login">
@@ -59,6 +71,7 @@ function Login({ error: initial }) {
             <label htmlFor="login-email" className="small">Email</label>
             <input id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
             <button type="submit" className="primary" disabled={busy || !email.trim()} data-testid="login-submit">{busy ? "Sending…" : "Email me a link"}</button>
+            <button type="button" onClick={demo} disabled={busy} data-testid="login-demo">Try the demo</button>
           </>
         )}
         {error && <p className="warn-text small" role="alert">{error}</p>}

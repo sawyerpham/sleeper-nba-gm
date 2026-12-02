@@ -4,7 +4,7 @@ The emailed link opens the app at /?login=<token> and the page POSTs the token t
 scanner that follows links use up the token. Without RESEND_API_KEY the link is logged instead of sent (local dev).
 
 Env: RESEND_API_KEY, MAIL_FROM (a sender on a domain verified in Resend), APP_URL (where the link points, default
-http://localhost:5173), ADMIN_EMAILS (comma-separated)."""
+http://localhost:5173), ADMIN_EMAILS (comma-separated), DEMO_LEAGUE_ID (the league the read-only demo shows; no demo without it)."""
 
 from __future__ import annotations
 
@@ -17,12 +17,13 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
-from .accounts import SESSION_TTL, UI_DEFAULTS, RateLimited
+from .accounts import DEMO_TTL, SESSION_TTL, UI_DEFAULTS, RateLimited
 from .core.api.deps import get_state
 
 log = logging.getLogger(__name__)
 COOKIE = "session"
 RESEND = "https://api.resend.com/emails"
+DEMO_EMAIL = "demo@demo.invalid"   # .invalid can't be a real address, so nobody can sign in as the demo by email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -52,6 +53,16 @@ def send_login_email(email: str, link: str) -> None:
     r.raise_for_status()
 
 
+def demo_league() -> str | None:
+    """The league the demo account shows (DEMO_LEAGUE_ID), or None when the server has no demo."""
+    return os.environ.get("DEMO_LEAGUE_ID") or None
+
+
+def is_demo(user: dict) -> bool:
+    """Whether this is the shared read-only demo account."""
+    return user["email"] == DEMO_EMAIL
+
+
 def current_user(request: Request) -> dict:
     """The signed-in user (401 otherwise). A route with a `league_id` (path or query) also needs the user to own that
     league: someone else's league is a 404, the same as one that doesn't exist."""
@@ -60,7 +71,12 @@ def current_user(request: Request) -> dict:
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in first")
     lid = request.path_params.get("league_id") or request.query_params.get("league_id")
-    if lid and accounts.owner(lid) != user["id"]:
+    if is_demo(user):   # the demo sees only DEMO_LEAGUE_ID, and changes nothing
+        if request.method not in ("GET", "HEAD"):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "The demo is read-only")
+        if lid and lid != demo_league():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown league {lid}")
+    elif lid and accounts.owner(lid) != user["id"]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown league {lid}")
     request.state.user = user
     return user
@@ -139,6 +155,22 @@ def verify(body: VerifyIn, request: Request, response: Response) -> dict:
     return me_of(user)
 
 
+@router.post("/demo")
+def demo(request: Request, response: Response) -> dict:
+    """Sign in as the shared read-only demo account, which sees the league in DEMO_LEAGUE_ID (404 when the server has none)."""
+    state = get_state(request)
+    lid = demo_league()
+    if not lid or not state.leagues.exists(lid):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No demo on this server")
+    try:
+        session, user = state.accounts.demo_session(DEMO_EMAIL)
+    except RateLimited as exc:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "The demo is busy, try again later") from exc
+    response.set_cookie(COOKIE, session, max_age=DEMO_TTL, httponly=True, samesite="lax",
+                        secure=app_url().startswith("https://"), path="/")
+    return me_of(user)
+
+
 @router.post("/logout")
 def logout(request: Request, response: Response) -> dict:
     """End the session and clear the cookie."""
@@ -150,7 +182,7 @@ def logout(request: Request, response: Response) -> dict:
 def me_of(user: dict) -> dict:
     """What the frontend needs about the signed-in user."""
     return {"id": user["id"], "email": user["email"], "admin": user["admin"], "telegram": user["telegram"], "kind": user["kind"],
-            "ui": get_ui(user)}
+            "ui": get_ui(user), "demo": is_demo(user)}
 
 
 def get_ui(user: dict) -> dict:

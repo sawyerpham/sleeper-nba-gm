@@ -64,6 +64,27 @@ def test_users_only_see_their_own_leagues(app):
     assert a.get("/api/leagues/sleeper-1").status_code == 200
 
 
+def test_demo_sees_only_the_demo_league_and_changes_nothing(app, monkeypatch):
+    """No demo without DEMO_LEAGUE_ID; the demo account lists and reads that league only, every write is 403, nicknames are off."""
+    owner, other, d = TestClient(app), TestClient(app), TestClient(app)
+    assert d.post("/api/auth/demo").status_code == 404
+    sign_in(owner, "a@test.local")
+    sign_in(other, "b@test.local")
+    owner.post("/api/leagues", json={"league_id": "sleeper-1", "name": "Mine"})
+    other.post("/api/leagues", json={"league_id": "sleeper-2", "name": "Theirs"})
+    monkeypatch.setenv("DEMO_LEAGUE_ID", "sleeper-1")
+    me = d.post("/api/auth/demo").json()
+    assert me["demo"] and not me["admin"] and not me["telegram"] and me["ui"]["nicknames"] is False
+    assert [x["league_id"] for x in d.get("/api/leagues").json()] == ["sleeper-1"]
+    assert d.get("/api/leagues/sleeper-1").status_code == 200
+    assert d.get("/api/leagues/sleeper-2").status_code == 404
+    assert d.delete("/api/leagues/sleeper-1").status_code == 403
+    assert d.post("/api/leagues/sleeper-1/season/watch", json={}).status_code == 403
+    assert d.put("/api/auth/ui", json={"nicknames": True}).status_code == 403
+    assert d.post("/api/auth/delete", json={"email": "demo@demo.invalid"}).status_code == 403
+    assert owner.get("/api/leagues/sleeper-1").status_code == 200
+
+
 def test_admin_only_routes_and_the_admin_takes_over_old_leagues(app):
     """Data pulls, player notes and stats are admin-only; the admin's sign-in claims leagues from before accounts."""
     state = app.state.app_state
@@ -270,7 +291,7 @@ def test_owner_promotes_and_demotes_and_nobody_else_can(app):
     assert owner.put("/api/admin/users/999/role", json={"role": "admin"}).status_code == 404
     assert owner.put(f"/api/admin/users/{fan_id}/role", json={"role": "admin"}).json()["role"] == "admin"
     assert fan.get("/api/auth/me").json() == {"id": fan_id, "email": "fan@test.local", "admin": True, "telegram": True, "kind": "admin",
-                                                 "ui": {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}}
+                                                 "ui": {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}, "demo": False}
     assert fan.get("/api/admin/stats").json()["admins"] == 2
     assert fan.put(f"/api/admin/users/{owner_id}/role", json={"role": "user"}).status_code == 400   # admins can't demote the owner
     state.accounts.consume_link(state.accounts.link_token(fan_id), 9, "Fan")

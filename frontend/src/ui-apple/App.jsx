@@ -10,6 +10,7 @@ import useBackdrop from "../core/useBackdrop.js";
 import useSwipe from "../core/useSwipe.js";
 import TeamLink, { TeamLinkContext } from "../core/TeamLink.jsx";
 import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
+import { signOut } from "../core/Auth.jsx";
 import { useNBAMatches, findMatch, watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
@@ -107,7 +108,12 @@ export default function App({ user }) {
         </nav>
       </aside>
       <main className="ap-main">
-        <SiteBanner />
+        {user.demo ? (
+          <div className="ap-banner" role="status" data-testid="demo-banner">
+            <Icon name="alert" /><span>Demo: a real 12-team league, read only.</span>
+            <button className="small" onClick={signOut} data-testid="demo-exit">Exit demo</button>
+          </div>
+        ) : <SiteBanner />}
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}

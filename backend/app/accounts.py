@@ -18,6 +18,7 @@ from pathlib import Path
 
 LOGIN_TTL = 15 * 60
 SESSION_TTL = 30 * 24 * 3600
+DEMO_TTL = 24 * 3600
 LINK_TTL = 10 * 60
 SEEN_EVERY = 60
 ONLINE_S = 3 * 60  # seen this recently = on the site now (open pages call the API every minute)
@@ -31,6 +32,7 @@ LIMITS = {
     "tg_link": [("user_id", 5, 3600)],
     "tg_sent": [("user_id", 100, 24 * 3600)],
     "sleeper_sync": [("user_id", 30, 3600)],
+    "demo": [("user_id", 500, 3600)],          # demo sign-ins, all visitors together (one shared demo account)
     "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues": 2 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
 UI_DEFAULTS = {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}   # display settings, per account (Settings > Appearance)
@@ -168,6 +170,20 @@ class Accounts:
         session = secrets.token_urlsafe(32)
         self._q("INSERT INTO tokens (hash, kind, user_id, expires) VALUES (?, 'session', ?, ?)", _hash(session), user["id"], now + SESSION_TTL)
         self.log("signup" if new else "login", user_id=user["id"], ip=ip)
+        self._q("DELETE FROM tokens WHERE expires < ?", now)
+        return session, user
+
+    def demo_session(self, email: str) -> tuple[str, dict]:
+        """(session token, user) for the shared read-only demo account `email`, created on first use with player nicknames
+        off; RateLimited past LIMITS["demo"]. Demo sessions last DEMO_TTL."""
+        now = time.time()
+        self._q("INSERT OR IGNORE INTO users (email, created_at, last_seen, ui) VALUES (?, ?, ?, ?)", email, now, now,
+                json.dumps({**UI_DEFAULTS, "nicknames": False}))
+        user = self.user_by_email(email)
+        self.check_limit("demo", user_id=user["id"])
+        self.log("demo", user_id=user["id"])
+        session = secrets.token_urlsafe(32)
+        self._q("INSERT INTO tokens (hash, kind, user_id, expires) VALUES (?, 'session', ?, ?)", _hash(session), user["id"], now + DEMO_TTL)
         self._q("DELETE FROM tokens WHERE expires < ?", now)
         return session, user
 
