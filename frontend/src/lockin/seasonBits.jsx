@@ -96,6 +96,6 @@ function segs(xs) {
   return xs.map((x, i) => typeof x === "string" ? x
     : x.name != null ? <span key={i} className="ap-pl">{x.name}</span>
     : x.pos ? <PosTag key={i} text={x.pos} />
-    : x.status ? <b key={i} className={`ap-st-word ${x.out ? "out" : ""}`}>{x.status}</b>
+    : x.status ? <span key={i} className={`ap-st-word ${x.out ? "out" : ""}`}>{x.status}</span>
     : x.time ? timeOf(x.time) : null);
 }
