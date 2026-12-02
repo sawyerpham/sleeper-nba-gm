@@ -218,7 +218,7 @@ tr:hover .row-actions, tr.selected .row-actions, .row-actions:focus-within { opa
 .keeper-hist :is(input, select) { width: 100%; min-width: 0; }
 .keeper-hist th:nth-child(1) { width: 104px; } .keeper-hist th:nth-child(2) { width: 15%; } .keeper-hist th:nth-child(4) { width: 15%; }
 .keeper-hist th:nth-child(5) { width: 110px; } .keeper-hist th:nth-child(6) { width: 70px; } .keeper-hist th:nth-child(7) { width: 90px; }
-.settings-modal .sticky-bar { position: static; background: none; }
+.settings-modal .sticky-bar { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .settings-modal > .section-card:last-child { margin-bottom: 24px; }
 /* In the window's own top-right corner (the 52px top padding), not on the first card; sticky so it stays while scrolling. */
 .settings-close { position: sticky; top: -40px; float: right; margin: -40px -25px 0 0; z-index: 2; }
