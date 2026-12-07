@@ -82,13 +82,14 @@ def test_your_team_lists_minutes_injured_teammates_and_news_for_your_active_play
     injured players other than him, and the last week's news takeaways."""
     store = JsonStore(tmp_path)
     store.write_json(ai.NEWS_FILE, {"k": {"sid": "jj", "published": NOW.isoformat(), "headline": "Jaquez starts", "takeaway": "Starting now."}})
-    played = lambda m: {"date": "2026-11-28", "state": "post", "min": m}
+    played = lambda m, day="2026-11-28", opp="NOP", home=True: {"date": day, "state": "post", "min": m, "opp": opp, "home": home}
     cur = view()
     cur["teams"][0] = {"roster_id": 1, "is_user": True, "players": ["jj", "ir"], "reserve": ["ir"]}
     cur["players"]["jj"] = {**cur["players"]["jj"], "team": "MIA", "pos": ["SF"], "games": [played(30)] + cur["players"]["jj"]["games"]}
-    prev = {**cur, "players": {"jj": {"games": [played(22), played(25)]}}}
+    prev = {**cur, "players": {"jj": {"games": [played(22, "2026-11-20"), played(25, opp="CHI", home=False)]}}}
     hurt = {"MIA": [{"player": "Jaime Jaquez Jr.", "status": "Out"}, {"player": "Tyler Herro", "status": "Out", "note": "foot"}]}
     got = ai.team_data(cur, prev, hurt, store, NOW)["players"]
-    assert got == [{"player": "Jaime Jaquez Jr.", "nba_team": "MIA", "positions": ["SF"], "minutes_last_games": [22, 25, 30],
+    assert got == [{"player": "Jaime Jaquez Jr.", "nba_team": "MIA", "positions": ["SF"], "minutes_last_games": [{"game": "Nov 20 vs the Pelicans", "minutes": 22},
+                    {"game": "Saturday at the Bulls", "minutes": 25}, {"game": "Saturday vs the Pelicans", "minutes": 30}],
                     "projected_minutes_next": 30, "back_to_backs_left": 0, "injured_teammates": [{"player": "Tyler Herro", "status": "Out", "note": "foot"}],
                     "news": [{"headline": "Jaquez starts", "takeaway": "Starting now."}]}]

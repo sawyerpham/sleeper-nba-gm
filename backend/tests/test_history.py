@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.history import connect, player_log, player_seasons, store
+from app.history import career_id, connect, player_log, player_seasons, store
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -26,6 +26,8 @@ def test_a_players_past_seasons_and_log_in_league_scoring(tmp_path):
     store(db, [early])  # a re-pull replaces, never duplicates
     db.close()
     assert player_seasons(path, 7) == ["2003-04", "1996-97"]
+    assert career_id(path, [7, 8], 1974) == 7        # 8 has no games
+    assert career_id(path, [7], 1999) is None        # his son, with the same name
     log = player_log(path, 7, "1996-97", ScoringSettings())
     assert [r["date"] for r in log] == ["1996-11-01", "1996-11-03"]
     assert log[1]["fp"] == round(score_game(late, ScoringSettings()).fpts, 2)

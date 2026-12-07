@@ -31,7 +31,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
     const ticket = ++latest.current;
     const opt = (p) => p.catch(() => null);
     Promise.all([
-      api.get(`/players/${playerId}` + qs({ league_id: leagueId })),
+      api.get(`/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null })), // the season card doesn't show it, and it can mean a slow NBA.com call
       season ? null : opt(api.get(`/leagues/${leagueId}/fit/${playerId}`)),
       live && !season ? opt(api.get(`/leagues/${leagueId}/recommend/${playerId}`)) : null,
       live && !season ? opt(api.get(`/leagues/${leagueId}/spending` + qs({ player_id: playerId })).then((g) => g.focus)) : null,

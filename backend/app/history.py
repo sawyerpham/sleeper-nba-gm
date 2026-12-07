@@ -73,6 +73,17 @@ def player_seasons(path: Path, player_id: int) -> list[str]:
         return [s for (s,) in db.execute("SELECT DISTINCT season FROM games WHERE player_id = ? ORDER BY season DESC", (player_id,))]
 
 
+def career_id(path: Path, ids: list[int], birth_year: int) -> int | None:
+    """Which of these NBA.com ids (players sharing a name) is the one born in `birth_year`: the only one whose first game
+    in the history file came at 18 to 30, so a son is never given his father's career. None when unsure."""
+    if not path.exists():
+        return None
+    with sqlite3.connect(path) as db:
+        first = {i: db.execute("SELECT MIN(season) FROM games WHERE player_id = ?", (i,)).fetchone()[0] for i in ids}
+    hits = [i for i, season in first.items() if season and 18 <= int(season[:4]) - birth_year <= 30]
+    return hits[0] if len(hits) == 1 else None
+
+
 def player_log(path: Path, player_id: int, season: str, scoring) -> list[dict]:
     """A player's games in one past season (regular season, play-in, playoffs), oldest first, shaped like the current
     season's log rows, with fantasy points in the league's scoring. week: Monday-to-Sunday weeks from the season's

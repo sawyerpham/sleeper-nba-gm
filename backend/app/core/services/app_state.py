@@ -12,11 +12,13 @@ from nba_fantasy_shared.models.players import PlayerOverrides, PlayerRecord, Pla
 from nba_fantasy_shared.models.scoring import ScoringSettings
 from nba_fantasy_shared.providers.base import FantasyPlatformProvider, StatsProvider
 from nba_fantasy_shared.providers.sleeper_provider import PLAYERS_CACHE_REL, fantasy_attributes_from_entry
+from nba_fantasy_shared.reconcile.names import normalize_name
 from nba_fantasy_shared.scoring import blend_availability
 from nba_fantasy_shared.storage import JsonStore
 
 from ... import config
 from ...accounts import Accounts
+from ...history import DB_NAME, career_id
 from ..engine.session import DraftSession
 from .league_repository import LeagueRepository, new_document
 from .pull_service import PlayerDetailCache, PullService, PullStatus, load_overrides, load_projections, load_records, load_schedule, save_overrides
@@ -103,9 +105,17 @@ class AppState:
                                                   "fantasy": fantasy_attributes_from_entry(e)})
         have = {r.sleeper_id for r in self.players.values()}
         projections = load_projections(self.store, self.roster_season)
+        names: dict[str, list[int]] = {}
+        for ref in self.stats.list_players(active_only=False):
+            names.setdefault(normalize_name(ref.full_name), []).append(ref.player_id)
         for sid, e in payload.items():
             if sid not in have and _worth_listing(e):
                 rec, override = sleeper_record(e, sid)
+                # Someone who has played before gets his NBA.com id, and with it his past seasons.
+                ids = [i for i in names.get(rec.normalized_name, []) if i not in self.players and i not in fresh]
+                if ids and rec.bio.birthdate and rec.bio.years_exp and (nba := career_id(self.store.root / DB_NAME, ids, rec.bio.birthdate.year)):
+                    rec = rec.model_copy(update={"player_id": nba, "has_stats": True, "match_method": "static_list"})
+                    override = override.model_copy(update={"player_id": nba})
                 fresh[rec.player_id] = rec.model_copy(update={"projection": projections.get(sid)})
                 overrides[rec.player_id] = override
         self.players = {**self.players, **fresh}

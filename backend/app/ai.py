@@ -230,12 +230,25 @@ def games_left(view: dict, team: dict) -> int:
 
 
 TEAM_PROMPT = """You find what a fantasy basketball manager would only learn by research: going through every player's
-minutes, his team's injury report and the news. The JSON lists their players with minutes in recent games, projected
-minutes for the next game, back-to-backs, injured teammates (with ESPN's note) and recent news takeaways. Write 3 to 5
+minutes, his team's injury report and the news. The JSON lists their players with minutes in recent games (oldest
+first, each with its day and opponent), projected minutes for the next game, back-to-backs, injured teammates (with ESPN's note) and recent news takeaways. Write 3 to 5
 lines, each starting with the player's name and one non-obvious point: a minutes trend against his projection, an injured
 teammate who likely raises or lowers his minutes or usage (say which and why), or something from the news that changes
-his outlook. Skip players with nothing notable and anything the manager can see at a glance (averages, schedules).
-At most 25 words a line. Plain text, no hype, no emojis. Use only the data given."""
+his outlook. Whenever you give minutes, say which game they are from, by the day and opponent in the data: "44 minutes
+Tuesday vs the Pelicans and 39 Friday at the Bulls, projected for 30". Never a bare range or "recent games"; name the one
+or two games that make the point. Skip players with nothing notable and anything the manager can see at a glance (averages, schedules).
+At most 35 words a line. Plain text, no hype, no emojis. Use only the data given."""
+
+
+def game_label(g: dict, today: str) -> str:
+    """A played game as a person would say it: "Tuesday vs the Pelicans", "Friday at the Bulls"; a week or more ago the date
+    instead of the day ("Nov 28 vs the Pelicans")."""
+    from nba_api.stats.static import teams
+
+    day = datetime.fromisoformat(g["date"])
+    when = f"{day:%A}" if (datetime.fromisoformat(today) - day).days < 7 else f"{day:%b} {day.day}"
+    opp = (teams.find_team_by_abbreviation(g["opp"]) or {}).get("nickname") if g.get("opp") else None
+    return f"{when} {'at' if g.get('home') is False else 'vs'} the {opp}" if opp else when
 
 
 def team_injuries(fetch) -> dict[str, list[dict]]:
@@ -259,7 +272,7 @@ def team_injuries(fetch) -> dict[str, list[dict]]:
 
 def team_data(cur: dict, prev: dict, hurt: dict[str, list[dict]], store, now: datetime) -> dict:
     """What the Your team section is written from: each of the user's players (IR left out) with his last five games'
-    minutes, his projected minutes next game, back-to-backs left this week, injured teammates and the last week's news."""
+    minutes (with the day and opponent), his projected minutes next game, back-to-backs left this week, injured teammates and the last week's news."""
     me = next(t for t in cur["teams"] if t.get("is_user"))
     news: dict[str, list[dict]] = {}
     for f in sorted(facts(store).values(), key=lambda f: f.get("published") or "", reverse=True):
@@ -273,7 +286,7 @@ def team_data(cur: dict, prev: dict, hurt: dict[str, list[dict]], store, now: da
         played = [g for g in (prev["players"].get(sid) or {}).get("games", []) + p.get("games", []) if g["state"] == "post" and g.get("min")]
         nxt = next((g for g in p.get("games", []) if g["state"] == "pre"), None)
         out.append({"player": p["name"], "nba_team": p.get("team"), "positions": p.get("pos"),
-                    "minutes_last_games": [round(g["min"]) for g in played[-5:]],
+                    "minutes_last_games": [{"game": game_label(g, cur["today"]), "minutes": round(g["min"])} for g in played[-5:]],
                     "projected_minutes_next": round(nxt["proj_min"]) if nxt and nxt.get("proj_min") else None,
                     "back_to_backs_left": sum(1 for g in p.get("games", []) if g["state"] == "pre" and g.get("b2b")),
                     "injured_teammates": [h for h in hurt.get(p.get("team") or "", []) if h["player"] != p["name"]][:5],
@@ -325,13 +338,24 @@ def brief(store, key: str) -> dict | None:
     return (store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}).get(key)
 
 
+def brief_due(store, key: str, day: str, prompt: str) -> bool:
+    """Whether a daily section still has to be written today, or was written with an older prompt."""
+    b = brief(store, key) or {}
+    return (b.get("date"), b.get("prompt")) != (day, _prompt_id(prompt))
+
+
+def _prompt_id(prompt: str) -> str:
+    """A short fingerprint of a prompt."""
+    return hashlib.sha1(prompt.encode()).hexdigest()[:8]
+
+
 def write_brief(store, key: str, day: str, prompt: str, data: dict) -> str:
     """Write and save one daily section."""
     text = ask([{"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(data)}], 6000)
     text = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines() if ln.strip())[:1500]
     with lock:
         all_ = store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}
-        all_[key] = {"date": day, "text": text}
+        all_[key] = {"date": day, "text": text, "prompt": _prompt_id(prompt)}
         store.write_json(BRIEF_FILE, all_)
     return text
 
@@ -392,11 +416,11 @@ def ai_once(state) -> None:
                     notify.send(f"Week {week} recap\n{text}", owner["tg_chat_id"], accounts)
             local = now.astimezone(ZoneInfo(view["tz"]))
             day = local.date().isoformat()
-            if local.hour >= RECAP_HOUR and (brief(state.store, lid) or {}).get("date") != day:
+            if local.hour >= RECAP_HOUR and brief_due(state.store, lid, day, TEAM_PROMPT):
                 prev = week_view(session, fetch, view["week"] - 1) if view["week"] > 1 else view
                 write_brief(state.store, lid, day, TEAM_PROMPT, team_data(view, prev, team_injuries(fetch), state.store, now))
                 log.info("ai: wrote today's Your team for %s", lid)
-            if local.hour >= RECAP_HOUR and (brief(state.store, "nba") or {}).get("date") != day:
+            if local.hour >= RECAP_HOUR and brief_due(state.store, "nba", day, NBA_PROMPT):
                 write_brief(state.store, "nba", day, NBA_PROMPT, nba_data(fetch, state.store, view["today"]))
                 log.info("ai: wrote today's Around the NBA")
         except Exception as exc:
