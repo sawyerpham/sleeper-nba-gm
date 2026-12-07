@@ -589,3 +589,39 @@ def test_a_tipped_game_he_isnt_in_counts_for_nothing():
     plan_week([out, dnp, fine], SLOTS)
     assert out.value == 0 and dnp.value == 0
     assert fine.value == pytest.approx(10.0 * PROJ_SCALE)
+
+
+def test_the_ring_the_lock_card_and_the_swap_call_share_one_decision_and_its_numbers():
+    """Behind on the last night with three players for two slots (2026-12-06): the plan seats the pair with the best chance to
+    win, not the most expected FP, and a swap call counts his slot once (it showed 88 % next to the ring's 46 %)."""
+    from app.lockin.weekplan import bench_lock_chance, best_plan, replaced_chance, swap_call, swap_win_chance
+
+    day, two, theirs = "2026-12-06", {"PF": 1, "C": 1}, (24.0, 0.0)
+    done = pp("done", ["PF"], "PF", [Game(day, 9, fp=9.0, started=True, final=True, tip="2026-12-06T20:00Z")])
+    live = pp("live", ["C"], "C", [Game(day, 10, fp=4.5, started=True, live=True, min=16, proj_min=32, period=3, clock=720, tip="2026-12-06T23:00Z")])
+    late = pp("late", ["PF", "C"], "BN", [Game(day, 12, tip="2026-12-07T02:00Z")])
+    players = [done, live, late]
+    plan_week(players, two)
+    assert done.seat == "PF" and live.seat is None   # by expected FP
+    chance, _ = best_plan(players, two, theirs)
+    assert done.seat is None and live.seat and late.seat
+    lock = bench_lock_chance(done, players, two, "PF", theirs)
+    keep, swap = swap_win_chance(players, done, late, swap_call(done, late, day), "PF", two, theirs)
+    assert swap == pytest.approx(chance) and keep < swap and lock < chance
+    ahead, _ = best_plan(players, two, (19.0, 0.0))   # ahead: the 9.0 in the books stays
+    assert done.seat == "PF" and done.action == "LOCK" and done.win_lock == pytest.approx(ahead)
+    assert replaced_chance(done, players, two, (19.0, 0.0)) < ahead
+
+
+def test_a_finished_last_game_counts_as_banked_once_the_bench_is_done():
+    """An unlocked starter's last game is part of the score so far once no bench player has a game still to tip."""
+    from app.lockin.service import locked_points
+
+    def total(bench_started: bool) -> float:
+        """The score so far with one locked starter, one finished one and a bench player."""
+        last = pp("last", ["PF"], "PF", [Game("2026-12-06", 9, fp=9.35, started=True, final=True)])
+        bench = pp("bench", ["PF"], "BN", [Game("2026-12-06", 1, started=bench_started, live=bench_started)])
+        players = [pp("lock", ["C"], "C", [], locked=107.05), last, bench]
+        plan_week(players, {"PF": 1, "C": 1})
+        return locked_points(players)
+    assert total(True) == 116.4 and total(False) == 107.05

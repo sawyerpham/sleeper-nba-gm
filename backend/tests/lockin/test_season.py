@@ -40,6 +40,10 @@ def test_week_view_joins_schedule_projections_scores_and_tips(fixture_world):
     assert g1["opp"] == "LAL" and g1["state"] == "post" and g1["min"] == 36.0
     assert g1["fp"] == round(actual_fp(box, s.league.scoring), 2) and g1["fp"] > 20
     assert g2["opp"] == "PHX" and g2["fp"] is None and g2["proj"] > 0 and g2["tip"] is None
+    assert team["starters"] == ["999"]   # a matchup without a lineup: /rosters'
+    canned["league/L1/matchups/1"][0]["starters"] = ["0", "999"]   # this week's matchup has the newer lineup
+    assert week_view(s, fetch, today=date(2026, 10, 21))["teams"][0]["starters"] == ["0", "999"]
+    assert week_view(s, fetch, 1, today=date(2026, 10, 27))["teams"][0]["starters"] == ["999"]   # another week's doesn't count
 
     from app.lockin import service as season
     real = season.today_ct

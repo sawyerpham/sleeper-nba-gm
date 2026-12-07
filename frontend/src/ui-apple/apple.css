@@ -159,12 +159,11 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-ring { width: 48px; height: 48px; }
   .ap-widget .ap-num:not(.sm) { font-size: var(--fs-4xl); }
   /* Standings: two lines per team (team · record / points · last 5 · FAAB); the column header doesn't map, so it goes. */
-  .ap .ap-st-head { display: none; }
-  .ap .ap-st-row { grid-template-columns: 26px minmax(0, 1fr) auto auto; grid-template-areas: "rank team team team" "rank pts form faab"; gap: 4px 10px; padding: 10px 12px; }
+  .ap .ap-st-head { display: flex; gap: 4px; padding: 0; } .ap .ap-st-head > span { display: none; } .ap .ap-st-head button { flex: 1; min-height: 44px; background: var(--panel-2); } .ap .ap-st-head button.on { background: var(--primary-soft); }
+  .ap .ap-st-row { grid-template-columns: 26px repeat(3, minmax(0, 1fr)); grid-template-areas: "rank team team team" "rank pf pa diff" "rank faab faab faab"; gap: 4px 10px; padding: 10px 12px; }
   .ap-st-row > :nth-child(1) { grid-area: rank; } .ap-st-row > :nth-child(2) { grid-area: team; min-width: 0; }
-  .ap-st-row > :nth-child(3) { grid-area: pts; } .ap-st-row > :nth-child(4) { grid-area: form; } .ap-st-row > :nth-child(5) { grid-area: faab; }
-  .ap-st-pts { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
-  .ap-st-form { gap: 4px; } .ap-st-form i { width: 9px; height: 9px; }
+  .ap-st-pf { grid-area: pf; } .ap-st-pa { grid-area: pa; } .ap-st-diff { grid-area: diff; } .ap-st-row > .ap-st-faab { grid-area: faab; }
+  .ap-st-row > .ap-st-num { text-align: left; } .ap-st-pf::before { content: "PF "; } .ap-st-pa::before { content: "PA "; }
   main.ap-main, main.ap-main:not(:has(.ap-page)) { padding: calc(64px + env(safe-area-inset-top)) 0 0; }
   main.ap-main:not(:has(.ap-page)) { padding-inline: 12px; }
   /* Pages never drag sideways: anything a few px too wide is clipped, and the sideways bounce is off. Only the desktop-only
@@ -204,7 +203,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap .team-ranks { gap: 18px; } .ap .team-ranks-row { font-size: var(--fs-sm); }
 .ap table.depth-grid td { padding-block: 6px; } .ap .dg-cell img { width: 28px; height: 28px; }
 .ap .news-wrap > .news-teams { order: 2; }
-.ap-st-head, .ap-st-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.2fr) 110px 64px; gap: 14px; align-items: center; padding: 10px 14px; }
+.ap-st-head, .ap-st-row { display: grid; grid-template-columns: 44px minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 14px; align-items: center; padding: 10px 14px; }
 .ap-st-head { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); padding-block: 4px; }
 .ap-st-row { border-radius: 4px; margin-top: 4px; background: var(--panel-2, transparent); }
 .ap button.ap-st-team { all: unset; box-sizing: border-box; justify-self: start; min-width: 0; max-width: 100%; cursor: pointer; border-radius: 6px; }
@@ -213,12 +212,15 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-st-row.in { box-shadow: inset 0 0 0 1px var(--border-inner); }
 .ap-st-row.me, .ap-st-row.me:hover { background: var(--primary-soft); }
 .ap-st-rank { font-size: var(--fs-2xl); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
-.ap-st-pts { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ap-st-pts strong { font-size: var(--fs-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ap-st-form { display: flex; gap: 6px; }
-.ap-st-form i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border); }
-.ap-st-form i.w { background: var(--ok); border-color: var(--ok); } .ap-st-form i.l { background: var(--danger); border-color: var(--danger); } .ap-st-form i.t { background: var(--muted); border-color: var(--muted); }
-.ap-st-faab { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ap-st-num, .ap-st-head .num { text-align: center; font-size: var(--fs-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ap-st-head .num { font-size: inherit; }
+.ap .ap-st-head button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; border-radius: 8px; cursor: pointer; user-select: none; }
+.ap .ap-st-head button:hover { background: var(--panel-2); color: var(--text); }
+.ap .ap-st-head button.on { background: var(--primary-soft); color: var(--text); }
+.ap .ap-st-head button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* the arrow's space is always there (both sides, to stay centred), so labels don't move when the sort changes */
+.ap-st-head button::before { content: ""; width: 9px; } .ap-st-head button i { width: 9px; font-style: normal; font-size: 9px; }
+.ap-st-faab { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
 .ap-st-cut { display: flex; align-items: center; gap: 10px; margin: 8px 14px 4px; font-size: var(--fs-2xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .ap-st-cut::before, .ap-st-cut::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
 .ap-sheet > .panel { scrollbar-width: none; } .ap-sheet > .panel::-webkit-scrollbar { display: none; }

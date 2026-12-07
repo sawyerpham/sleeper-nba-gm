@@ -285,26 +285,39 @@ function flashCard(sid) {
 }
 
 function AppleStandings({ data, onPick }) {
-  const teams = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
+  const standing = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
+  // Column-header sorting as Apple's tables do it: tap a column to sort by it (highest first), again to reverse, a third time to reset to
+  // the standings order, which is also what "#" shows.
+  const [sort, setSort] = useState({ key: "rank", dir: 1 });
+  const val = { rank: (t) => -standing.indexOf(t), pf: (t) => t.fpts, pa: (t) => t.fpts_against ?? 0, diff: (t) => t.fpts - (t.fpts_against ?? 0), faab: (t) => -(t.faab_used || 0) };
+  const teams = [...standing].sort((a, b) => sort.dir * (val[sort.key](b) - val[sort.key](a)));
   const cut = data.playoff_teams || 0;
+  const th = (key, label) => {
+    const on = sort.key === key, down = (sort.dir === 1) === (key !== "rank");   // rank's default is 1 at the top: ascending
+    return (
+      <button type="button" className={on ? "on" : ""} aria-pressed={on} data-testid={`sort-${key}`}
+        aria-label={`Sort by ${key === "rank" ? "standing" : label}${on ? `, ${down ? "descending" : "ascending"}` : ""}`}
+        onClick={() => setSort(!on ? { key, dir: 1 } : sort.dir === 1 ? { key, dir: -1 } : { key: "rank", dir: 1 })}>
+        {label}<i aria-hidden="true">{on ? (down ? "▼" : "▲") : ""}</i></button>
+    );
+  };
   return (
     <div className="panel ap-st" data-testid="standings">
       <h3>Standings</h3>
-      <div className="ap-st-head"><span>#</span><span>Team</span><span>Points</span><span>Last 5</span><span>FAAB</span></div>
+      <div className="ap-st-head">{th("rank", "#")}<span>Team</span>{th("pf", "PF")}{th("pa", "PA")}{th("diff", "Diff")}{th("faab", "FAAB")}</div>
       {teams.map((t, i) => {
         const diff = t.fpts_against != null ? t.fpts - t.fpts_against : null;
         return (
           <React.Fragment key={t.roster_id}>
-            <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && i < cut ? "in" : ""}`}>
-              <b className="ap-st-rank">{i + 1}</b>
-              <button type="button" className="ap-st-team" onClick={() => onPick(t.roster_id)} title="Open this team"><TeamName t={t} size={32} rank={false} mine={t.is_user} /></button>
-              <span className="ap-st-pts"><strong>{fp(t.fpts)}</strong>
-                {diff != null && <span className="small muted">PA {fp(t.fpts_against)}<b className={diff >= 0 ? "good-text" : "warn-text"}> {diff >= 0 ? "+" : "−"}{fp(Math.abs(diff))}</b></span>}</span>
-              <span className="ap-st-form" title={t.results ? `Last ${Math.min(5, t.results.length)}: ${t.results.slice(-5).split("").join(" ")}` : ""}>
-                {Array.from({ length: 5 }, (_, k) => { const r = t.results?.slice(-5).padStart(5, " ")[k]; return <i key={k} className={r === "W" ? "w" : r === "L" ? "l" : r === "T" ? "t" : ""} />; })}</span>
+            <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && standing.indexOf(t) < cut ? "in" : ""}`}>
+              <b className="ap-st-rank">{standing.indexOf(t) + 1}</b>
+              <button type="button" className="ap-st-team" onClick={() => onPick(t.roster_id)} title="Open this team"><TeamName t={t} size={32} rank={false} mine={t.is_user} streak /></button>
+              <strong className="ap-st-num ap-st-pf">{fp(t.fpts)}</strong>
+              <span className="ap-st-num ap-st-pa">{diff != null && fp(t.fpts_against)}</span>
+              <b className={`ap-st-num ap-st-diff ${diff >= 0 ? "good-text" : "warn-text"}`}>{diff != null && `${diff >= 0 ? "+" : "−"}${fp(Math.abs(diff))}`}</b>
               <span className="ap-st-faab">{data.waiver ? `$${(data.faab_budget ?? 100) - (t.faab_used || 0)}` : "?"}</span>
             </div>
-            {cut > 0 && i === cut - 1 && i < teams.length - 1 && <div className="ap-st-cut"><span>Playoff line</span></div>}
+            {sort.key === "rank" && sort.dir === 1 && cut > 0 && i === cut - 1 && i < teams.length - 1 && <div className="ap-st-cut"><span>Playoff line</span></div>}
           </React.Fragment>
         );
       })}

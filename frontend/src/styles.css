@@ -624,7 +624,7 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .news-time { margin-left: auto; white-space: nowrap; }
 .news-title { font-weight: 600; } a.news-title { color: var(--text); text-decoration: none; } a.news-title:hover { color: var(--primary); }
 .news-story { color: var(--muted); margin-top: 2px; max-width: 100ch; line-height: 1.45; }
-.league-matchups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.league-matchups { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 10px; }
 .lm-card { background: var(--panel-2); border-radius: 4px; padding: 8px 10px; }
 .best-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr)); gap: 8px; }
 .best-game { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--border-inner, var(--border)); border-radius: 4px; padding: 8px 12px; }
@@ -641,7 +641,7 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .best-gc-status { color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; text-transform: uppercase; }
 .best-fp { flex: none; min-width: 64px; text-align: right; font-size: var(--fs-xl); font-weight: 900; line-height: 1; }
 .best-fp small { margin-left: 2px; font-size: var(--fs-3xs); color: var(--muted); font-weight: 700; }
-.lm-row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; } .lm-row > strong { flex: none; }
+.lm-row { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; } .lm-row > strong { flex: none; width: 6ch; text-align: right; align-self: center; font-variant-numeric: tabular-nums; } .lm-row > .team-name-tag { margin-right: auto; } .lm-wp { flex: none; width: 4ch; text-align: right; align-self: center; font-variant-numeric: tabular-nums; }
 .lm-row > strong { color: var(--text); font-weight: 600; } .lm-row.won > strong { font-weight: 800; } .lm-row.lost > strong { color: var(--muted); font-weight: 500; }
 .season-block table { width: 100%; }
 .news-item { padding: 4px 0; border-bottom: 1px solid var(--border); }

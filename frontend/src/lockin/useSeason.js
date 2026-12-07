@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, qs } from "../api.js";
+import { markLock } from "./markLock.js";
 import { setZone } from "./tz.js";
 
 const REFRESH_MS = 60000;
@@ -14,11 +15,16 @@ export default function useSeason(leagueId, onWeek) {
   const [syncing, setSyncing] = useState(false);
   const [nav, setNav] = useState({ stack: [], i: -1 });
 
+  // asked: the newest load or lock tap; saving: lock taps not saved yet. An answer asked for before either is dropped, so
+  // a refresh already under way can't flip a padlock back.
+  const asked = useRef(0), saving = useRef(0), queue = useRef(Promise.resolve());
+
   const load = useCallback(() => {
     if (!leagueId) return;
+    const n = ++asked.current, stale = () => n !== asked.current || saving.current > 0;
     Promise.all([api.get(`/leagues/${leagueId}/season/week` + qs({ week })), api.get(`/leagues/${leagueId}/season/plan` + qs({ week }))])
-      .then(([w, p]) => { setZone(w.tz); setData(w); setPlan(p); setError(""); })
-      .catch((e) => setError(e.message));
+      .then(([w, p]) => { if (stale()) return; setZone(w.tz); setData(w); setPlan(p); setError(""); })
+      .catch((e) => { if (!stale()) setError(e.message); });
   }, [leagueId, week]);
   useEffect(() => {
     load();
@@ -32,8 +38,14 @@ export default function useSeason(leagueId, onWeek) {
     setSyncing(true);
     api.post(`/leagues/${leagueId}/season/sync`, {}).then(() => setTick((t) => t + 1)).catch((e) => setError(e.message)).finally(() => setSyncing(false));
   };
-  const setLock = (sid, gameDate) => api.post(`/leagues/${leagueId}/season/locks`, { week: data.week, sleeper_id: sid, game_date: gameDate })
-    .then(() => setTick((t) => t + 1)).catch((e) => setError(e.message));
+  // Shown at once, saved one at a time in tap order, then the numbers reload (after a failed save too: the padlock goes back).
+  const setLock = (sid, gameDate) => {
+    asked.current += 1;
+    saving.current += 1;
+    setPlan((p) => markLock(p, sid, gameDate));
+    queue.current = queue.current.then(() => api.post(`/leagues/${leagueId}/season/locks`, { week: data.week, sleeper_id: sid, game_date: gameDate }))
+      .catch((e) => setError(e.message)).finally(() => { saving.current -= 1; if (!saving.current) setTick((t) => t + 1); });
+  };
 
   const gameKey = (g) => g && (g.game.event || `${g.game.date}-${g.team}`);
   const go = (entry) => setNav(({ stack, i }) => {

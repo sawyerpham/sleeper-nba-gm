@@ -97,8 +97,11 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
         hit = _cache.get(url)
         if hit and time.monotonic() - hit[0] < ttl:
             return hit[1]
+        # Sleeper's CDN serves rosters up to 10 min old and matchups up to 6 (s-maxage 300 / 60 + stale-while-revalidate 300,
+        # seen 2026-12-07): a unique query string gets the live lineup. _cache keeps it to one call per LIVE_TTL.
+        live = f"?_={time.time_ns()}" if url.startswith(LEAGUE_URL) and ttl == LIVE_TTL else ""
         with priority(background):
-            resp = platform.session.get(url, timeout=10)
+            resp = platform.session.get(url + live, timeout=10)
         data = None if resp.status_code == 404 else (resp.raise_for_status() or resp.json())
         if url.startswith(LEAGUE_URL):
             rel = _last_good_rel(url)
@@ -355,6 +358,12 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     for m in matchups:
         side = {k: m.get(k) for k in ("roster_id", "points", "starters", "starters_points", "players_points", "players")}
         pairs.setdefault(m.get("matchup_id") or -m["roster_id"], []).append(side)
+    # This week's lineup comes from its matchup: after the last game of a week /rosters keeps the old lineup for hours while
+    # the new week's matchup already has the changes (2026-12-07, 1:30 AM CT: 4 swaps made, /rosters showed none).
+    if week == current_week(weeks, today):
+        lineup = {m["roster_id"]: m["starters"] for m in matchups if any(s and s != "0" for s in m.get("starters") or [])}
+        for t in teams:
+            t["starters"] = lineup.get(t["roster_id"], t["starters"])
 
     by_sleeper = {r.sleeper_id: r for r in session.players.values() if r.sleeper_id}
     rostered = {sid for t in teams for sid in t["players"]} | set(extra) | {sid for m in matchups for sid in m.get("players") or []}
@@ -709,13 +718,13 @@ def _team_tag(team: dict) -> dict:
     return {k: team.get(k) for k in ("roster_id", "name", "user", "avatar", "wins", "losses", "ties", "last", "rank")}
 
 
-def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict | None) -> dict:
+def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict | None, judge=None) -> dict:
     """The best lineup at every moment from now to the end of the week, for the timeline slider. The lineup changes
     only at check-ins, CHECK_LEAD_MIN before a tip where someone moves in, so you open Sleeper as few times as
     possible: at that check every swap available then happens at once (later players too, e.g. the 9:30 game
     moves in at the 8:45 check for the 9:00 games). A game counts as in progress for GAME_MINUTES after its tip,
     so a player still playing is never swapped out. Each check plans the games still to come (plan_today for the
-    next game's day) from the previous lineup, so the moves chain; locked players never move."""
+    next game's day) from the previous lineup, so the moves chain; locked players never move. `judge`: plan_today's."""
     from .weekplan import CHECK_LEAD_MIN, plan_today
 
     tz = ZoneInfo(view.get("tz") or "America/Chicago")
@@ -755,7 +764,7 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
         d = next_day()
         if d is None:
             break
-        nxt = plan_today(players, counts, d, check.isoformat()).seats
+        nxt = plan_today(players, counts, d, check.isoformat(), judge).seats
         tipping = {p.sid for p in active for g in p.games if g.tip and at(g.tip) == t}
         if (starters(nxt) - starters(seats)) & tipping:
             segments[-1]["to"] = check.astimezone(tz).isoformat()
@@ -770,16 +779,20 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
 
 
 def locked_points(players) -> float:
-    """The team's score so far: locked games only. Sleeper's own total also counts each starter's latest game,
-    which isn't banked until it's locked (a later game replaces it)."""
-    return round(sum(p.locked for p in players if p.locked is not None), 2)
+    """The team's score so far: the games that can't change any more. Locked ones, plus, once nobody on the bench has a
+    game still to tip, each starter's finished last game (it counts without a lock: nothing can replace it). Sleeper's own
+    total also counts each starter's latest game while a later one can still replace it."""
+    left = {id(p): any(not g.started for g in p.games) for p in players}
+    settled = not any(left[id(p)] for p in players if p.slot == "BN" and p.locked is None)
+    return round(sum(p.locked if p.locked is not None else p.x for p in players
+                     if p.locked is not None or (settled and p.x is not None and p.x_final and not left[id(p)])), 2)
 
 
 def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[str, str] | None = None, fetch: Fetch | None = None) -> dict:
     """The week plan (engine/weekplan.py) for one team of a week_view (default: yours), with lock status, the
     opponent's outlook, every lock / pass / swap decided by the chance to win the week, and today's lineup."""
     from .calls import words
-    from .weekplan import _minus_minutes, bench_lock_chance, decide_by_win_chance, lock_slots, plan_today, plan_week, scenario_total, swap_win_chance, team_total, win_chance
+    from .weekplan import _minus_minutes, bench_lock_chance, best_plan, lock_slots, plan_today, plan_week, replaced_chance, scenario_total, swap_win_chance, team_total, win_chance
 
     team = next((t for t in view["teams"] if (t["roster_id"] == roster_id if roster_id else t["is_user"])), None)
     if team is None:
@@ -798,8 +811,8 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
         oplan = plan_week(oplayers, counts)
         for _ in range(3):
             mine_t, theirs = team_total(players), team_total(oplayers)
-            decide_by_win_chance(players, theirs)
-            decide_by_win_chance(oplayers, mine_t)
+            _, plan = best_plan(players, counts, theirs)
+            _, oplan = best_plan(oplayers, counts, mine_t)
         theirs = team_total(oplayers)
         chance = win_chance(team_total(players), theirs)
         for q in players:
@@ -808,6 +821,8 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                 if q.lock_at:
                     q.win_lock = bench_lock_chance(q, players, counts, q.lock_at[0]["slot"], theirs)
                     q.win_wait = chance
+            elif q.win_lock is not None and not q.slot_w:
+                q.win_wait = replaced_chance(q, players, counts, theirs)
         outlook = {"safe": round(win_chance(scenario_total(players, True), theirs), 3),
                    "risky": round(win_chance(scenario_total(players, False), theirs), 3)}
         opp = {**_team_tag(oteam),
@@ -824,14 +839,16 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                 for o in q.lock_at:
                     o["win"] = round(win_chance((mean + q.x - (q.lock_at[0]["team"] - o["team"]), var), theirs), 3)
     today = view.get("day", view["today"])
-    t = plan_today(players, counts, today, view.get("now")) if today in view["dates"] else None
-    if t and theirs:
-        for w in t.watch:
-            if w["kind"] == "swap" and w["decision"] in ("KEEP", "SWAP"):
-                both = swap_win_chance(players, w["sid"], w, theirs)
-                if both:
-                    w["win_keep"], w["win_swap"] = round(both[0], 3), round(both[1], 3)
-                    w["decision"] = "SWAP" if both[1] > both[0] else "KEEP"
+    seated = {q.sid for q in players if q.seat}   # the week plan's seats: plan_today moves .seat while it works
+
+    def judge(s, b, call: dict, slot: str) -> tuple[float, float]:
+        """(win chance keeping s, swapping b in). When s's finished game is lockable and the card says LOCK, or replacing
+        him means b, that is the lock card's question: its two numbers are used, so the card and the call always agree."""
+        if s.win_lock is not None and (b.sid in seated if s.sid not in seated else s.action == "LOCK" or (today, b.name) in s.slot_from):
+            return s.win_lock, s.win_wait
+        return swap_win_chance(players, s, b, call, slot, counts, theirs)
+    judge = judge if theirs else None
+    t = plan_today(players, counts, today, view.get("now"), judge) if today in view["dates"] else None
     def worded(watch: list[dict]) -> list[dict]:
         """The watch lines with their short wording (calls.words) for the Today page and Telegram."""
         return [{**w, "words": words(w, view["players"].get(w["sid"], {}).get("injury_tag"))} for w in watch]
@@ -845,7 +862,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                 reminders.append({"kind": "lock", "sid": q.sid, "name": q.name, "slot": q.seat, "by": nxt.tip,
                                   "alarm": _minus_minutes(nxt.tip, LOCK_REMINDER_MIN), "decision": "LOCK",
                                   "x": round(q.x, 1), "wait": round(wait, 1), "win_lock": q.win_lock, "win_wait": q.win_wait})
-    timeline = week_timeline(players, counts, view, t.seats if t else None) if view["dates"] else None
+    timeline = week_timeline(players, counts, view, t.seats if t else None, judge) if view["dates"] else None
     if opp:
         ot = plan_today(oplayers, counts, today, view.get("now")) if today in view["dates"] else None
         opp["today"] = {"date": today, "seats": ot.seats} if ot else None

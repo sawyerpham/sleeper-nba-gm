@@ -75,12 +75,16 @@ export function callsOf(data, plan) {
   const nowMs = nowOf(data);
   const games = Object.fromEntries(Object.entries(data.players).map(([sid, p]) => [sid, p.games]));
   const name = (sid) => data.players[sid]?.name || sid;
-  const swaps = bestLineup(plan, nowMs, data.roster_positions, false, games).pairs.map((p) => ({
+  // A SWAP call the lineup already makes is one line, due now, with its win chances: the plain "Swap A for B" is dropped.
+  const { pairs } = bestLineup(plan, nowMs, data.roster_positions, false, games);
+  const made = (w) => w.kind === "swap" && w.decision === "SWAP" && pairs.some((p) => p.in === w.backup_sid || p.out === w.backup_sid);
+  const same = (p, w) => made(w) && [w.sid, w.backup_sid].every((x) => x === p.in || x === p.out);
+  const swaps = pairs.filter((p) => !(plan.today?.watch || []).some((w) => same(p, w))).map((p) => ({
     key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sid: p.in, sid2: p.out, tone: "even",
   }));
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
-      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: w.alarm, sid: w.sid, sid2: w.backup_sid,
+      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: made(w) ? "now" : w.alarm, sid: w.sid, sid2: w.backup_sid,
       tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
     }));
   const r = plan.roster;

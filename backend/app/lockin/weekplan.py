@@ -142,15 +142,15 @@ def expected_max(mu: float, sigma: float, v: float) -> float:
     return v + (mu - v) * _cdf(d) + sigma * _phi(d)
 
 
-def open_slot(p: PlanPlayer, players: list[PlanPlayer]) -> tuple[float, list[tuple[str, str]], float, float]:
-    """(value, whose game each look is, variance, chance of nothing): what his slot is worth left open (not locking him): one look at every remaining tip, his games or a bench
+def open_slot(p: PlanPlayer, players: list[PlanPlayer], sit=frozenset()) -> tuple[float, list[tuple[str, str]], float, float]:
+    """(value, whose game each look is, variance, chance of nothing; `sit`: player ids left out): what his slot is worth left open (not locking him): one look at every remaining tip, his games or a bench
     player's who fits the slot and isn't seated in the plan, earliest first, with the option to keep the best one
     (wait_value). Same-day looks count too: start the 6:30 bench player, and if his game flops swap in the 9:00 one.
     Tips CLOSE_TIPS_MIN or less apart are one look (no time to judge the first): the bigger projection.
     Each look counts with its own player's swing and chance to play (a questionable player's game is a 60 % look).
     That's why locking a decent game can be wrong with a deep bench: it gives up every one of those chances.
     ponytail: two open slots can both count the same bench player; fine while one lock is decided at a time."""
-    pool = [p] + [q for q in players if q is not p and q.seat is None and q.slot != "IR" and q.locked is None
+    pool = [p] + [q for q in players if q is not p and q.seat is None and q.sid not in sit and q.slot != "IR" and q.locked is None
                   and q.injury not in OUT and p.seat in roster.candidate_slots(q.eligibility)]
     looks: list[tuple[Game, PlanPlayer]] = []
     for g, q in sorted(((g, q) for q in pool for g in q.games if not g.started), key=lambda gq: (gq[0].date, _minutes(gq[0].tip))):
@@ -295,8 +295,8 @@ def seat_players(order: list[PlanPlayer], slot_counts: dict[str, int], pinned=()
     return seats
 
 
-def plan_week(players: list[PlanPlayer], slot_counts: dict[str, int]) -> WeekPlan:
-    """Plan the week: seat the players in the starting slots (his current slot first, fewest moves) and value each unlocked slot by what waiting on its games is worth; a played, final game gets a LOCK / PASS call."""
+def plan_week(players: list[PlanPlayer], slot_counts: dict[str, int], sit=frozenset(), hold=frozenset()) -> WeekPlan:
+    """Plan the week: seat the players in the starting slots (his current slot first, fewest moves) and value each unlocked slot by what waiting on its games is worth; a played, final game gets a LOCK / PASS call. `sit`: player ids the plan leaves out; `hold`: ids it seats first (best_plan)."""
     starting = set(slot_counts)
     for p in players:
         played = [g for g in p.games if g.fp is not None]
@@ -304,7 +304,7 @@ def plan_week(players: list[PlanPlayer], slot_counts: dict[str, int]) -> WeekPla
         live = next((g for g in p.games if g.live), None)
         if live and p.locked is None and p.slot in starting:
             remaining = [live] + remaining
-        p.x, p.x_final = None, False
+        p.x, p.x_final, p.win_lock, p.win_wait = None, False, None, None
         if p.locked is None and p.slot in starting and played:
             last = played[-1]
             later_started = any(g.started for g in p.games if g.date > last.date)
@@ -316,11 +316,12 @@ def plan_week(players: list[PlanPlayer], slot_counts: dict[str, int]) -> WeekPla
     for p in players:
         p.seat = None
     pinned = [p for p in players if p.locked is not None and p.slot in slot_counts]
-    order = sorted((p for p in players if p.locked is None and p.slot != "IR" and p.value > 0), key=lambda p: -p.value)
+    order = sorted((p for p in players if p.locked is None and p.slot != "IR" and p.value > 0 and p.sid not in sit),
+                   key=lambda p: (p.sid not in hold, -p.value))
     seats = seat_players(order, slot_counts, pinned)
 
     for p in players:
-        p.slot_w, p.slot_from, p.slot_var, p.slot_zero = (open_slot(p, players) if p.seat and p.x is not None and p.x_final
+        p.slot_w, p.slot_from, p.slot_var, p.slot_zero = (open_slot(p, players, sit) if p.seat and p.x is not None and p.x_final
                                                           and p.locked is None else (None, [], 0.0, 0.0))
     for p in players:
         if p.locked is not None:
@@ -381,9 +382,10 @@ def _by_tip(ps: list[PlanPlayer], game) -> list[PlanPlayer]:
     return sorted(ps, key=cmp_to_key(first))
 
 
-def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: str, now: str | None = None) -> TodayLineup:
+def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: str, now: str | None = None, judge=None) -> TodayLineup:
     """Plan today's lineup: pin locked and in-progress players, then seat everyone who plays today (LOCK players first, then by projection), then players by next tip, with moves from the current Sleeper lineup.
-    A SWAP call joins the lineup only from its check-in (`now` ≥ the backup's tip - CHECK_LEAD_MIN): until then the starter's game can still turn."""
+    A SWAP call joins the lineup only from its check-in (`now` ≥ the backup's tip - CHECK_LEAD_MIN): until then the starter's game can still turn.
+    `judge` decides the swap calls by win chance (today_watch), so the lineup and the calls never disagree."""
     playing = {id(p) for p in players if _today(p, today) and _today(p, today).started and not sits_out(p, _today(p, today))}
     live_today = {id(p) for p in players if id(p) in playing and _today(p, today).live}
     pinned = [p for p in players if p.slot in slot_counts and (p.locked is not None or id(p) in playing)]
@@ -405,7 +407,7 @@ def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: st
     order = tier1 + tier2 + tier3
     seats = seat_players(order, slot_counts, pinned)
     today_seat = {id(p): p.seat for p in players}
-    watch = today_watch(players, today, today_seat, slot_counts, pinned)
+    watch = today_watch(players, today, today_seat, slot_counts, pinned, judge)
     by_sid = {p.sid: p for p in players}
     swaps = {}
     for w in watch:
@@ -532,7 +534,8 @@ def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
     else:
         est = gs.fp or 0.0
         keep, keep_m2 = (est, est * est) if est >= bar else (bar, bar_m2)
-    out = {"swap": round(swap, 1), "bar": round(bar, 1), "keep_if": round(swap, 1),
+    out = {"swap": round(swap, 1), "bar": round(bar, 1), "keep_if": round(swap, 1), "swap_mean": swap, "keep_mean": keep,
+           "open": est is not None and (est <= mu_b or not later),
            "gain": round(swap - keep, 2), "swap_var": max(0.0, swap_m2 - swap * swap), "keep_var": max(0.0, keep_m2 - keep * keep)}
     if est is None:
         return {"decision": "PENDING", "est": None, "keep": None, **out}
@@ -549,10 +552,12 @@ def _minus_minutes(iso: str | None, minutes: int) -> str | None:
 
 
 def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | None], slot_counts: dict[str, int] | None = None,
-                pinned=()) -> list[dict]:
+                pinned=(), judge=None) -> list[dict]:
     """For every starter who plays today, the best bench player who could take his slot and tips LATER (any gap,
     even 45 minutes): an alarm ALARM_LEAD_MIN before that tip, and the call KEEP / SWAP from the live score of the
-    starter's game (PENDING until it starts). Also questionable (GTD) starters with a backup who plays today."""
+    starter's game (PENDING until it starts). Also questionable (GTD) starters with a backup who plays today.
+    judge(starter, backup, call, his slot) -> (win chance keeping, swapping) decides KEEP / SWAP, and which starter makes
+    way, instead of expected FP. Not asked when his game beats the backup's and he has later games (call "open" False)."""
     lines, candidates = [], {}
     starters = [p for p in players if seat.get(id(p)) and p.locked is None and _today(p, today)]
     bench = [p for p in players if not seat.get(id(p)) and p.slot != "IR" and p.locked is None
@@ -597,7 +602,13 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
         for b in (b for b in bench if can_replace(s, b)):
             if _minutes(_today(b, today).tip) - _minutes(gs.tip) <= CLOSE_TIPS_MIN:
                 continue
-            candidates.setdefault(b.sid, (b, []))[1].append((s, slot, swap_call(s, b, today)))
+            call = swap_call(s, b, today)
+            if judge and call["open"]:
+                keep, swap = judge(s, b, call, slot)
+                call["win_keep"], call["win_swap"] = round(keep, 3), round(swap, 3)
+                if abs(swap - keep) > MIN_GAIN:   # a tie (the week is decided either way): expected FP stands
+                    call["decision"] = "SWAP" if swap > keep else "KEEP"
+            candidates.setdefault(b.sid, (b, []))[1].append((s, slot, call))
 
     claimed = set()
     for b, opts in sorted(candidates.values(), key=lambda c: (_minutes(_today(c[0], today).tip), -max(o[2]["swap"] for o in c[1]))):
@@ -606,8 +617,8 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
             continue
         tip = _today(b, today).tip
         live = [o for o in opts if o[2]["decision"] != "PENDING"]
-        best = min((o for o in live if o[2]["decision"] == "SWAP"), key=lambda o: o[2]["est"], default=None) \
-            or max(live, key=lambda o: o[2]["swap"] - o[2]["keep"], default=None)
+        best = min((o for o in live if o[2]["decision"] == "SWAP"), key=lambda o: (-o[2].get("win_swap", 0), o[2]["est"]), default=None) \
+            or max(live, key=lambda o: (o[2].get("win_swap", 0), o[2]["swap"] - o[2]["keep"]), default=None)
         if best and best[2]["decision"] == "SWAP":
             s, slot, call = best
             decision = "SWAP"
@@ -689,6 +700,47 @@ def decide_by_win_chance(players: list[PlanPlayer], theirs: tuple[float, float])
     return win_chance(team_total(players), theirs)
 
 
+MIN_GAIN = 1e-6   # a smaller change in win chance is a tie: expected FP stands
+
+
+def best_plan(players: list[PlanPlayer], slot_counts: dict[str, int], theirs: tuple[float, float], sit=frozenset()) -> tuple[float, WeekPlan]:
+    """(win chance, plan): the week planned by expected FP (plan_week), then, while it raises the chance to win, one
+    seated player sits and the next best takes his place, or a benched starter's finished game is held. Behind late in the week, 10 FP ± 5 still to come can beat 10.5
+    in the books. Only choices about a game already played or in progress (his or his replacement's): the rest stays by
+    expected FP. The ring, the lock cards and the swap calls all come from here. `sit`: players left out from the start."""
+    def run(sit, hold) -> tuple[float, WeekPlan]:
+        """The plan without `sit` and with `hold` seated first, its LOCK / PASS settled by win chance."""
+        plan = plan_week(players, slot_counts, sit, hold)
+        decide_by_win_chance(players, theirs)
+        return decide_by_win_chance(players, theirs), plan
+
+    now = (sit, frozenset())
+    chance, plan = run(*now)
+    while True:
+        sit, hold = now
+        seated = {p.sid for p in players if p.seat}
+        at_stake = {p.sid for p in players if p.x is not None}
+        spare = any(p.value > 0 and p.locked is None and p.slot != "IR" and p.sid not in seated | sit for p in players)
+        tries = [(sit | {p.sid}, hold) for p in players if spare and p.seat and p.locked is None]
+        tries += [(sit, hold | {p.sid}) for p in players if not p.seat and p.x is not None and p.x_final and p.sid not in sit | hold]
+        for option in tries:
+            c, _ = run(*option)
+            if c > chance + MIN_GAIN and at_stake & (seated ^ {p.sid for p in players if p.seat}):
+                chance, now = c, option
+        chance, plan = run(*now)
+        if now == (sit, hold):
+            return chance, plan
+
+
+def replaced_chance(p: PlanPlayer, players: list[PlanPlayer], slot_counts: dict[str, int], theirs: tuple[float, float]) -> float:
+    """Chance to win without p's game, for a seated player with nothing worth waiting for: someone else takes his place. With no
+    games left and nobody to take it, his game counts locked or not: the same chance as locking it."""
+    clones = copy.deepcopy(players)
+    chance, _ = best_plan(clones, slot_counts, theirs, frozenset({p.sid}))
+    alone = sum(c.seat is not None for c in clones) < sum(q.seat is not None for q in players)
+    return p.win_lock if alone and not any(not g.started for g in p.games) else chance
+
+
 def bench_lock_chance(p: PlanPlayer, players: list[PlanPlayer], slot_counts: dict[str, int], slot: str,
                       theirs: tuple[float, float]) -> float:
     """Chance to win if a starter the plan benches locks his final game in `slot` anyway (Sleeper allows it while he
@@ -696,16 +748,17 @@ def bench_lock_chance(p: PlanPlayer, players: list[PlanPlayer], slot_counts: dic
     clones = copy.deepcopy(players)
     c = clones[players.index(p)]
     c.locked, c.slot = c.x, slot
-    plan_week(clones, slot_counts)
-    return decide_by_win_chance(clones, theirs)
+    return best_plan(clones, slot_counts, theirs)[0]
 
 
-def swap_win_chance(players: list[PlanPlayer], starter_sid: str, call: dict, theirs: tuple[float, float]) -> tuple[float, float] | None:
-    """(win chance keeping the starter, win chance swapping the later player in) for one watch line."""
-    s = next((p for p in players if p.sid == starter_sid), None)
-    if s is None or call.get("keep") is None:
-        return None
-    mean, var = team_total(players, skip=s)
-    keep = win_chance((mean + call["keep"], var + call["keep_var"]), theirs)
-    swap = win_chance((mean + call["swap"], var + call["swap_var"]), theirs)
-    return keep, swap
+def swap_win_chance(players: list[PlanPlayer], s: PlanPlayer, b: PlanPlayer, call: dict, slot: str, slot_counts: dict[str, int],
+                    theirs: tuple[float, float]) -> tuple[float, float]:
+    """(win chance keeping starter s, win chance swapping b in) for one swap call: his slot worth the call's keep or swap
+    value, and the week re-planned for everyone else. Both leave the rest: the plan may already seat b in s's place, and
+    counting b there and in the slot gave two players' points for one slot (88 % next to a real 46 %, 2026-12-06)."""
+    rest = [replace(p) for p in players if p is not s and p is not b]
+    rest.append(replace(s, locked=0.0, slot=slot))
+    best_plan(rest, slot_counts, theirs)
+    mean, var = team_total(rest)
+    return (win_chance((mean + call["keep_mean"], var + call["keep_var"]), theirs),
+            win_chance((mean + call["swap_mean"], var + call["swap_var"]), theirs))

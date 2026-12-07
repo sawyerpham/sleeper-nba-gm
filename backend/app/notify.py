@@ -312,6 +312,14 @@ def retime(w: dict, prefs: dict) -> dict:
     return {**w, "alarm": (_t(w["by"]) - timedelta(minutes=prefs.get(k, 0))).isoformat()}
 
 
+def with_move(w: dict, moves: list[dict]) -> dict:
+    """A SWAP call goes out with the lineup move it is about, when that is due first: one message, with the win chances,
+    instead of "Set your lineup" and then the same swap again minutes later (covered_sids then drops the move)."""
+    if w["kind"] != "swap" or w.get("decision") != "SWAP" or not w.get("alarm") or w["alarm"] == "now":
+        return w
+    return {**w, "alarm": min([w["alarm"], *(m["alarm"] for m in moves if m["sid"] == w["backup_sid"])], key=_t)}
+
+
 def move_lines(moves: list[dict], lead: int = MOVE_LEAD_MIN) -> list[dict]:
     """Today's lineup moves that must beat a tip, as watch-like lines (for `due`) alarmed `lead` minutes before it."""
     return [{**m, "kind": "move", "backup_sid": m["to"], "alarm": (_t(m["by"]) - timedelta(minutes=lead)).isoformat()}
@@ -500,7 +508,8 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         take = ai.latest_takeaways(state.store, mine, now - timedelta(hours=24))
         lines = [{**w, "note": NL.join(x for x in (w.get("note"), take[w["sid"]]) if x)} if w["kind"] in ("out", "gtd", "status", "injury")
                  and w["sid"] in take else w for w in watch + status + news]
-        for key, w in due([retime(w, prefs) for w in lines if wanted(w, prefs, by_sid)], date, now, sent, lid):
+        mv = move_lines(today.get("moves", []), prefs["moves_lead"]) if prefs["moves"] else []
+        for key, w in due([with_move(retime(w, prefs), mv) for w in lines if wanted(w, prefs, by_sid)], date, now, sent, lid):
             text = body(w, ZoneInfo(view["tz"]))
             if w["sid"] in fresh and w["kind"] in ("out", "status", "injury") and w.get("change") != "cleared" and season_ending(espn.get(normalize_name(w["name"])), day0):
                 text = NL.join((text, sorry(w["name"])))
@@ -508,7 +517,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
                 sent.add(key)
                 log.info("sent %s", key)
         done = covered_sids(watch, date, lid, sent)
-        moves = due(move_lines(today.get("moves", []), prefs["moves_lead"]), date, now, sent, lid) if prefs["moves"] else []
+        moves = due(mv, date, now, sent, lid)
         sent.update(k for k, m in moves if m["sid"] in done)
         moves = [(k, m) for k, m in moves if m["sid"] not in done]
         free = [m for m in today.get("moves", []) if not m.get("by") and m["sid"] not in done]

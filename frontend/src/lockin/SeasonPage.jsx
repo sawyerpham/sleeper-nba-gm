@@ -12,6 +12,7 @@ import { useWatch } from "../core/watch.js";
 import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
 import { fmt, setZone, timeOf, tipInfo, todayIso } from "./tz.js";
+import { markLock } from "./markLock.js";
 import { reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
@@ -37,8 +38,9 @@ const useThin = () => useMedia("(max-width: 999px)");
 /** Phone width: matches the 699px breakpoint in ui-apple/apple.css. */
 export const useMobile = () => useMedia("(max-width: 699px)");
 
-export function TeamName({ t, cls = "", size = 24, record = true, rank = true, mine = false }) {
+export function TeamName({ t, cls = "", size = 24, record = true, rank = true, mine = false, streak = false }) {
   const rec = record && t.wins != null;
+  const run = streak && t.results ? t.results.match(/(.)*$/)?.[0] : null;   // "LWWWW" -> "WWWW", shown as 4W
   return (
     <span className={`team-name-tag ${mine ? "is-me" : ""}`}>
       {t.avatar && <img className="team-avatar" src={t.avatar} width={size} height={size} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
@@ -46,7 +48,7 @@ export function TeamName({ t, cls = "", size = 24, record = true, rank = true, m
         <span className={cls}>{t.name}</span>
         {(rec || (t.user && t.user !== t.name)) && <span className="small muted team-sub">
           {t.user && t.user !== t.name && <span className="team-user">{t.user}</span>}
-          {rec && <span className="team-rec" data-testid="team-record">{t.wins}-{t.losses}{t.ties ? `-${t.ties}` : ""}{t.last === "W" && <span className="good-text"> ▲</span>}{t.last === "L" && <span className="warn-text"> ▼</span>}{rank && t.rank != null && ` (#${t.rank})`}</span>}
+          {rec && <span className="team-rec" data-testid="team-record">{t.wins}-{t.losses}{t.ties ? `-${t.ties}` : ""}{t.last === "W" && <span className="good-text"> ▲</span>}{t.last === "L" && <span className="warn-text"> ▼</span>}{run && ` ${run.length}${run[0]}`}{rank && t.rank != null && ` (#${t.rank})`}</span>}
         </span>}
       </span>
     </span>
@@ -380,7 +382,7 @@ export function flashEl(el) {
   el.addEventListener("animationend", () => el.classList.remove("ap-flash"), { once: true });
 }
 
-export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow, focus, pill, managerPill }) {
+export function WeekView({ data, plan, open, openGame, setLock: saveLock, leagueId, onShow, focus, pill, managerPill }) {
   const narrow = useNarrow(), thin = useThin(), mobile = useMobile(), arrows = useUiPref("swap_arrows") && !mobile, timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), gutter = !arrows ? 0 : narrow ? 60 : ARROW_GUTTER;
   const idxOf = (rid) => data.matchups.findIndex((pair) => pair.some((m) => m.roster_id === rid));
   const mineIdx = Math.max(0, idxOf(plan.roster_id));
@@ -401,6 +403,8 @@ export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow
   const leftRid = thin && pair.some((m) => m.roster_id === pick) ? pick : idx === mineIdx ? plan.roster_id : pair[0]?.roster_id;
   useEffect(() => { onShow?.(leftRid); }, [leftRid]);
   const [other, setOther] = useState(null);
+  const asked = useRef(0);   // the newest plan request or lock tap here: an older answer is dropped (useSeason does the same)
+  const setLock = saveLock && ((sid, date) => { asked.current += 1; setOther((o) => markLock(o, sid, date)); saveLock(sid, date); });
   const isMine = leftRid === plan.roster_id;
   const shown = isMine ? plan : other?.roster_id === leftRid ? other : null;
   const [at, setAt] = useState(null);
@@ -416,7 +420,8 @@ export function WeekView({ data, plan, open, openGame, setLock, leagueId, onShow
   const gridRef = React.useRef(null);
   useEffect(() => {
     if (isMine) { setOther(null); return; }
-    api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: leftRid })).then(setOther).catch(() => setOther(null));
+    const n = ++asked.current, fresh = (f) => (x) => { if (n === asked.current) f(x); };
+    api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: leftRid })).then(fresh(setOther)).catch(fresh(() => setOther(null)));
   }, [leftRid, isMine, leagueId, data.week, data.matchups]);
   const flashed = React.useRef(null);
   useEffect(() => {
@@ -862,6 +867,20 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
   const show = (rid) => (openMatchup ? openMatchup(rid) : api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: rid })).then(setShown).catch(() => setShown(null)));
   const standings = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
   const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // a finished week: winner bold white, loser grey
+  // Each manager's chance to win this week: one plan per matchup (your own without roster_id, so it matches Today's number).
+  const [wp, setWp] = useState({});
+  useEffect(() => {
+    setWp({});
+  }, [leagueId, data.week]);
+  useEffect(() => {
+    if (over) return;
+    data.matchups.filter((pair) => pair.length === 2).forEach((pair) => {
+      const mine = pair.find((m) => team[m.roster_id]?.is_user), a = mine || pair[0], b = pair.find((m) => m !== a);
+      api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: mine ? null : a.roster_id }))
+        .then((p) => p.win_chance != null && setWp((w) => ({ ...w, [a.roster_id]: p.win_chance, [b.roster_id]: 1 - p.win_chance })))
+        .catch(() => {});
+    });
+  }, [leagueId, data.week, data.now, over]);
   return (
     <>
       <WeekReport data={data} leagueId={leagueId} />
@@ -876,7 +895,9 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
                 return (
                   <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
                     onClick={() => show(m.roster_id)} data-tip={openMatchup ? "Jump to this team's matchup" : "Show this team's roster and games"}>
-                    <TeamName t={t} size={22} mine={!!t.is_user} /><strong>{fp(m.points || 0)}</strong>
+                    <TeamName t={t} size={22} mine={!!t.is_user} />
+                    <strong>{fp(m.points || 0)}</strong>
+                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{wp[m.roster_id] != null && `${Math.round(wp[m.roster_id] * 100)}%`}</span>}
                   </div>
                 );
               })}
