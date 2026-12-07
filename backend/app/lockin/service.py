@@ -1114,7 +1114,7 @@ ESPN_INJURIES = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nb
 
 def espn_injuries(fetch: Fetch) -> dict[str, dict]:
     """ESPN's injury report as {normalized player name: {"back": estimated return date, "what": "Right knee", "comment": ESPN's
-    short note, "fantasy": "OUT" / "GTD" / "OFS"}} (every injured player carries a return date, but see notify.return_estimate); {} if it fails."""
+    short note, "fantasy": "OUT" / "GTD" / "OFS", "reported": when ESPN last wrote about it}} (every injured player carries a return date, but see notify.return_estimate); {} if it fails."""
     try:
         data = fetch(ESPN_INJURIES, NEWS_TTL) or {}
         out = {}
@@ -1124,7 +1124,7 @@ def espn_injuries(fetch: Fetch) -> dict[str, dict]:
                 if d.get("returnDate"):
                     what = " ".join(x for x in (d.get("side"), d.get("type")) if x and x != "Not Specified").lower().capitalize()
                     out[normalize_name(i["athlete"]["displayName"])] = {"back": date.fromisoformat(d["returnDate"][:10]), "what": what,
-                                                                         "comment": i.get("shortComment") or "",
+                                                                         "comment": i.get("shortComment") or "", "reported": i.get("date") or "",
                                                                          "fantasy": (d.get("fantasyStatus") or {}).get("abbreviation")}
         return out
     except Exception:

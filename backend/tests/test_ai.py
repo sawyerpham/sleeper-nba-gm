@@ -93,3 +93,14 @@ def test_your_team_lists_minutes_injured_teammates_and_news_for_your_active_play
                     {"game": "Saturday at the Bulls", "minutes": 25}, {"game": "Saturday vs the Pelicans", "minutes": 30}],
                     "projected_minutes_next": 30, "back_to_backs_left": 0, "injured_teammates": [{"player": "Tyler Herro", "status": "Out", "note": "foot"}],
                     "news": [{"headline": "Jaquez starts", "takeaway": "Starting now."}]}]
+
+
+def test_around_the_nba_gets_only_injuries_reported_in_the_last_three_days(tmp_path):
+    """A star hurt weeks ago is still out, but he isn't news, not even when ESPN re-dates his injury (he hasn't played)."""
+    from app.core.services.sleeper_changelog import PLAYERS_CACHE_REL
+
+    store, names = JsonStore(tmp_path), {"New Injury": "2026-12-01T20:00Z", "Old Injury": "2026-10-31T01:02Z", "Old Updated": "2026-12-01T20:00Z"}
+    store.write_json(PLAYERS_CACHE_REL, {"payload": {n: {"player_id": n, "full_name": n, "team": "OKC", "search_rank": 9, "fantasy_positions": ["C"]} for n in names}})
+    report = {"injuries": [{"injuries": [{"athlete": {"displayName": n}, "date": d, "details": {"returnDate": "2027-01-20"}} for n, d in names.items()]}]}
+    got = ai.nba_data(lambda url, ttl: report if "injuries" in url else {}, store, "2026-12-02", {"New Injury", "Old Injury"})
+    assert [x["player"] for x in got["long_injuries"]] == ["New Injury"]

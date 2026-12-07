@@ -294,17 +294,28 @@ def team_data(cur: dict, prev: dict, hurt: dict[str, list[dict]], store, now: da
     return {"today": cur["today"], "players": out}
 
 
-NBA_PROMPT = """You pick the major NBA developments of the last few days that matter for fantasy basketball: a good player
-out for weeks or the season, a blockbuster trade, league penalties (lost draft picks, fines, suspensions), scandals.
-The JSON has ESPN's recent headlines and the long injuries of well-known players, with their teammates at the same
-positions. Write 0 to 5 lines, most important first: what happened, then who should see more or fewer minutes or touches
-because of it (only teammates named in the data). If nothing major happened, write exactly: Nothing major.
+NBA_PROMPT = """You pick the major NBA developments of the last three days that matter for fantasy basketball: a good player
+newly out for weeks or the season, a good player back from a long absence, a blockbuster trade, league penalties (lost
+draft picks, fines, suspensions), scandals. The JSON has today's date, ESPN's recent headlines with their dates, and long
+injuries of well-known players reported in those three days, with their teammates at the same positions. Only what
+happened in those three days counts, and only if it changes who plays or is a scandal: skip a good game, an article looking back at older news (a player who left months ago) and a
+routine update on an injury that is weeks old. Write 0 to 5 lines, most important first: what happened, then who should see more or fewer minutes or touches
+because of it (only teammates named in the data; if none are, stop after what happened and never mention the data). If nothing major happened, write exactly: Nothing major.
 At most 30 words a line. Plain text, no hype, no emojis. Use only the data given."""
 
 
-def nba_data(fetch, store, today: str) -> dict:
+def played_lately(fetch, year: str, week: int) -> set[str]:
+    """Sleeper ids of everyone who played this week or the two before it."""
+    from .lockin.service import week_stats
+
+    return {str(e["player_id"]) for w in range(max(1, week - 2), week + 1) for e in week_stats(fetch, year, w, w == week)
+            if (e.get("stats") or {}).get("sp")}
+
+
+def nba_data(fetch, store, today: str, played: set[str]) -> dict:
     """What the Around the NBA section is written from: ESPN's stories of the last three days (game previews and recaps
-    left out), and the injured players among Sleeper's 150 best known who are out at least three weeks, with their
+    left out), and the players among Sleeper's 150 best known whose injury ESPN reported in those three days, who are out at
+    least three weeks and who are in `played` (played_lately: ESPN re-dates an old injury at every update), with their
     teammates at the same positions (depth chart order)."""
     from .core.services.sleeper_changelog import PLAYERS_CACHE_REL
     from .lockin.service import espn_injuries
@@ -314,7 +325,7 @@ def nba_data(fetch, store, today: str) -> dict:
     except Exception:
         arts = []
     since = (datetime.fromisoformat(today) - timedelta(days=3)).date().isoformat()
-    stories = [{"headline": a.get("headline"), "description": (a.get("description") or "")[:300]} for a in arts
+    stories = [{"date": a["published"][:10], "headline": a.get("headline"), "description": (a.get("description") or "")[:300]} for a in arts
                if a.get("type") not in ("Preview", "Recap") and (a.get("published") or "") >= since][:30]
     pool = (store.read_json(PLAYERS_CACHE_REL).get("payload") or {}) if store.exists(PLAYERS_CACHE_REL) else {}
     from nba_fantasy_shared.reconcile.names import normalize_name
@@ -322,10 +333,10 @@ def nba_data(fetch, store, today: str) -> dict:
     long_out = []
     for key, row in espn_injuries(fetch).items():
         p = known.get(key)
-        if p and (row["back"] - datetime.fromisoformat(today).date()).days >= 21:
+        if p and row["reported"] >= since and p.get("player_id") in played and (row["back"] - datetime.fromisoformat(today).date()).days >= 21:
             mates = sorted((q for q in pool.values() if q.get("team") == p["team"] and q is not p and q.get("depth_chart_order")
                             and set(q.get("fantasy_positions") or []) & set(p.get("fantasy_positions") or [])), key=lambda q: q["depth_chart_order"])
-            long_out.append({"player": p["full_name"], "team": p["team"], "back": row["back"].isoformat(), "injury": row["what"], "note": row["comment"][:200],
+            long_out.append({"player": p["full_name"], "team": p["team"], "reported": row["reported"][:10], "back": row["back"].isoformat(), "injury": row["what"], "note": row["comment"][:200],
                              "teammates_same_position": [q.get("full_name") for q in mates[:4]]})
     return {"today": today, "stories": stories, "long_injuries": long_out}
 
@@ -421,7 +432,7 @@ def ai_once(state) -> None:
                 write_brief(state.store, lid, day, TEAM_PROMPT, team_data(view, prev, team_injuries(fetch), state.store, now))
                 log.info("ai: wrote today's Your team for %s", lid)
             if local.hour >= RECAP_HOUR and brief_due(state.store, "nba", day, NBA_PROMPT):
-                write_brief(state.store, "nba", day, NBA_PROMPT, nba_data(fetch, state.store, view["today"]))
+                write_brief(state.store, "nba", day, NBA_PROMPT, nba_data(fetch, state.store, view["today"], played_lately(fetch, session.league.roster_season.split("-")[0], view["week"])))
                 log.info("ai: wrote today's Around the NBA")
         except Exception as exc:
             log.warning("ai round skipped %s: %s", lid, exc)
