@@ -236,6 +236,21 @@ def test_waivers_say_so_when_sleeper_sent_no_waiver_settings():
     assert waivers(None, None, {"teams": [], "waiver": None}) == {"error": "Couldn't receive Sleeper waiver and FAAB data.", "claims": []}
 
 
+def test_free_agents_whose_minutes_and_points_grew_are_on_the_rise(fixture_world):
+    """Last 7 days against the 3 weeks before, finished games only; owned players, and more minutes without more points, don't count."""
+    from app.lockin.service import form, on_the_rise
+
+    def games(sid, old, new):
+        """Three games two weeks ago and two this week, as (minutes, points) a game."""
+        return [{"player_id": sid, "game_id": "g", "date": d, "stats": {"sp": m * 60, "pts": p}}
+                for d, (m, p) in [("2026-11-24", old)] * 3 + [("2026-12-04", new)] * 2]
+    rows = games("up", (18, 8), (30, 20)) + games("owned", (18, 8), (30, 30)) + games("empty", (18, 8), (30, 4)) + games("same", (30, 20), (31, 25))
+    rows += [{"player_id": "up", "game_id": "live", "date": "2026-12-07", "stats": {"sp": 60, "pts": 0}}]
+    got = on_the_rise(form(rows, {"g"}, make_session(fixture_world).league.scoring, date(2026, 12, 7)), {"up", "empty", "same"}, ["owned"])
+    assert [(sid, f["was"]["min"], f["min"], f["gp"]) for sid, f in got["rising"]] == [("up", 18, 30, 2)]
+    assert [sid for sid, _ in got["weakest"]] == ["owned"]
+
+
 def test_timeline_hands_the_slot_to_a_later_player_at_his_check_in():
     """Timeline hands the slot to a later player at his check in."""
     from app.lockin.service import week_timeline

@@ -592,6 +592,8 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .wv-drop strong { color: var(--bad-t); } .wv-drop-val { margin-left: auto; font-weight: 700; }
 .wv-table td { padding: 8px; } .wv-table th.clickable { user-select: none; } .wv-table tbody tr:hover { background: var(--hover); }
 .wv-player { display: flex; align-items: center; gap: 12px; } .wv-player strong { white-space: nowrap; } .wv-table td:first-child { min-width: 230px; }
+@media (max-width: 600px) { .wv-table.rising td:first-child { min-width: 0; } .rising .wv-player { gap: 8px; } .rising .wv-player strong { white-space: normal; } .wv-table.rising :is(td, th) { padding-inline: 4px; } }
+.wv-rise { white-space: nowrap; } .wv-weak { margin-top: 10px; }
 .wv-next { font-size: var(--fs-xs); padding: 3px 10px; border-radius: 4px; background: var(--primary-soft); }
 .wv-up { display: flex; align-items: center; gap: 10px; } .wv-bar { width: clamp(40px, 4.7vw, 90px); } .wv-bar > span { display: block; height: 100%; background: var(--ok); }
 .wv-bid { display: inline-block; min-width: 40px; text-align: center; padding: 3px 10px; border-radius: 4px; font-weight: 700; background: var(--primary-soft); color: var(--info-t); }

@@ -573,10 +573,10 @@ def test_the_pool_follows_sleepers_daily_list(pulled):
     state = client.app.state.app_state
     jokic = state.players[JOKIC]
     entry = lambda name, team, **kw: {"full_name": name, "first_name": name.split()[0], "last_name": name.split()[-1], "team": team, "active": True, "status": "ACT", "fantasy_positions": ["C"], **kw}
-    payload = {jokic.sleeper_id: entry("Nikola Jokić", "LAL", player_id=jokic.sleeper_id), "9001": entry("New Signing", "ORL", player_id="9001"),
+    payload = {jokic.sleeper_id: entry("Nikola Jokić", "LAL", player_id=jokic.sleeper_id, fantasy_positions=["C", "PF"]), "9001": entry("New Signing", "ORL", player_id="9001"),
                "9002": entry("Known Vet", None, player_id="9002", status="FA", years_exp=9, search_rank=300), "9003": entry("Old Nobody", None, status="FA", years_exp=9, search_rank=900)}
     state.platform.cached_players = lambda: (payload, datetime(2026, 12, 7, tzinfo=timezone.utc))
     state.sync_sleeper_players()
-    assert state.players[JOKIC].team_abbr == "LAL" and state.players[-9001].team_abbr == "ORL"
+    assert state.players[JOKIC].team_abbr == "LAL" and state.overrides[JOKIC].eligibility == ["PF", "C"] and state.players[-9001].team_abbr == "ORL"
     assert -9002 in state.players and -9003 not in state.players and state.overrides[-9001].eligibility == ["C"]
     assert client.get("/api/players/-9001").json()["record"]["full_name"] == "New Signing"

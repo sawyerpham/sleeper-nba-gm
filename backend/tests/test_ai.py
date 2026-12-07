@@ -1,5 +1,5 @@
 """DeepSeek for premium accounts (app/ai.py): news read once into checked facts that change only your players' next game,
-and the weekly recap written once, on time."""
+and what the League tab's daily sections are written from."""
 
 import json
 from datetime import datetime, timezone
@@ -53,27 +53,6 @@ def test_news_is_read_once_and_changes_only_your_players_next_game(tmp_path, mon
     assert jj["ai"] == {"takeaway": "Limited to 20 minutes.", "changed": ["questionable", "limited to 20 min"]}
     assert wk == v["players"]["wk"] and v["players"]["jj"]["games"][0]["proj"] == 20.0          # not yours / the cached view untouched
     assert ai.latest_takeaways(store, ["jj"], NOW.replace(hour=0)) == {"jj": "Limited to 20 minutes."}
-
-
-def test_the_recap_is_due_the_morning_the_next_week_starts_and_is_written_once(tmp_path):
-    v = view()
-    assert ai.recap_due(v, datetime(2026, 11, 30, 14, 0, tzinfo=timezone.utc)) is None      # 8 am Chicago on the first day
-    assert ai.recap_due(v, datetime(2026, 11, 30, 15, 0, tzinfo=timezone.utc)) == 6         # 9 am
-    assert ai.recap_due({**v, "week": 1}, NOW) is None
-    store = JsonStore(tmp_path)
-    g = lambda fp, day, opp: {"date": day, "state": "post", "fp": fp, "opp": opp, "home": True}
-    prev = {**v, "week": 6, "dates": ["2026-11-23", "2026-11-29"],
-            "teams": [{"roster_id": 1, "name": "Goat", "is_user": True, "players": ["jj", "wk"]}, {"roster_id": 2, "name": "Rival", "players": []}],
-            "players": {"jj": {"name": "Jaime Jaquez Jr.", "games": [g(8, "2026-11-24", "NOP"), g(15, "2026-11-27", "CHI")]}, "wk": {"name": "Walker Kessler", "games": [g(12, "2026-11-24", "CHI")]}},
-            "matchups": [[{"roster_id": 1, "points": 90, "starters": ["jj", "wk"], "players_points": {"jj": 8, "wk": 12}}, {"roster_id": 2, "points": 95}]]}
-    cur = {**v, "teams": [{"roster_id": 1, "name": "Goat", "is_user": True, "players": ["jj"]}, {"roster_id": 2, "name": "Rival", "players": ["wk"]}],
-           "matchups": [[{"roster_id": 1}, {"roster_id": 2}]]}
-    last = ("Week 6: your starters' best games would have added 7.0 points.\n"
-            "Jaime Jaquez Jr.: 8.0 Tuesday vs the Pelicans counted, his best was 15.0 Friday vs the Bulls.")
-    locks = {"jj": "2026-11-24"}     # Kessler is unmarked: left out, whatever Sleeper says counted
-    text = ai.write_recap(store, "lg", prev, cur, locks)
-    assert text == last + "\nThis week vs Rival:\nTheir best: Walker Kessler 20.0 a game (1 game).\nYour best: Jaime Jaquez Jr. 20.0 a game (1 game)."
-    assert ai.recap(store, "lg", 6) == text and ai.recap(store, "lg", 5) is None and ai.recap_text(prev, None, locks) == last and ai.recap_text(prev, None, {}) == ""
 
 
 def test_your_team_lists_minutes_injured_teammates_and_news_for_your_active_players(tmp_path):

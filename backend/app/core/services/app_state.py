@@ -8,7 +8,7 @@ from typing import Iterable
 
 from nba_fantasy_shared.models.export import DraftExport
 from nba_fantasy_shared.models.league import LeagueSettings, Manager
-from nba_fantasy_shared.models.players import PlayerOverrides, PlayerRecord, PlayerValuation
+from nba_fantasy_shared.models.players import ALL_POSITIONS, PlayerOverrides, PlayerRecord, PlayerValuation
 from nba_fantasy_shared.models.scoring import ScoringSettings
 from nba_fantasy_shared.providers.base import FantasyPlatformProvider, StatsProvider
 from nba_fantasy_shared.providers.sleeper_provider import PLAYERS_CACHE_REL, fantasy_attributes_from_entry
@@ -93,16 +93,19 @@ class AppState:
 
     def sync_sleeper_players(self) -> None:
         """Bring the pool (built by a data pull, often weeks ago) up to date with Sleeper's players list whenever a newer daily
-        copy is on disk: trades, cuts and popularity, plus players signed since and known free agents. Never calls Sleeper."""
+        copy is on disk: trades, cuts, positions and popularity, plus players signed since and known free agents. Never calls Sleeper."""
         cached = getattr(self.platform, "cached_players", lambda: None)()
         if not cached or cached[1] == self._sleeper_at or not self.players:
             return
         payload, self._sleeper_at = cached
-        fresh, overrides = {}, {}
+        fresh, overrides, moved = {}, {}, {}
         for pid, r in self.players.items():
             if e := payload.get(r.sleeper_id or ""):
                 fresh[pid] = r.model_copy(update={"team_abbr": e.get("team"), "sleeper_status": e.get("status") or r.sleeper_status,
                                                   "fantasy": fantasy_attributes_from_entry(e)})
+                old, pos = self.overrides.get(pid), sorted(fresh[pid].fantasy.fantasy_positions, key=ALL_POSITIONS.index)
+                if pos and old and old.eligibility_source == "sleeper" and set(old.eligibility) != set(pos):
+                    moved[pid] = old.model_copy(update={"eligibility": pos})
         have = {r.sleeper_id for r in self.players.values()}
         projections = load_projections(self.store, self.roster_season)
         names: dict[str, list[int]] = {}
@@ -119,11 +122,11 @@ class AppState:
                 fresh[rec.player_id] = rec.model_copy(update={"projection": projections.get(sid)})
                 overrides[rec.player_id] = override
         self.players = {**self.players, **fresh}
-        self.overrides = {**overrides, **self.overrides}
+        self.overrides = {**overrides, **self.overrides, **moved}
         for session in self.sessions.values():
             session.players = session.engine.players = {**session.players, **fresh}
             session.overrides = self.overrides
-            session.engine.overrides = {**overrides, **session.engine.overrides}
+            session.engine.overrides = {**overrides, **session.engine.overrides, **moved}
             session.invalidate()
 
     def _history(self, league: LeagueSettings) -> list[dict]:

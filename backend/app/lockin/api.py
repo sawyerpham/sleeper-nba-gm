@@ -95,20 +95,12 @@ def plan(league_id: str, request: Request, week: int | None = Query(None, ge=1),
 
 
 @router.get("/report")
-def report(league_id: str, request: Request, week: int = Query(..., ge=1), state: AppState = Depends(get_state)) -> dict:
+def report(league_id: str, week: int = Query(..., ge=1), state: AppState = Depends(get_state)) -> dict:
     """The League tab's weekly report for a finished week (best / worst manager, highest / lowest scorer; None while the
-    week is still going), and for a premium account its recap (ai.recap_text)."""
-    from ..ai import recap_text
-
+    week is still going)."""
     session = _session(state, league_id)
     try:
-        fetch = _fetch(state)
-        view = week_view(session, fetch, week)
-        rep, recap = weekly_report(view), None
-        if rep and request.state.user["telegram"] and any(t["is_user"] for t in view["teams"]):
-            cur = week_view(session, fetch)
-            recap = recap_text(view, cur if cur["week"] == week + 1 else None, read_locks(state.store, league_id, week))
-        return {"report": rep, "recap": recap}
+        return {"report": weekly_report(week_view(session, _fetch(state), week))}
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 

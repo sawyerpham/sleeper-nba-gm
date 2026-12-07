@@ -1461,10 +1461,36 @@ def season_averages(rows: list[dict], sids: set[str], done: set[str], scoring) -
             for sid, s in sums.items()}
 
 
+RISE_MIN = 4   # minutes a game a free agent must have gained to be on the rise
+
+
+def form(rows: list[dict], done: set, scoring, today: date) -> dict[str, dict]:
+    """sid -> {"min", "fp", "gp"} per game over the last 7 days, and the same over the 3 weeks before as "was" (None when
+    he didn't play then), from Sleeper's box scores of finished games."""
+    week, month = (today - timedelta(days=7)).isoformat(), (today - timedelta(days=28)).isoformat()
+    games: dict[str, tuple[list, list]] = {}
+    for e in rows:
+        st = e.get("stats") or {}
+        if st.get("sp") and e.get("game_id") in done and e["date"] >= month:
+            games.setdefault(str(e["player_id"]), ([], []))[e["date"] < week].append((st["sp"] / 60, actual_fp(st, scoring)))
+    avg = lambda gs: {"min": round(sum(m for m, _ in gs) / len(gs)), "fp": round(sum(f for _, f in gs) / len(gs), 1), "gp": len(gs)} if gs else None
+    return {sid: {**avg(new), "was": avg(old)} for sid, (new, old) in games.items() if new}
+
+
+def on_the_rise(now: dict[str, dict], free: set[str], mine: list[str]) -> dict:
+    """The Waivers tab's top panel from `form`: up to 5 free agents whose minutes and points both grew (2+ games in the last
+    week, 3+ before it), best lately first, and your two lowest scorers of that week to compare them with."""
+    up = [(sid, f) for sid, f in now.items() if sid in free and f["gp"] >= 2 and f["was"] and f["was"]["gp"] >= 3
+          and f["min"] - f["was"]["min"] >= RISE_MIN and f["fp"] > f["was"]["fp"]]
+    low = sorted(((sid, now[sid]) for sid in mine if sid in now and now[sid]["gp"] >= 2), key=lambda x: x[1]["fp"])[:2]
+    return {"rising": sorted(up, key=lambda x: -x[1]["fp"])[:5], "weakest": low}
+
+
 def waivers(session, fetch: Fetch, view: dict) -> dict:
     """The best free agents in this league by how many Sleeper leagues roster them (Sleeper's research data, the
     "% rostered" its app shows; undocumented, on api.sleeper.com), with % started,
-    his season averages and the games he plays once a claim lands (the next waiver run: this week after it and next)."""
+    his season averages and the games he plays once a claim lands (the next waiver run: this week after it and next); and
+    the free agents on the rise (on_the_rise)."""
     waiver = view.get("waiver")
     if waiver is None:
         return {"error": "Couldn't receive Sleeper waiver and FAAB data.", "claims": []}
@@ -1495,6 +1521,13 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
     stat_rows = [e for w in range(1, week + 1)
                  for e in week_stats(fetch, year, w, w == week)]
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
+    by_sid = {r.sleeper_id: (pid, r) for pid, r in session.players.items() if r.sleeper_id}
+    tags = view.get("injury_tags", {})
+    pickable = {sid for sid, (_, r) in by_sid.items() if sid not in rostered and r.team_abbr and tags.get(sid) not in ("Out", "IR")}
+    rise = on_the_rise(form(stat_rows, done, lg.scoring, date.fromisoformat(view["today"])), pickable,
+                       [sid for sid in me["players"] if sid not in (me.get("reserve") or [])])
+    who = lambda sid, f: {"player_id": by_sid[sid][0], "sleeper_id": sid, "name": by_sid[sid][1].full_name, "team": by_sid[sid][1].team_abbr,
+                          "pos": getattr(session.overrides.get(by_sid[sid][0]), "eligibility", []), "injury_tag": tags.get(sid), **f}
     avg = season_averages(stat_rows, {rows[pid].sleeper_id for pid, _ in free if pid in rows}, done, session.league.scoring)
     out = []
     for pid, res in free:
@@ -1509,4 +1542,4 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
     faab = waiver["type"] == "FAAB"
     return {"faab_left": budget - (me.get("faab_used") or 0), "claims": out, "budget": budget if faab else None,
             "type": waiver["type"], "next_run": run.isoformat(), "runs": [DAY_NAMES[d] for d in lg.waiver_days],
-            "run_hour": lg.waiver_hour}
+            "run_hour": lg.waiver_hour, **{k: [who(sid, f) for sid, f in v if sid in by_sid] for k, v in rise.items()}}
