@@ -678,7 +678,7 @@ function TeamsReport({ leagueId, open, refreshKey }) {
   useEffect(() => { api.get(`/leagues/${leagueId}/season/injuries`).then(setR).catch(() => setR({ teams: [], names: {} })); }, [leagueId, refreshKey]);
   return (
     <div className="panel news-teams" data-testid="teams-report">
-      <h3>Teams Report <span className="small muted">most starters hurt first</span></h3>
+      <h3>Teams Report</h3>
       {!r ? <div className="muted">Loading injuries…</div> : r.teams.map((t, i) => (
         <div key={t.abbr} className="tr-team clickable" onClick={() => openTeam?.(t.abbr)} data-testid={`report-${t.abbr}`}>
           <span className="muted tr-rank">{i + 1}</span>
@@ -819,11 +819,13 @@ function BestGames({ leagueId, week, openPid, openGame }) {
   );
 }
 
-/** Sleeper's weekly report (best / worst manager by share of their best possible lineup, highest / lowest scorer) for the
- *  week shown once it's over, else the week before. */
+/** The week shown once it's over, else the week before. */
+const reportWeek = (data) => (data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1] ? data.week : data.week - 1);
+
+/** The report on the week shown once it's over, else the week before: best and worst team, league awards, and every
+ *  manager's efficiency (points locked out of their best possible lineup). */
 function WeekReport({ data, leagueId }) {
-  const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];
-  const week = over ? data.week : data.week - 1;
+  const week = reportWeek(data);
   const [r, setR] = useState(null);
   useEffect(() => {
     setR(null);
@@ -831,15 +833,64 @@ function WeekReport({ data, leagueId }) {
   }, [leagueId, week]);
   const rep = r?.report;
   if (!rep) return null;
-  const share = (t) => `${Math.round(t.share * 100)}% of their best possible lineup (${fp(t.perfect)} FP)`;
-  const tile = (label, t, line) => (
+  const percent = (t) => `${Math.round(t.share * 100)}%`;
+  const ofMax = (t) => `${fp(t.points)} of ${fp(t.perfect)} FP`;
+  const tile = (label, t, line) => t && (
     <div className="wr-tile"><span className="ap-label">{label}</span>{line && <span className="small muted">{line}</span>}
       <div className="wr-team"><TeamName t={t} size={28} /><strong>{fp(t.points)}</strong></div></div>
   );
+  const most = rep.teams[0], least = rep.teams[rep.teams.length - 1];
   return (
-    <div className="panel" data-testid="week-report">
-      <h3>Week {rep.week} report</h3>
-      <div className="wr-grid">{tile("Best manager", rep.best, share(rep.best))}{tile("Worst manager", rep.worst, share(rep.worst))}{tile("Highest scorer", rep.high)}{tile("Lowest scorer", rep.low)}</div>
+    <>
+      <div className="panel" data-testid="week-report">
+        <h3>Week {rep.week} report</h3>
+        <div className="wr-grid">{tile("Best team", rep.best)}{tile("Worst team", rep.worst)}</div>
+      </div>
+      <div className="panel" data-testid="league-awards">
+        <h3>League awards</h3>
+        <div className="wr-grid">
+          {tile("Most efficient manager", most, `${percent(most)} efficiency, ${ofMax(most)}`)}
+          {tile("Least efficient manager", least, `${percent(least)} efficiency, ${ofMax(least)}`)}
+          {tile("Highest points in a loss", rep.high_loss)}
+          {tile("Lowest points in a win", rep.low_win)}
+        </div>
+      </div>
+      <div className="panel" data-testid="peak-performance">
+        <h3>Peak performance</h3>
+        {rep.teams.map((t, i) => (
+          <div key={t.roster_id} className="pp-row">
+            <b className="pp-rank">{i + 1}</b>
+            <TeamName t={t} size={28} record={false} />
+            <span className="small muted pp-pts">{ofMax(t)}</span>
+            <strong className="pp-pct">{percent(t)}</strong>
+            <span className="pp-bar"><span style={{ width: `${Math.min(100, t.share * 100)}%` }} /></span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The best free agent at each position by their average in the report's week. */
+function TopFreeAgents({ data, leagueId, openPid }) {
+  const week = reportWeek(data);
+  const [players, setPlayers] = useState([]);
+  useEffect(() => {
+    setPlayers([]);
+    if (week >= 1) api.get(`/leagues/${leagueId}/season/top-free` + qs({ week })).then((x) => setPlayers(x.players)).catch(() => setPlayers([]));
+  }, [leagueId, week]);
+  if (!players.length) return null;
+  return (
+    <div className="panel" data-testid="top-free-agents">
+      <h3>Top free agents</h3>
+      <div className="fa-grid">{players.map((p) => (
+        <button type="button" key={p.slot} className="wr-tile fa-card" onClick={() => openPid?.(p.player_id)}>
+          <PosTag text={p.slot} />
+          <TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} size={56} />
+          <strong>{p.name}<InjuryTag tag={p.injury_tag} /></strong>
+          <span className="small muted"><PosList list={p.pos} /></span>
+          <span className="fa-fp">{fp(p.fp)}<small className="muted"> avg FP</small></span>
+        </button>))}</div>
     </div>
   );
 }
@@ -851,8 +902,9 @@ function AiBrief({ leagueId }) {
   if (!b?.team && !b?.nba) return null;
   return (
     <div className="panel" data-testid="ai-brief">
-      {b.team && <div className="wr-recap"><h3>Your team</h3><p>{b.team}</p></div>}
-      {b.nba && <div className="wr-recap"><h3>Around the NBA</h3><p>{b.nba}</p></div>}
+      <h2>AI Daily Report</h2>
+      {b.team && <div className="wr-recap"><h4>Your team</h4><p>{b.team}</p></div>}
+      {b.nba && <div className="wr-recap"><h4>Around the NBA</h4><p>{b.nba}</p></div>}
     </div>
   );
 }
@@ -881,6 +933,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
   return (
     <>
       <WeekReport data={data} leagueId={leagueId} />
+      <TopFreeAgents data={data} leagueId={leagueId} openPid={openPid} />
       <AiBrief leagueId={leagueId} />
       <div className="panel">
         <h3>Matchups</h3>
@@ -946,7 +999,7 @@ export function WaiversView({ leagueId, onSelect }) {
     <>
     {w.rising?.length > 0 && (
       <div className="panel waivers" data-testid="rising">
-        <h3>On the rise <span className="small muted">free agents, last 7 days vs the 3 weeks before</span></h3>
+        <h3>On the rise</h3>
         <table className="wv-table rising">
           <thead><tr><th>Player</th><th className="num">Minutes</th><th className="num">FP/G</th></tr></thead>
           <tbody>{w.rising.map((c) => (

@@ -574,10 +574,11 @@ def find_event(fetch: Fetch, day: str, team: str, opp: str | None = None) -> str
 
 
 def weekly_report(view: dict) -> dict | None:
-    """Sleeper's weekly report for a finished week (None while it is still going): the best and worst manager by points
-    as a share of the best lineup they could have played (every starting slot a different player with his best game of
-    the week, seated highest first by weekplan.seat_players, which is optimal for slot filling), and the highest and
-    lowest scorer."""
+    """The report on a finished week (None while it is still going). `teams`: every manager ranked by efficiency, their
+    points as a share of the best lineup they could have played (every starting slot a different player who can play it,
+    with his best game of the week; weekplan.seat_players highest first is optimal for slot filling). `best` / `worst`:
+    most and fewest points; `high_loss` / `low_win`: most points that still lost, fewest that still won (None without a
+    decided matchup)."""
     from collections import Counter
 
     from .weekplan import PlanPlayer, seat_players
@@ -587,7 +588,7 @@ def weekly_report(view: dict) -> dict | None:
     counts = Counter(s for s in view["roster_positions"] if s not in ("BN", "IR"))
     team = {t["roster_id"]: t for t in view["teams"]}
     rows = []
-    for m in (m for pair in view["matchups"] for m in pair if m["roster_id"] in team):
+    for m, other in ((m, next((x for x in pair if x is not m), None)) for pair in view["matchups"] for m in pair if m["roster_id"] in team):
         best = []
         for sid in m.get("players") or []:
             p = view["players"].get(sid) or {}
@@ -598,12 +599,15 @@ def weekly_report(view: dict) -> dict | None:
         seat_players([q for _, q in best], counts)
         perfect, pts = sum(v for v, q in best if q.seat), m.get("points") or 0.0
         rows.append({**_team_tag(team[m["roster_id"]]), "points": round(pts, 2), "perfect": round(perfect, 2),
-                     "share": round(pts / perfect, 3) if perfect else None})
-    rated = [r for r in rows if r["share"] is not None]
+                     "share": round(pts / perfect, 3) if perfect else None,
+                     "won": None if other is None or pts == (other.get("points") or 0.0) else pts > (other.get("points") or 0.0)})
+    rated = sorted((r for r in rows if r["share"] is not None), key=lambda r: -r["share"])
     if not rated:
         return None
-    return {"week": view["week"], "best": max(rated, key=lambda r: r["share"]), "worst": min(rated, key=lambda r: r["share"]),
-            "high": max(rows, key=lambda r: r["points"]), "low": min(rows, key=lambda r: r["points"])}
+    points = lambda r: r["points"]
+    return {"week": view["week"], "teams": rated, "best": max(rows, key=points), "worst": min(rows, key=points),
+            "high_loss": max((r for r in rows if r["won"] is False), key=points, default=None),
+            "low_win": min((r for r in rows if r["won"]), key=points, default=None)}
 
 
 def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, today: date | None = None) -> list[dict]:
@@ -1459,6 +1463,38 @@ def season_averages(rows: list[dict], sids: set[str], done: set[str], scoring) -
                 s[k] += float(st.get(k) or 0)
     return {sid: {"gp": int(s["gp"]), "fp": round(s["fp"] / s["gp"], 2), **{k: round(s[k] / s["gp"], 1) for k in AVG_STATS}}
             for sid, s in sums.items()}
+
+
+TOP_FREE_GP = 2   # games in the week before a free agent's average counts for Top free agents
+
+
+def best_by_position(ranked: list[tuple[str, list[str]]]) -> list[tuple[str, str]]:
+    """(position, id) for PG, SG, SF, PF and C from (id, eligibility) pairs ranked best first: each position takes the
+    best player who can play it and isn't already shown at an earlier one."""
+    out, used = [], set()
+    for pos in ("PG", "SG", "SF", "PF", "C"):
+        sid = next((s for s, elig in ranked if pos in elig and s not in used), None)
+        if sid:
+            used.add(sid)
+            out.append((pos, sid))
+    return out
+
+
+def top_free_agents(session, fetch: Fetch, view: dict, week: int) -> list[dict]:
+    """The best healthy free agent at each position by FP per game in `week` (view: the current week, for who is free)."""
+    year = session.league.roster_season.split("-")[0]
+    done = {g.get("game_id") for g in fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or [] if g.get("status") == "complete"}
+    rostered = {sid for t in view["teams"] for sid in t["players"]}
+    tags = view.get("injury_tags", {})
+    free = {r.sleeper_id: (pid, r) for pid, r in session.players.items()
+            if r.sleeper_id and r.sleeper_id not in rostered and r.team_abbr and r.sleeper_id not in RETIRED
+            and r.sleeper_status != "RET" and tags.get(r.sleeper_id) not in ("Out", "IR")}
+    rows = week_stats(fetch, year, week, week == view["week"])
+    avg = {sid: a for sid, a in season_averages(rows, set(free), done, session.league.scoring).items() if a["gp"] >= TOP_FREE_GP}
+    elig = {sid: list(getattr(session.overrides.get(free[sid][0]), "eligibility", [])) for sid in avg}
+    return [{"slot": pos, "player_id": free[sid][0], "sleeper_id": sid, "name": free[sid][1].full_name, "team": free[sid][1].team_abbr,
+             "pos": elig[sid], "injury_tag": tags.get(sid), "fp": avg[sid]["fp"]}
+            for pos, sid in best_by_position([(sid, elig[sid]) for sid in sorted(avg, key=lambda s: -avg[s]["fp"])])]
 
 
 RISE_MIN = 4   # minutes a game a free agent must have gained to be on the rise
