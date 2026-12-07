@@ -358,6 +358,32 @@ def test_sleeper_budget_keeps_room_for_page_loads():
     assert slept and t[0] >= 60 and lim.used() <= 3
 
 
+def test_live_data_is_fast_when_quiet_and_slows_to_stay_under_the_cap():
+    """Alone: 5 s. 400 live URLs re-read as often as allowed settle under the cap with no call waiting. A busy CPU or a
+    429 slows it too."""
+    from nba_fantasy_shared.providers.sleeper_limit import SleeperLimiter
+
+    t, load = [0.0], [0.0]
+    lim = SleeperLimiter(cap=800, clock=lambda: t[0], sleep=lambda s: t.__setitem__(0, t[0] + s), load=lambda: load[0])
+    assert lim.live_ttl() == 5
+    read = [-99.0] * 400
+    for _ in range(600):
+        t[0] += 1
+        for i, at in enumerate(read):
+            if t[0] - at >= lim.live_ttl():
+                lim.acquire()
+                read[i] = t[0]
+    assert lim.waited == 0 and 10 < lim.live_ttl() <= 90
+    t[0] += 61
+    load[0] = 0.5
+    assert lim.live_ttl() == 10
+    load[0] = 3.0
+    assert lim.live_ttl() == 90
+    load[0] = 0.0
+    lim.refused()
+    assert lim.live_ttl() == 90
+
+
 def test_watcher_polls_every_minute_only_near_games(monkeypatch):
     """With no game live or within 2 h, a league is polled once per QUIET_S; a live game makes every round poll."""
     from types import SimpleNamespace

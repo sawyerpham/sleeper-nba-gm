@@ -370,10 +370,6 @@ def _add_sleeper_only(platform: Any, session: Any, sleeper_id: str) -> PlayerRec
     """A drafted player the pool left out (free agent / retired per Sleeper at pull time): add him from Sleeper's player
     list as a sleeper-only record (synthetic id, no stats) with his Sleeper positions, so the pick can be recorded.
     Drafted players are snapshotted in the league file, so he survives restarts."""
-    from nba_fantasy_shared.models.players import PlayerOverrides
-    from nba_fantasy_shared.providers.sleeper_provider import bio_from_sleeper_entry, fantasy_attributes_from_entry
-    from nba_fantasy_shared.reconcile.reconciler import merge_bio, synthetic_player_id
-
     try:
         payload = platform.load_players_payload()[0]
     except Exception:
@@ -381,17 +377,28 @@ def _add_sleeper_only(platform: Any, session: Any, sleeper_id: str) -> PlayerRec
     entry = payload.get(sleeper_id)
     if not entry:
         return None
+    rec, override = sleeper_record(entry, sleeper_id)
+    pid = rec.player_id
+    session.players[pid] = rec
+    session.overrides[pid] = session.engine.overrides[pid] = override
+    session.invalidate()
+    return rec
+
+
+def sleeper_record(entry: dict, sleeper_id: str) -> tuple[PlayerRecord, Any]:
+    """A player Sleeper lists and the pool doesn't, from his Sleeper entry: (record, overrides with his positions)."""
+    from nba_fantasy_shared.models.players import PlayerOverrides
+    from nba_fantasy_shared.providers.sleeper_provider import bio_from_sleeper_entry, fantasy_attributes_from_entry
+    from nba_fantasy_shared.reconcile.reconciler import merge_bio, synthetic_player_id
+
     bio, fantasy = bio_from_sleeper_entry(entry), fantasy_attributes_from_entry(entry)
     pid = synthetic_player_id(sleeper_id)
     rec = PlayerRecord(player_id=pid, sleeper_id=sleeper_id, full_name=bio.full_name, first_name=bio.first_name,
                        last_name=bio.last_name, normalized_name=bio.normalized_name, team_abbr=bio.team_abbr,
                        sleeper_status=bio.roster_status, bio=merge_bio(None, bio), fantasy=fantasy,
                        match_method="sleeper_only", has_stats=False)
-    session.players[pid] = rec
-    session.overrides[pid] = session.engine.overrides[pid] = PlayerOverrides(player_id=pid, eligibility=list(fantasy.fantasy_positions),
-                                             eligibility_source="sleeper", updated_at=datetime.now(timezone.utc))
-    session.invalidate()
-    return rec
+    return rec, PlayerOverrides(player_id=pid, eligibility=list(fantasy.fantasy_positions), eligibility_source="sleeper",
+                                updated_at=datetime.now(timezone.utc))
 
 
 def sync_picks(platform: Any, session: Any, sleeper_draft_id: str) -> dict:

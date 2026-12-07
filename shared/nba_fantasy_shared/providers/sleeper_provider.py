@@ -226,6 +226,13 @@ class SleeperProvider:
         self._payload, self._payload_pulled_at = payload, pulled_at
         return payload, False, pulled_at
 
+    def cached_players(self) -> tuple[dict[str, Any], datetime] | None:
+        """The last players payload and when it was pulled, from memory or disk whatever its age. Never calls Sleeper."""
+        cached = self._read_cache()
+        if cached is not None:
+            self._payload, self._payload_pulled_at = cached
+        return cached
+
     def _read_cache(self) -> tuple[dict[str, Any], datetime] | None:
         """The cached players payload and when it was pulled (memory first, then disk); None when missing or unreadable."""
         if self._payload is not None and self._payload_pulled_at is not None:

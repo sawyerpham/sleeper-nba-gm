@@ -3,7 +3,7 @@ import { api, qs } from "../api.js";
 import { markLock } from "./markLock.js";
 import { setZone } from "./tz.js";
 
-const REFRESH_MS = 60000;
+const REFRESH_MS = 60000, FIRST_PULSE_MS = 5000;
 
 export default function useSeason(leagueId, onWeek) {
   const [week, setWeek] = useState(null);
@@ -17,22 +17,41 @@ export default function useSeason(leagueId, onWeek) {
 
   // asked: the newest load or lock tap; saving: lock taps not saved yet. An answer asked for before either is dropped, so
   // a refresh already under way can't flip a padlock back.
-  const asked = useRef(0), saving = useRef(0), queue = useRef(Promise.resolve());
+  const asked = useRef(0), saving = useRef(0), queue = useRef(Promise.resolve()), loadedAt = useRef(0);
 
   const load = useCallback(() => {
-    if (!leagueId) return;
+    if (!leagueId) return undefined;
+    loadedAt.current = Date.now();
     const n = ++asked.current, stale = () => n !== asked.current || saving.current > 0;
-    Promise.all([api.get(`/leagues/${leagueId}/season/week` + qs({ week })), api.get(`/leagues/${leagueId}/season/plan` + qs({ week }))])
+    return Promise.all([api.get(`/leagues/${leagueId}/season/week` + qs({ week })), api.get(`/leagues/${leagueId}/season/plan` + qs({ week }))])
       .then(([w, p]) => { if (stale()) return; setZone(w.tz); setData(w); setPlan(p); setError(""); })
       .catch((e) => { if (!stale()) setError(e.message); });
   }, [leagueId, week]);
   useEffect(() => {
     load();
-    const t = setInterval(load, REFRESH_MS);
+    if (!leagueId) return undefined;
+    // While the page is on screen: a tiny "anything new on Sleeper?" as often as the server allows (next_s), and the week
+    // itself when something changed, or after a minute anyway (game clocks, injuries). One at a time, however slow.
+    let t, version, over = false;
+    const pulse = async () => {
+      let wait = FIRST_PULSE_MS;
+      if (document.visibilityState === "visible") {
+        try {
+          const p = await api.get(`/leagues/${leagueId}/season/pulse`);
+          if (over) return;
+          wait = p.next_s * 1000;
+          const changed = p.version !== version;
+          version = p.version;
+          if (changed || Date.now() - loadedAt.current >= REFRESH_MS) await load();
+        } catch { wait = 15000; if (!over && Date.now() - loadedAt.current >= REFRESH_MS) await load(); }
+      }
+      if (!over) t = setTimeout(pulse, wait);
+    };
+    t = setTimeout(pulse, FIRST_PULSE_MS);
     const back = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", back);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
-  }, [load, tick]);
+    return () => { over = true; clearTimeout(t); document.removeEventListener("visibilitychange", back); };
+  }, [load, tick, leagueId]);
 
   const sync = () => {
     setSyncing(true);

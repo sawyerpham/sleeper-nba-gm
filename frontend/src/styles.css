@@ -231,6 +231,16 @@ tr:hover .row-actions, tr.selected .row-actions, .row-actions:focus-within { opa
 .search-wrap input { padding-right: 28px; }
 .search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 2px 6px; background: transparent; border: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1; }
 .search-clear:hover { background: transparent; color: var(--text); filter: none; }
+.search-glass { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.dropdown .search-name { min-width: 0; }
+/* Recent searches: Recent / Clear all on top, then one row each with an x at its right end. */
+.search-recent { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 10px; font-size: var(--fs-sm); }
+:root[data-theme] .dropdown :is(.search-recent button, .search-x) { border: 0; background: transparent; box-shadow: none; line-height: 1; }
+:root[data-theme] .dropdown .search-recent button { padding: 8px 6px; color: var(--primary); font-size: var(--fs-sm); }
+:root[data-theme] .dropdown .search-x { flex: none; margin: -2px -6px -2px auto; padding: 9px; color: var(--muted); font-size: var(--fs-sm); }
+:root[data-theme] .dropdown :is(.search-recent button, .search-x):hover { color: var(--text); }
+.dropdown div:has(> .search-x) { display: flex; align-items: center; gap: 8px; min-height: 40px; } .dropdown div:has(> .search-x) .search-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: none), (max-width: 699px) { :root[data-theme] .dropdown .search-x { padding: 14px; } :root[data-theme] .dropdown .search-recent button { padding: 12px 8px; } }
 
 .bid-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .bid-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }

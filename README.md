@@ -75,7 +75,8 @@ chance of winning the matchup. A 12-team league uses it every week, and it pushe
   scoring formula and the JSON store, installed editable into the backend.
 - **Data:** Sleeper (rosters, matchups, per-game projections, box scores, injuries, news, transactions), ESPN (tip
   times, live status, game summaries) and nba_api (game logs for valuations). Every fetch goes through one per-URL
-  cache with a TTL by volatility: 90 s on game days, 30 min for projections, 6 h for schedules. A week's requests are
+  cache with a TTL by volatility: live data as often as 80% of Sleeper's call limit allows (every 5 s on a quiet site,
+  slower as more people use it), 30 min for projections, 6 h for schedules. A week's requests are
   prefetched in parallel.
 
 ## The interesting problems

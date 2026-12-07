@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -33,16 +35,55 @@ def _brief(state: AppState, player_id: int, drafted_by: str | None = None) -> di
     }
 
 
+# Nicknames no spelling match can find (letters only: digits are dropped from what is typed).
+NICKNAMES = {"sga": "Shai Gilgeous-Alexander", "kat": "Karl-Anthony Towns", "kd": "Kevin Durant", "ad": "Anthony Davis", "pg": "Paul George",
+             "ant": "Anthony Edwards", "lbj": "LeBron James", "king james": "LeBron James", "joker": "Nikola Jokic", "greek freak": "Giannis Antetokounmpo",
+             "the beard": "James Harden", "beard": "James Harden", "dame": "Damian Lillard", "spida": "Donovan Mitchell", "kpj": "Kevin Porter",
+             "mpj": "Michael Porter", "jjj": "Jaren Jackson", "jdub": "Jalen Williams", "kcp": "Kentavious Caldwell-Pope", "naw": "Nickeil Alexander-Walker",
+             "fvv": "Fred VanVleet", "dlo": "D'Angelo Russell", "kp": "Kristaps Porzingis"}
+NICKNAMES = {k: normalize_name(v) for k, v in NICKNAMES.items()}
+CLOSE_MIN, CLOSE_SPAN, CLOSE_MAX = 0.7, 0.15, 5
+
+
+def closeness(query: str, name: str) -> float:
+    """How alike a typed name and a real one are, 0-1: each typed word against its best word in the name (also cut to the typed
+    length, so a half-typed name counts), averaged, or both without spaces if that is closer."""
+    ratio = lambda a, b: SequenceMatcher(None, a, b).ratio()
+    words, parts = query.split(), name.split()
+    if not words or not parts:
+        return 0.0
+    each = sum(max(max(ratio(w, p), ratio(w, p[:len(w)])) for p in parts) for w in words) / len(words)
+    return max(each, ratio(query.replace(" ", ""), name.replace(" ", "")))
+
+
+def closest(query: str, names: list[tuple[str, int, dict]]) -> list[dict]:
+    """The rows whose name is closest to a misspelled query, best first: at most CLOSE_MAX, all nearly as close as the best.
+    `names`: (normalized name, popularity rank, row); the better known of two equally close names wins."""
+    query = query[:40]
+    if len(query) < 3:
+        return []
+    scored = sorted(((closeness(query, n) + 0.05 * (1 - min(rank, 1000) / 1000), i) for i, (n, rank, _) in enumerate(names)), reverse=True)
+    return [names[i][2] for s, i in scored[:CLOSE_MAX] if s >= max(CLOSE_MIN, scored[0][0] - CLOSE_SPAN)]
+
+
+def _rank(rec) -> int:
+    """Sleeper's search rank (1 = most looked up; 9999 when it has none)."""
+    return (rec.fantasy.search_rank if rec.fantasy else None) or 9999
+
+
 @router.get("")
 def search_players(
     q: str = Query("", description="name prefix or substring, accent-insensitive"),
     limit: int = Query(20, ge=1, le=100),
     league_id: str | None = Query(None, description="mark players already drafted in this league"),
+    everything: bool = Query(False, description="a misspelling may also mean an NBA team ({abbr}) or a manager of the league ({roster_id})"),
     state: AppState = Depends(get_state),
 ) -> list[dict]:
-    """Player search for autocomplete: matches names, marks who drafted each player in the league."""
+    """Player search for autocomplete: a nickname's player, then name matches, best known first; with none, the closest
+    spellings (rows marked `close`). Marks who drafted each player in the league."""
     query = normalize_name(q)
     drafted: dict[int, str] = {}
+    session = None
     if league_id:
         session = state.get_session(league_id)
         drafted = {p.player_id: p.manager_id for p in session.draft.picks}
@@ -51,13 +92,21 @@ def search_players(
         name = rec.normalized_name
         if not query:
             prefix.append(pid)
-        elif name.startswith(query) or any(part.startswith(query) for part in name.split()):
+        elif name.startswith(query) or all(any(part.startswith(w) for part in name.split()) for w in query.split()):
             prefix.append(pid)
         elif query in name:
             inner.append(pid)
-    key = lambda pid: (not state.players[pid].has_stats, state.players[pid].last_name.lower(), state.players[pid].first_name.lower())
-    ordered = sorted(prefix, key=key) + sorted(inner, key=key)
-    return [_brief(state, pid, drafted.get(pid)) for pid in ordered[:limit]]
+    key = lambda pid: (_rank(state.players[pid]) if query else 0, not state.players[pid].has_stats, state.players[pid].last_name.lower(),
+                       state.players[pid].first_name.lower())
+    nick = [pid for pid, rec in state.players.items() if query in NICKNAMES and rec.normalized_name == NICKNAMES[query]]
+    ordered = list(dict.fromkeys(nick + sorted(prefix, key=key) + sorted(inner, key=key)))
+    if ordered or not query:
+        return [_brief(state, pid, drafted.get(pid)) for pid in ordered[:limit]]
+    names = [(rec.normalized_name, _rank(rec), {"player_id": pid}) for pid, rec in state.players.items()]
+    if everything:
+        names += [(normalize_name(t.full_name), 0, {"abbr": t.abbreviation}) for t in getattr(state.stats, "list_teams", list)()]
+        names += [(normalize_name(m.name), 0, {"roster_id": m.sleeper_roster_id}) for m in (session.managers if session else []) if m.sleeper_roster_id is not None]
+    return [{**(_brief(state, r["player_id"], drafted.get(r["player_id"])) if "player_id" in r else r), "close": True} for r in closest(query, names)[:limit]]
 
 
 @router.get("/{player_id}")

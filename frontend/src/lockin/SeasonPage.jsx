@@ -19,7 +19,6 @@ import { useUiPref } from "../core/uiPrefs.js";
 import useBackdrop from "../core/useBackdrop.js";
 import useSwipe from "../core/useSwipe.js";
 
-const REFRESH_MS = 60000;
 
 export const untilText = (mins) => {
   const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
@@ -131,13 +130,10 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
   const [error, setError] = useState("");
   const { list: matches } = useNBAMatches();
   const { event, date, team, opp, state } = sel.game;
+  const beat = event || state !== "post" ? data.now : null; // reloads with the week; a finished game from a game log: never
   useEffect(() => {
-    const load = () => api.get(`/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp })).then((x) => { setG(x); setError(""); }).catch((e) => setError(e.message));
-    load();
-    if (!event && state === "post") return undefined; // a finished game opened from a game log: nothing left to refresh
-    const t = setInterval(load, REFRESH_MS);
-    return () => clearInterval(t);
-  }, [leagueId, event, date, team, opp, state]);
+    api.get(`/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp })).then((x) => { setG(x); setError(""); }).catch((e) => setError(e.message));
+  }, [leagueId, event, date, team, opp, beat]);
   const owner = {};
   for (const t of data.teams) for (const sid of t.players) {
     const n = data.players[sid]?.name;
@@ -701,7 +697,7 @@ function TeamsReport({ leagueId, open, refreshKey }) {
                 {h.role && <span className={`role-tag ${h.role.star ? "star" : ""}`}
                   data-tip={h.role.shared_with ? `Shares the #1 option with ${h.role.shared_with.name} (${h.role.shared_with.fpg} projected FP/G)` : undefined}>{h.role.label.replace(" option", "").replace("Role player", "RP")}</span>}
                 <InjuryTag tag={h.status} />
-                <span className="muted small">{[h.body, h.note].filter(Boolean).join(" · ")}</span></div>))}</div>
+                <span className="muted small">{[h.body, h.note].filter(Boolean).join(" ")}</span></div>))}</div>
           </div>
         </div>
       ))}
@@ -868,7 +864,8 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
   const show = (rid) => (openMatchup ? openMatchup(rid) : api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: rid })).then(setShown).catch(() => setShown(null)));
   const standings = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
   const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // a finished week: winner bold white, loser grey
-  // Each manager's chance to win this week: one plan per matchup (your own without roster_id, so it matches Today's number).
+  // Each manager's chance to win this week: one plan per matchup (your own without roster_id, so it matches Today's number),
+  // at most once a minute: that is 5 plans for the server.
   const [wp, setWp] = useState({});
   useEffect(() => {
     setWp({});
@@ -881,7 +878,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
         .then((p) => p.win_chance != null && setWp((w) => ({ ...w, [a.roster_id]: p.win_chance, [b.roster_id]: 1 - p.win_chance })))
         .catch(() => {});
     });
-  }, [leagueId, data.week, data.now, over]);
+  }, [leagueId, data.week, data.now?.slice(0, 16), over]);
   return (
     <>
       <WeekReport data={data} leagueId={leagueId} />

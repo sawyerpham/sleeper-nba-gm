@@ -92,7 +92,7 @@ async function deleteAccount() {
   if (!typed) return;
   try {
     await api.post("/auth/delete", { email: typed });
-    try { localStorage.removeItem("da.league"); } catch { /* storage blocked */ }
+    try { localStorage.removeItem("da.league"); localStorage.removeItem("da.recent"); } catch { /* storage blocked */ }
     window.location.reload();
   } catch (e) {
     window.alert(e.message);

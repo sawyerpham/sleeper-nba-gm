@@ -15,6 +15,7 @@ from ..core.services.app_state import AppState
 from ..history import DB_NAME, player_log, player_seasons
 from .service import (
     DAY_TTL,
+    LIMITER,
     SLEEPER,
     _cache,
     best_games,
@@ -22,6 +23,7 @@ from .service import (
     game_detail,
     http_fetch,
     injury_report,
+    live_version,
     read_locks,
     read_watch,
     season_news,
@@ -57,6 +59,17 @@ def week(league_id: str, week: int | None = Query(None, ge=1), state: AppState =
     session = _session(state, league_id)
     try:
         return week_view(session, _fetch(state), week)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.get("/pulse")
+def pulse(league_id: str, state: AppState = Depends(get_state)) -> dict:
+    """Has anything changed on Sleeper? `version` moves when this week's lineups, rosters or box scores do; ask again in
+    `next_s` seconds (5 on a quiet site, longer as the Sleeper budget or the CPU fills up)."""
+    session = _session(state, league_id)
+    try:
+        return {"version": live_version(session, _fetch(state)), "next_s": LIMITER.live_ttl()}
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 

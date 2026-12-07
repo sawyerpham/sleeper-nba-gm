@@ -11,8 +11,22 @@ const TEAMS = ("ATL Atlanta Hawks,BOS Boston Celtics,BKN Brooklyn Nets,CHA Charl
   "POR Portland Trail Blazers,SAC Sacramento Kings,SAS San Antonio Spurs,TOR Toronto Raptors,UTA Utah Jazz,WAS Washington Wizards")
   .split(",").map((t) => ({ abbr: t.slice(0, 3), name: t.slice(4) }));
 
-/** Search box over players, plus NBA teams (with onSelectTeam) and the league's managers (managers = data.teams, with onSelectManager). */
-export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, managers, onSelectManager, placeholder = "Search player…", testId = "search-input", autoFocus = false }) {
+const RECENT_KEY = "da.recent", RECENT_MAX = 8;
+const idOf = (r) => (r.roster_id != null ? `m${r.roster_id}` : r.abbr || r.player_id);
+const readRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || {}; } catch { return {}; } };
+/** What a recent search keeps: enough to draw its row and open it again (no "drafted by", which would go stale). */
+const slim = ({ roster_id, user, name, abbr, player_id, sleeper_id, full_name, team_abbr, eligibility, has_stats }) =>
+  ({ roster_id, user, name, abbr, player_id, sleeper_id, full_name, team_abbr, eligibility, has_stats });
+
+/** Search box over players, plus NBA teams (with onSelectTeam) and the league's managers (managers = data.teams, with onSelectManager).
+    recent: a magnifying glass in the box, and while nothing is typed the last RECENT_MAX results opened (per league, in this browser). */
+export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, managers, onSelectManager, placeholder = "Search player…", testId = "search-input", autoFocus = false, recent = false }) {
+  const [past, setPast] = useState(() => (recent ? readRecent()[leagueId] || [] : []));
+  useEffect(() => { if (recent) setPast(readRecent()[leagueId] || []); }, [recent, leagueId]);
+  const savePast = (rows) => {
+    setPast(rows);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify({ ...readRecent(), [leagueId]: rows })); } catch { /* storage blocked */ }
+  };
   const [q, setQ] = useState("");
   const [hits, setHits] = useState([]);
   const [open, setOpen] = useState(false);
@@ -31,9 +45,9 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
     }
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      api.get("/players" + qs({ q, limit: 12, league_id: leagueId })).then((rows) => {
+      api.get("/players" + qs({ q, limit: 12, league_id: leagueId, everything: recent || undefined })).then((rows) => {
         setHits(rows);
-        setOpen(true);
+        if (document.activeElement === input.current) setOpen(true);
       }).catch(() => setHits([]));
     }, 150);
     return () => clearTimeout(timer.current);
@@ -42,49 +56,64 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   const choose = (p) => {
     setOpen(false);
     setQ("");
+    input.current?.blur();
+    if (recent) savePast([slim(p), ...past.filter((r) => idOf(r) !== idOf(p))].slice(0, RECENT_MAX));
     p.roster_id != null ? onSelectManager(p.roster_id) : p.abbr ? onSelectTeam(p.abbr) : onSelect(p);
   };
-  const rows = [...mgrs, ...teams, ...hits];
+  // A misspelling comes back as the closest players, teams and managers (close): only shown when nothing here matches as typed.
+  const found = hits.filter((r) => !r.close || !(mgrs.length || teams.length))
+    .map((r) => (r.roster_id != null ? managers?.find((m) => m.roster_id === r.roster_id) : r.abbr ? TEAMS.find((t) => t.abbr === r.abbr) : r)).filter(Boolean);
+  const rows = needle ? [...mgrs, ...teams, ...found] : [];
+  const showPast = !needle && past.length > 0;
+
+  /** One result: a manager, an NBA team or a player. `extra`: what goes at its right end. */
+  const row = (r, extra) => r.roster_id != null ? (
+    <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-manager-${r.roster_id}`}>
+      <span className="search-name">{r.user || r.name} <span className="muted">{r.user && r.name !== r.user ? `${r.name} · ` : ""}matchup</span></span>{extra}
+    </div>
+  ) : r.abbr ? (
+    <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-team-${r.abbr}`}>
+      <span className="search-name">{r.name} <span className="muted">{r.abbr} · team card</span></span>{extra}
+    </div>
+  ) : (
+    <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
+      <Headshot sleeperId={r.sleeper_id} name={r.full_name} size={28} />
+      <span className="search-name">{r.full_name} <span className="muted">{r.team_abbr || "FA"} · {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
+      {r.drafted_by && <span className="badge">drafted: {r.drafted_by}</span>}
+      {!recent && !r.has_stats && <span className="badge warn">no stats</span>}{extra}
+    </div>
+  );
 
   return (
-    <div className="search-wrap">
+    <div className="search-wrap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      {recent && <Icon name="search" className="search-glass" />}
       <input
         ref={input}
         type="text"
         value={q}
         placeholder={placeholder}
+        aria-label={recent ? "Search players, teams and managers" : undefined}
+        autoComplete="off"
         autoFocus={autoFocus}
         data-testid={testId}
-        onChange={(e) => setQ(e.target.value)}
-        onFocus={() => rows.length && setOpen(true)}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && rows.length) choose(rows[0]);
           if (e.key === "Escape") setOpen(false);
         }}
       />
-      {open && rows.length > 0 && (
-        <div className="dropdown" onMouseLeave={() => setOpen(false)}>
-          {mgrs.map((m) => (
-            <div key={`m${m.roster_id}`} onClick={() => choose(m)} data-testid={`search-manager-${m.roster_id}`}>
-              {m.user || m.name} <span className="muted">{m.user && m.name !== m.user ? `${m.name} · ` : ""}matchup</span>
-            </div>
-          ))}
-          {teams.map((t) => (
-            <div key={t.abbr} onClick={() => choose(t)} data-testid={`search-team-${t.abbr}`}>
-              {t.name} <span className="muted">{t.abbr} · team card</span>
-            </div>
-          ))}
-          {hits.map((p) => (
-            <div key={p.player_id} onClick={() => choose(p)} data-testid={`search-result-${p.player_id}`}>
-              <Headshot sleeperId={p.sleeper_id} name={p.full_name} size={28} />
-              {p.full_name} <span className="muted">{p.team_abbr || "FA"} · {p.eligibility.length ? <PosList list={p.eligibility} /> : "no position"}</span>
-              {p.drafted_by && <span className="badge">drafted: {p.drafted_by}</span>}
-              {!p.has_stats && <span className="badge warn">no stats</span>}
-            </div>
-          ))}
+      {open && (showPast || rows.length > 0) && (
+        <div className="dropdown" onMouseDown={(e) => e.preventDefault() /* keeps the box focused, so a tap here doesn't close the list first */}>
+          {showPast && <header className="search-recent"><strong>Recent</strong><button type="button" onClick={() => savePast([])} data-testid="recent-clear">Clear all</button></header>}
+          {showPast ? past.map((r) => row(r, (
+            <button type="button" className="search-x" aria-label={`Remove ${r.full_name || r.user || r.name}`} data-testid="recent-remove"
+              onClick={(e) => { e.stopPropagation(); input.current?.focus(); savePast(past.filter((x) => x !== r)); }}><Icon name="x" /></button>
+          ))) : rows.map((r) => row(r))}
         </div>
       )}
-      {q && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => { setQ(""); setOpen(false); input.current?.focus(); }}><Icon name="x" /></button>}
+      {q && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => { setQ(""); input.current?.focus(); }}><Icon name="x" /></button>}
     </div>
   );
 }

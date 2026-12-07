@@ -141,7 +141,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
   const backdrop = useBackdrop(s.close);
   const week = s.data?.week, myRid = s.plan?.roster_id;
   useEffect(() => {
-    setOther(null);
+    setOther((o) => (o?.roster_id === focusRid ? o : null));
     if (focusRid == null || focusRid === myRid || week == null) return;
     api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: focusRid })).then(setOther).catch(() => setOther(null));
   }, [focusRid, myRid, week, leagueId, s.data?.now]);

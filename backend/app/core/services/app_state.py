@@ -11,7 +11,7 @@ from nba_fantasy_shared.models.league import LeagueSettings, Manager
 from nba_fantasy_shared.models.players import PlayerOverrides, PlayerRecord, PlayerValuation
 from nba_fantasy_shared.models.scoring import ScoringSettings
 from nba_fantasy_shared.providers.base import FantasyPlatformProvider, StatsProvider
-from nba_fantasy_shared.providers.sleeper_provider import PLAYERS_CACHE_REL
+from nba_fantasy_shared.providers.sleeper_provider import PLAYERS_CACHE_REL, fantasy_attributes_from_entry
 from nba_fantasy_shared.scoring import blend_availability
 from nba_fantasy_shared.storage import JsonStore
 
@@ -20,7 +20,7 @@ from ...accounts import Accounts
 from ..engine.session import DraftSession
 from .league_repository import LeagueRepository, new_document
 from .pull_service import PlayerDetailCache, PullService, PullStatus, load_overrides, load_projections, load_records, load_schedule, save_overrides
-from .sleeper_league import load_details
+from .sleeper_league import load_details, sleeper_record
 from .valuation_service import ValuationService
 
 log = logging.getLogger(__name__)
@@ -29,6 +29,13 @@ log = logging.getLogger(__name__)
 class PullAlreadyRunning(RuntimeError):
     """Raised when a data pull is requested while one is already running."""
     pass
+
+
+def _worth_listing(e: dict) -> bool:
+    """A Sleeper player the pool should have: on an NBA team, or a free agent people still look up (a veteran in Sleeper's top 400)."""
+    if not (e.get("full_name") and e.get("fantasy_positions") and e.get("active")):
+        return False
+    return bool(e.get("team")) or (e.get("status") == "FA" and (e.get("years_exp") or 0) >= 3 and (e.get("search_rank") or 9999) < 400)
 
 
 class AppState:
@@ -54,6 +61,7 @@ class AppState:
         self.overrides: dict[int, PlayerOverrides] = {}
         self.sessions: dict[str, DraftSession] = {}
         self._lock = threading.RLock()
+        self._sleeper_at: datetime | None = None   # the Sleeper players copy the pool was last brought up to date with
         self._pull_thread: threading.Thread | None = None
         self._pull_service: PullService | None = None
         self.last_pull: PullStatus | None = None
@@ -77,7 +85,36 @@ class AppState:
                 session.set_valuations(self.valuations_for(session.league.scoring, session.league.stats_season))
                 session.sleeper_details = load_details(self.store, session.league.sleeper_league_id)
                 session.sleeper_history = self._history(session.league)
+            self._sleeper_at = None
+            self.sync_sleeper_players()
         log.info("pool loaded: %d players, %d overrides", len(self.players), len(self.overrides))
+
+    def sync_sleeper_players(self) -> None:
+        """Bring the pool (built by a data pull, often weeks ago) up to date with Sleeper's players list whenever a newer daily
+        copy is on disk: trades, cuts and popularity, plus players signed since and known free agents. Never calls Sleeper."""
+        cached = getattr(self.platform, "cached_players", lambda: None)()
+        if not cached or cached[1] == self._sleeper_at or not self.players:
+            return
+        payload, self._sleeper_at = cached
+        fresh, overrides = {}, {}
+        for pid, r in self.players.items():
+            if e := payload.get(r.sleeper_id or ""):
+                fresh[pid] = r.model_copy(update={"team_abbr": e.get("team"), "sleeper_status": e.get("status") or r.sleeper_status,
+                                                  "fantasy": fantasy_attributes_from_entry(e)})
+        have = {r.sleeper_id for r in self.players.values()}
+        projections = load_projections(self.store, self.roster_season)
+        for sid, e in payload.items():
+            if sid not in have and _worth_listing(e):
+                rec, override = sleeper_record(e, sid)
+                fresh[rec.player_id] = rec.model_copy(update={"projection": projections.get(sid)})
+                overrides[rec.player_id] = override
+        self.players = {**self.players, **fresh}
+        self.overrides = {**overrides, **self.overrides}
+        for session in self.sessions.values():
+            session.players = session.engine.players = {**session.players, **fresh}
+            session.overrides = self.overrides
+            session.engine.overrides = {**overrides, **session.engine.overrides}
+            session.invalidate()
 
     def _history(self, league: LeagueSettings) -> list[dict]:
         """The cached Sleeper details of the league's history leagues."""
@@ -236,6 +273,7 @@ class AppState:
     def get_session(self, league_id: str) -> DraftSession:
         """The league's DraftSession, built from its document on first use and cached."""
         with self._lock:
+            self.sync_sleeper_players()
             session = self.sessions.get(league_id)
             if session is None:
                 doc = self.leagues.load(league_id)

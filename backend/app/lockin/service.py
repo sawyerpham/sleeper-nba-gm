@@ -20,8 +20,10 @@ from types import SimpleNamespace
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+import requests
+
 from nba_fantasy_shared.models.players import GameLine
-from nba_fantasy_shared.providers.sleeper_limit import priority
+from nba_fantasy_shared.providers.sleeper_limit import LIMITER, priority
 from nba_fantasy_shared.reconcile.names import normalize_name
 from nba_fantasy_shared.scoring import base_points
 from nba_fantasy_shared.scoring.formula import score_game
@@ -41,7 +43,10 @@ def league_tz(lg) -> ZoneInfo:
         return CT
 SLEEPER = "https://api.sleeper.app"
 ESPN_SCOREBOARD = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={}"
+# LIVE_TTL means "as fresh as the Sleeper budget allows" (LIMITER.live_ttl: 5 s on a quiet site, 90 s at worst; ESPN, whose
+# limits are unknown, at least ESPN_LIVE_S). The others are plain seconds.
 LIVE_TTL, WEEK_TTL, DAY_TTL, FUTURE_TTL = 90, 30 * 60, 6 * 3600, 3 * 3600
+ESPN_LIVE_S = 15
 ESPN_TEAM = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS"}
 STAT_KEYS = {"pts": "pts", "reb": "reb", "ast": "ast", "stl": "stl", "blk": "blk", "tov": "to",
              "fgm": "fgm", "fga": "fga", "ftm": "ftm", "fta": "fta", "fg3m": "tpm", "fg3a": "tpa",
@@ -76,6 +81,9 @@ def ir_worthy(injury: str, note: str | None) -> bool:
 
 Fetch = Callable[[str, int], Any]
 _cache: dict[str, tuple[float, Any]] = {}
+_changed: dict[str, int] = {}                         # url -> when its answer last differed (time_ns), for live_version
+_fetching: dict[tuple[str, bool], threading.Lock] = {}   # (url, background) -> held while it is being fetched
+_failed: dict[str, tuple[float, Exception]] = {}         # url -> its last failed fetch
 DATA_STORE = JsonStore(DEFAULT_DATA_DIR)   # the data dir; tests point it at a temp dir (conftest)
 LEAGUE_URL = f"{SLEEPER}/v1/league/"
 
@@ -93,12 +101,33 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
     memory or, after a restart, from disk: Sleeper's API has 404'd a live league and its week's matchups while the
     Sleeper app still showed them (2026-12-02)."""
     def fetch(url: str, ttl: int) -> Any:
-        """Cached GET: reuse a response younger than `ttl` seconds, else fetch it."""
+        """Cached GET: reuse a response younger than `ttl` seconds, else fetch it. Callers who want the same URL at once
+        share one request, failed or not. A live URL that fails keeps its answer until that is LIVE_TTL old, then raises."""
+        fresh = ttl if ttl != LIVE_TTL else LIMITER.live_ttl() if url.startswith(SLEEPER) else max(ESPN_LIVE_S, LIMITER.live_ttl())
         hit = _cache.get(url)
-        if hit and time.monotonic() - hit[0] < ttl:
+        if hit and time.monotonic() - hit[0] < fresh:
             return hit[1]
+        asked = time.monotonic()
+        with _fetching.setdefault((url, background), threading.Lock()):
+            hit = _cache.get(url)
+            if hit and time.monotonic() - hit[0] < fresh:
+                return hit[1]
+            try:
+                failed = _failed.get(url)
+                if failed and failed[0] > asked:
+                    raise failed[1]
+                return get(url, ttl, hit)
+            except requests.RequestException as exc:
+                if not failed or exc is not failed[1]:
+                    _failed[url] = (time.monotonic(), exc)
+                if ttl == LIVE_TTL and hit and time.monotonic() - hit[0] < LIVE_TTL:
+                    return hit[1]
+                raise
+
+    def get(url: str, ttl: int, hit: tuple[float, Any] | None) -> Any:
+        """The GET itself; `hit` = the cached answer it replaces."""
         # Sleeper's CDN serves rosters up to 10 min old and matchups up to 6 (s-maxage 300 / 60 + stale-while-revalidate 300,
-        # seen 2026-12-07): a unique query string gets the live lineup. _cache keeps it to one call per LIVE_TTL.
+        # seen 2026-12-07): a unique query string gets the live lineup. _cache keeps it to one call per live_ttl.
         live = f"?_={time.time_ns()}" if url.startswith(LEAGUE_URL) and ttl == LIVE_TTL else ""
         with priority(background):
             resp = platform.session.get(url + live, timeout=10)
@@ -109,10 +138,28 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
                 data = hit[1] if hit else DATA_STORE.read_json(rel) if DATA_STORE.exists(rel) else None
             elif not hit or hit[1] != data:
                 DATA_STORE.write_json(rel, data, indent=None)
+        if not hit or hit[1] != data:
+            _changed[url] = time.time_ns()
         _cache[url] = (time.monotonic(), data)
         return data
     fetch.platform = platform
     return fetch
+
+
+def live_version(session, fetch: Fetch) -> str:
+    """A stamp that changes when this week's lineups, rosters or box scores on Sleeper do: an open page asks for it every
+    live_ttl and reloads the week only when it moved. A string: the number is past what JavaScript holds exactly."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    lg = session.league
+    if not lg.sleeper_league_id:
+        raise ValueError("league is not linked to Sleeper (Settings)")
+    year, base = lg.roster_season.split("-")[0], f"{LEAGUE_URL}{lg.sleeper_league_id}"
+    week = current_week(week_dates(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []), today_ct(league_tz(lg)))
+    urls = [f"{base}/rosters", f"{base}/matchups/{week}", f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular"]
+    with ThreadPoolExecutor(len(urls)) as pool:
+        list(pool.map(lambda u: fetch(u, LIVE_TTL), urls))
+    return str(max(_changed.get(u, 0) for u in urls))
 
 
 _final: dict[str, Any] = {}

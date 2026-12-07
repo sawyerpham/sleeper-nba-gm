@@ -577,6 +577,57 @@ def test_a_league_url_sleeper_suddenly_404s_keeps_its_last_good_answer_across_re
     assert fetch(league, 0) == [{"roster_id": 1, "matchup_id": 3}] and fetch(other, 0) is None
 
 
+def test_live_reads_are_shared_survive_a_hiccup_and_note_changes(monkeypatch):
+    """Ten callers at once make one request; a failed live read keeps the last answer for LIVE_TTL, then raises; _changed
+    moves only when the answer differs."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+
+    import pytest
+    import requests
+
+    from app.lockin import service
+
+    calls, body, down = [], [1], []
+
+    def get(url, timeout):
+        """A slow Sleeper that can be down."""
+        calls.append(url)
+        time.sleep(0.05)
+        if down:
+            raise requests.ConnectionError("down")
+        return SimpleNamespace(status_code=200, json=lambda: list(body), raise_for_status=lambda: None)
+
+    age = lambda s: service._cache.update({url: (time.monotonic() - s, service._cache[url][1])})
+    monkeypatch.setattr(service, "_cache", {})
+    monkeypatch.setattr(service, "_changed", {})
+    fetch, url = service.http_fetch(SimpleNamespace(session=SimpleNamespace(get=get))), service.SLEEPER + "/stats/x"
+    with ThreadPoolExecutor(10) as pool:
+        assert list(pool.map(lambda _: fetch(url, service.LIVE_TTL), range(10))) == [[1]] * 10
+    assert len(calls) == 1
+    first = service._changed[url]
+    age(30)
+    assert fetch(url, service.LIVE_TTL) == [1] and len(calls) == 2 and service._changed[url] == first
+    body.append(2)
+    age(30)
+    assert fetch(url, service.LIVE_TTL) == [1, 2] and service._changed[url] > first
+    down.append(1)
+    age(30)
+    assert fetch(url, service.LIVE_TTL) == [1, 2]
+    age(91)
+    calls.clear()
+
+    def fails(_):
+        """One caller while Sleeper is down."""
+        with pytest.raises(requests.ConnectionError):
+            fetch(url, service.LIVE_TTL)
+
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(fails, range(10)))
+    assert len(calls) == 1   # they share the failure instead of each waiting out its own timeout
+
+
 def test_settled_weeks_and_finished_drafts_are_read_once_and_kept(monkeypatch):
     """A week's box scores are kept STATS_SETTLE_DAYS after it ended (not before); a draft once Sleeper calls it complete."""
     from app.lockin import service

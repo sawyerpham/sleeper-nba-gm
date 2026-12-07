@@ -92,6 +92,11 @@ def test_player_search_is_accent_insensitive_and_marks_drafted(pulled):
     curries = {h["full_name"] for h in client.get("/api/players", params={"q": "curry"}).json()}
     assert curries == {"Stephen Curry", "Seth Curry"}
     assert client.get("/api/players", params={"q": "zzz"}).json() == []
+    find = lambda q, **kw: client.get("/api/players", params={"q": q, **kw}).json()
+    assert find("jokick")[0]["full_name"] == "Nikola Jokić" and find("jokick")[0]["close"]   # a typo: the closest spelling
+    assert find("joker")[0]["full_name"] == "Nikola Jokić" and "close" not in find("jok")[0]   # a nickname; a plain match
+    assert find("steph curry")[0]["full_name"] == "Stephen Curry"
+    assert find("lakres", everything=True)[0] == {"abbr": "LAL", "close": True} and find("x" * 5000) == []
 
 
 def test_player_detail_with_valuation_and_history(pulled):
@@ -558,3 +563,20 @@ def test_sleeper_username_cannot_walk_the_sleeper_url(pulled, monkeypatch):
         assert p.fetch_user_id("fan") is None, reply
     p._get_json = lambda path, label: {"user_id": "836054888193556480"}
     assert p.fetch_user_id("fan") == "836054888193556480"
+
+
+def test_the_pool_follows_sleepers_daily_list(pulled):
+    """Trades and signings since the last data pull come from the Sleeper list already on disk, with no call."""
+    from datetime import datetime, timezone
+
+    client, *_ = pulled
+    state = client.app.state.app_state
+    jokic = state.players[JOKIC]
+    entry = lambda name, team, **kw: {"full_name": name, "first_name": name.split()[0], "last_name": name.split()[-1], "team": team, "active": True, "status": "ACT", "fantasy_positions": ["C"], **kw}
+    payload = {jokic.sleeper_id: entry("Nikola Jokić", "LAL", player_id=jokic.sleeper_id), "9001": entry("New Signing", "ORL", player_id="9001"),
+               "9002": entry("Known Vet", None, player_id="9002", status="FA", years_exp=9, search_rank=300), "9003": entry("Old Nobody", None, status="FA", years_exp=9, search_rank=900)}
+    state.platform.cached_players = lambda: (payload, datetime(2026, 12, 7, tzinfo=timezone.utc))
+    state.sync_sleeper_players()
+    assert state.players[JOKIC].team_abbr == "LAL" and state.players[-9001].team_abbr == "ORL"
+    assert -9002 in state.players and -9003 not in state.players and state.overrides[-9001].eligibility == ["C"]
+    assert client.get("/api/players/-9001").json()["record"]["full_name"] == "New Signing"

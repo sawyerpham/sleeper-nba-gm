@@ -22,10 +22,11 @@ export default function AuthGate({ children }) {
   return children(user);
 }
 
-/** Sign out: ends the session, forgets the chosen league (it belongs to this account) and goes back to the sign-in form. */
+/** Sign out: ends the session, forgets the chosen league and recent searches (they belong to this account) and goes back to the sign-in form. */
 export async function signOut() {
   await api.post("/auth/logout").catch(() => {});
   localStorage.removeItem("da.league");
+  localStorage.removeItem("da.recent");
   window.location.reload();
 }
 

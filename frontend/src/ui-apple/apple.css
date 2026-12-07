@@ -41,7 +41,8 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .season-tools-x { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(420px, 40%); flex: none; }
 .season-tools-x .season-search { flex: 1; min-width: 0; }
 .season-tools-x .season-search :is(.search-wrap, input) { width: 100%; min-width: 0; }
-.season-tools-x .season-search input { border-radius: 4px; padding-left: 16px; }
+.season-tools-x .season-search input { border-radius: 4px; padding-left: 36px; }
+.season-tools-x .season-search .dropdown { width: 100%; min-width: 0; max-height: min(420px, 60vh); }
 .season-tools-x .icon-btn { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; font-size: var(--fs-lg); }
 
 .ap-week { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
