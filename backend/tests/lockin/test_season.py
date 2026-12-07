@@ -580,6 +580,7 @@ def test_a_league_url_sleeper_suddenly_404s_keeps_its_last_good_answer_across_re
 def test_live_reads_are_shared_survive_a_hiccup_and_note_changes(monkeypatch):
     """Ten callers at once make one request; a failed live read keeps the last answer for LIVE_TTL, then raises; _changed
     moves only when the answer differs."""
+    import threading
     import time
     from concurrent.futures import ThreadPoolExecutor
     from types import SimpleNamespace
@@ -594,7 +595,7 @@ def test_live_reads_are_shared_survive_a_hiccup_and_note_changes(monkeypatch):
     def get(url, timeout):
         """A slow Sleeper that can be down."""
         calls.append(url)
-        time.sleep(0.05)
+        time.sleep(0.3 if down else 0.05)
         if down:
             raise requests.ConnectionError("down")
         return SimpleNamespace(status_code=200, json=lambda: list(body), raise_for_status=lambda: None)
@@ -618,8 +619,11 @@ def test_live_reads_are_shared_survive_a_hiccup_and_note_changes(monkeypatch):
     age(91)
     calls.clear()
 
+    together = threading.Barrier(10)
+
     def fails(_):
-        """One caller while Sleeper is down."""
+        """One of ten callers asking at the same moment while Sleeper is down."""
+        together.wait()
         with pytest.raises(requests.ConnectionError):
             fetch(url, service.LIVE_TTL)
 

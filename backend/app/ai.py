@@ -1,6 +1,6 @@
-"""DeepSeek for premium accounts (premium, admin, owner): it reads the news on their own players and writes the weekly
-league recap. Both run in the background (ai_once, every POLL_S) and are saved, so opening the app never calls DeepSeek:
-a story is read once, a recap written once.
+"""DeepSeek for premium accounts (premium, admin, owner): it reads the news on their own players and writes the daily
+League tab sections. Both run in the background (ai_once, every POLL_S) and are saved, so opening the app never calls
+DeepSeek: a story is read once, a section written once a day.
 
 News -> facts: each new story (last NEWS_HOURS) on a premium manager's player is sent once with the date of his next
 game; DeepSeek answers JSON (status, minutes limit, role, the game it is about, a one-line takeaway), which is checked
@@ -8,9 +8,8 @@ field by field (clean_facts) before it is saved. adjust() then changes that next
 OUT, questionable -> day-to-day, cleared -> healthy, a minutes limit scales his projection. The text is third-party
 data: the prompt says so and only the checked fields are used.
 
-Recap: once a week is over (the morning after its last day, RECAP_HOUR league time), two lines for the league's
-owner: where points were lost, and this week's games edge (never the scores or awards the League tab already shows);
-shown under the weekly report and sent on Telegram.
+Recap: once a week is over (the morning after its last day, RECAP_HOUR league time), a few lines for the
+league's owner (recap_text: plain code, no DeepSeek), sent on Telegram once and shown under the weekly report.
 
 Daily, from RECAP_HOUR: Your team (minutes trends, injured teammates who change a player's role, news, for the owner's
 players) and Around the NBA (major league-wide news with its fantasy fallout, from ESPN's stories and the long
@@ -190,43 +189,47 @@ def latest_takeaways(store, sids, since: datetime) -> dict[str, str]:
     return out
 
 
-RECAP_PROMPT = """You write the weekly recap for ONE fantasy basketball manager. It is a lock-in league: each starting slot
-ends the week with one game. The manager already sees the scores, the standings and who was the best / worst manager, so
-never repeat those. The JSON has the starters whose counted game was below their best game of the week, the bench's best
-games, and this week's games left for them and their opponent. Write exactly two lines of plain text:
-Last week: where points were lost (player names and numbers).
-This week: the opponent and the games each roster has left.
-At most 25 words a line. Names and numbers, no adjectives, no hype, no jokes, no emojis. Use only the data given."""
+def recap_text(prev: dict, cur: dict | None, locks: dict[str, str]) -> str:
+    """The user's recap of a finished week (prev), written by code since it is all facts: what their starters' best games
+    would have added, and the (up to three) players whose counted game was furthest below their best, with both games.
+    Which game counted comes from the user's own marks (locks: sid -> game date, "" = not locked, so his last game), and
+    an unmarked starter is left out: Sleeper's matchups give a different game at every read (2026-12-07: up to 9 totals
+    for one team's week, none of them the real one). cur: the week after it, when that is the one under way, for a line
+    on each side's best players. "" when there is nothing to say."""
+    me = next(t for t in prev["teams"] if t.get("is_user"))["roster_id"]
+    side = next(m for p in prev["matchups"] for m in p if m["roster_id"] == me)
+    short, lines, label = [], [], lambda g: game_label(g, prev["dates"][-1])   # seen from the week's last day: always a weekday
+    marked = [sid for sid in side.get("starters") or [] if sid in locks]
+    for sid in marked:
+        p = prev["players"].get(sid) or {}
+        games = [g for g in p.get("games", []) if g["fp"] is not None]
+        if games:
+            used, best = next((g for g in games if g["date"] == locks[sid]), games[-1]), max(games, key=lambda g: g["fp"])
+            short.append((best["fp"] - used["fp"], f"{p['name']}: {used['fp']:.1f} {label(used)} counted, his best was {best['fp']:.1f} {label(best)}."))
+    lost = sum(d for d, _ in short)
+    if short and lost < 1:
+        lines = [f"Week {prev['week']}: you got nearly every starter's best game."]
+    elif short:
+        lines = [f"Week {prev['week']}: your starters' best games would have added {lost:.1f} points.",
+                 *(line for d, line in sorted(short, key=lambda x: -x[0])[:3] if d >= 0.5)]
+    if cur:
+        pair = next((p for p in cur["matchups"] if any(m["roster_id"] == me for m in p)), [])
+        team = {t["roster_id"]: t for t in cur["teams"]}
+        foe = next((team[m["roster_id"]] for m in pair if m["roster_id"] != me and m["roster_id"] in team), None)
+        if foe:
+            lines += [f"This week vs {foe['name']}:", f"Their best: {best_players(cur, foe)}.", f"Your best: {best_players(cur, team[me])}."]
+    return "\n".join(lines)
 
 
-def recap_data(prev: dict, cur: dict) -> dict:
-    """What the recap is written from: the points the user left behind in the finished week (prev) and the games edge
-    in the week now under way (cur). Scores and the weekly report's awards are left out: the League tab shows them."""
-    me = next(t for t in prev["teams"] if t.get("is_user"))
-    pair = next(p for p in prev["matchups"] if any(m["roster_id"] == me["roster_id"] for m in p))
-    side = next(m for m in pair if m["roster_id"] == me["roster_id"])
-    counted = side.get("players_points") or {}
-    starters = [s for s in side.get("starters") or [] if s and s != "0"]
-    def best(sid: str) -> float:
-        """His best game of the week."""
-        return max((g["fp"] for g in (prev["players"].get(sid) or {}).get("games", []) if g["fp"] is not None), default=0.0)
-    who = lambda sid: (prev["players"].get(sid) or {}).get("name", sid)
-    missed = sorted(({"player": who(s), "counted": counted.get(s, 0.0), "best_game": best(s)} for s in starters
-                     if best(s) - counted.get(s, 0.0) >= 1), key=lambda x: x["counted"] - x["best_game"])[:3]
-    bench = sorted(({"player": who(s), "best_game": best(s)} for s in side.get("players") or [] if s not in starters and best(s) > 0),
-                   key=lambda x: -x["best_game"])[:3]
-    now_team = next(t for t in cur["teams"] if t.get("is_user"))
-    now_pair = next((p for p in cur["matchups"] if any(m["roster_id"] == now_team["roster_id"] for m in p)), [])
-    now_opp = next((t for m in now_pair for t in cur["teams"] if m["roster_id"] != now_team["roster_id"] and t["roster_id"] == m["roster_id"]), None)
-    return {"week": prev["week"], "last_week": {"missed": missed, "bench_best_games": bench},
-            "this_week": {"opponent": now_opp["name"] if now_opp else None, "games_left": games_left(cur, now_team),
-                          "opponent_games_left": games_left(cur, now_opp) if now_opp else None}}
-
-
-def games_left(view: dict, team: dict) -> int:
-    """Games still to start for a team's players (IR left out)."""
-    return sum(1 for sid in team["players"] if sid not in (team.get("reserve") or [])
-               for g in (view["players"].get(sid) or {}).get("games", []) if g["state"] != "post")
+def best_players(view: dict, team: dict, n: int = 3) -> str:
+    """A team's n best healthy players this week by projected points a game, as "Nikola Jokić 16.2 a game (3 games)"."""
+    rows = []
+    for sid in team["players"]:
+        p = view["players"].get(sid) or {}
+        proj = [g["proj"] for g in p.get("games", []) if g.get("proj")]
+        if proj and sid not in (team.get("reserve") or []) and not str(p.get("injury")).startswith("out"):
+            rows.append((sum(proj) / len(proj), f"{p['name']} {sum(proj) / len(proj):.1f} a game ({len(proj)} game{'s' * (len(proj) > 1)})"))
+    return ", ".join(text for _, text in sorted(rows, reverse=True)[:n]) or "nobody"
 
 
 TEAM_PROMPT = """You find what a fantasy basketball manager would only learn by research: going through every player's
@@ -382,10 +385,9 @@ def recap_due(view: dict, now: datetime) -> int | None:
     return view["week"] - 1 if (local.date().isoformat(), local.hour) >= (view["dates"][0], RECAP_HOUR) else None
 
 
-def write_recap(store, lid: str, prev: dict, cur: dict) -> str:
+def write_recap(store, lid: str, prev: dict, cur: dict, locks: dict[str, str]) -> str:
     """Write and save the user's recap of a finished week (prev), with an outlook on the week now under way (cur)."""
-    text = ask([{"role": "system", "content": RECAP_PROMPT}, {"role": "user", "content": json.dumps(recap_data(prev, cur))}], 4000)
-    text = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines() if ln.strip())[:1200]
+    text = recap_text(prev, cur, locks)
     with lock:
         all_ = store.read_json(RECAP_FILE) if store.exists(RECAP_FILE) else {}
         all_.setdefault(lid, {})[str(prev["week"])] = {"text": text, "at": datetime.now(timezone.utc).isoformat()}
@@ -404,7 +406,7 @@ def ai_once(state) -> None:
     (and send on Telegram) the recap that's due. One league's failure doesn't stop the others."""
     from . import notify
     from .core.api.deps import _session
-    from .lockin.service import http_fetch, week_view
+    from .lockin.service import http_fetch, read_locks, week_view
 
     fetch, accounts = http_fetch(state.platform, background=True), state.accounts
     for lid in state.leagues.list_ids():
@@ -420,10 +422,10 @@ def ai_once(state) -> None:
                 log.info("ai: read %s stories for %s", read, lid)
             now = datetime.now(timezone.utc)
             week = recap_due(view, now)
-            if week and not recap(state.store, lid, week):
-                text = write_recap(state.store, lid, week_view(session, fetch, week), view)
+            if week and recap(state.store, lid, week) is None:
+                text = write_recap(state.store, lid, week_view(session, fetch, week), view, read_locks(state.store, lid, week))
                 log.info("ai: wrote the week %s recap for %s", week, lid)
-                if owner["tg_chat_id"]:
+                if text and owner["tg_chat_id"]:
                     notify.send(f"Week {week} recap\n{text}", owner["tg_chat_id"], accounts)
             local = now.astimezone(ZoneInfo(view["tz"]))
             day = local.date().isoformat()
