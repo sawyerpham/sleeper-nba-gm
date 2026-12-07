@@ -1,6 +1,7 @@
 """Telegram notifications: the in-season watch list (GTD / OUT / swap / lock calls), the lineup moves (Sleeper lineup ->
 best lineup) before the tip they must beat, and injury-tag changes on your roster (a player now OUT, now GTD / DTD, or
-cleared). Which kinds go out, and the win chance a lock call must add, are each user's Notifications settings
+cleared). A player nobody on the roster could replace in his next game (weekplan.replaceable) gets no DTD push, no
+start / sit advice and no swap: only that he is out, or cleared. Which kinds go out, and the win chance a lock call must add, are each user's Notifications settings
 (accounts.prefs, Settings > Notifications). No roster-illegal pushes: the user can still move players then.
 
 Each user links their own Telegram chat (P39): Settings asks for a one-time link (POST /notify/link), the user opens
@@ -294,6 +295,16 @@ def quiet_status(status: list[dict], watch: list[dict]) -> list[dict]:
     return [x for x in status if not (x["change"] == "out" and x["sid"] in outs or x["change"] == "dtd" and x["sid"] in gtds)]
 
 
+def no_swap(plan: dict) -> set[str]:
+    """The players whose next game has nobody to replace them (weekplan.replaceable): whether they play changes no lineup."""
+    return {q["sid"] for q in plan.get("players", []) if not q.get("replaceable", True)}
+
+
+def only_benches(moves: list[tuple[str, dict]], alone: set[str]) -> bool:
+    """Whether the due lineup moves only bench players nobody playing that day replaces (no_swap): nothing to gain."""
+    return all(m["to"] == "BN" and m["sid"] in alone for _, m in moves)
+
+
 def covered_sids(watch: list[dict], date: str, lid: str, sent: set[str]) -> set[str]:
     """The players an OUT / GTD / SWAP message already sent today told you to move (the starter and his backup): a lineup-move
     message would only repeat them."""
@@ -498,16 +509,18 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         by_sid = {q["sid"]: q for q in plan.get("players", [])}
         mine, day0 = list(by_sid), datetime.fromisoformat(view["today"]).date()
         phrase = injury_phrases(view["players"], mine, espn, day0)
-        watch = with_injury(today.get("watch", []), phrase)
+        alone = no_swap(plan)
+        # An OUT line without a backup has no swap to call: the "is now Out" push already says it, once.
+        watch = with_injury([w for w in today.get("watch", []) if w["kind"] != "out" or w.get("backup_sid")], phrase)
         status_all = status_lines(tags.setdefault(lid, {}), view["players"], mine, phrase)
-        status = quiet_status(status_all, watch)
+        status = [x for x in quiet_status(status_all, watch) if x["change"] != "dtd" or x["sid"] not in alone]
         has_injury = {x["sid"] for x in status_all} | {w["sid"] for w in watch if w["kind"] in ("out", "gtd")}
         news_all = injury_news(tags.setdefault(f"{lid}|injury", {}), view["players"], mine, espn, day0)
         news = [n for n in news_all if n["sid"] not in has_injury]
         fresh = {x["sid"] for x in status_all if x["change"] != "cleared"} | {n["sid"] for n in news_all}
         take = ai.latest_takeaways(state.store, mine, now - timedelta(hours=24))
         lines = [{**w, "note": NL.join(x for x in (w.get("note"), take[w["sid"]]) if x)} if w["kind"] in ("out", "gtd", "status", "injury")
-                 and w["sid"] in take else w for w in watch + status + news]
+                 and w["sid"] in take and (w["sid"] not in alone or w.get("change") == "cleared") else w for w in watch + status + news]
         mv = move_lines(today.get("moves", []), prefs["moves_lead"]) if prefs["moves"] else []
         for key, w in due([with_move(retime(w, prefs), mv) for w in lines if wanted(w, prefs, by_sid)], date, now, sent, lid):
             text = body(w, ZoneInfo(view["tz"]))
@@ -520,6 +533,8 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         moves = due(mv, date, now, sent, lid)
         sent.update(k for k, m in moves if m["sid"] in done)
         moves = [(k, m) for k, m in moves if m["sid"] not in done]
+        if only_benches(moves, alone):
+            moves = []
         free = [m for m in today.get("moves", []) if not m.get("by") and m["sid"] not in done]
         if moves and send(moves_text([m for _, m in moves], free, ZoneInfo(view["tz"])), chat, accounts):
             sent.update(k for k, _ in moves)

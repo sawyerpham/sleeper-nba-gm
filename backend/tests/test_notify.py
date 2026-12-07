@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.notify import due
 
@@ -448,3 +448,45 @@ def test_league_activity_reads_like_sleepers_chat_and_starts_quiet():
                                    "ryank4308 made a free agent move:\n- Jusuf Nurkić C · UTA", "ryank4308 updated their team name: The chosen one"]
     sent.update(k for keys, _ in got for k in keys)
     assert league_activity(fetch, "s", 7, players, lambda p: f"P{p}", sent, "lg") == []
+
+
+def test_a_player_nobody_can_replace_gets_no_dtd_push_advice_or_swap(monkeypatch):
+    """Replay of 2026-12-07 (Coward, DTD, the only one for his slot on Tuesday): no DTD text; Out is one text without
+    advice, and neither the OUT line without a backup nor the benching move follows it. With a backup all of it is back."""
+    from types import SimpleNamespace
+
+    from app import ai, notify
+    from app.core.api import deps
+    from app.lockin import service
+
+    me = {"sid": "1", "replaceable": False}
+    plan = {"players": [me], "today": {"date": "2026-12-08", "watch": [], "moves": []}}
+    tag = {"v": None}
+    monkeypatch.setattr(deps, "_session", lambda *a: None)
+    monkeypatch.setattr(service, "week_view", lambda *a, **k: {"today": "2026-12-08", "tz": "UTC", "week": 8, "players": {"1": {"name": "Coward", "injury_tag": tag["v"]}}})
+    monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
+    monkeypatch.setattr(service, "read_locks", lambda *a: {})
+    monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
+    monkeypatch.setattr(notify, "read_prefs", lambda accounts, uid: {**notify.NotifyPrefs().model_dump(), "moves_lead": 240})
+    monkeypatch.setattr(ai, "latest_takeaways", lambda *a: {"1": "Wait for confirmation before starting him."})
+    msgs = []
+    monkeypatch.setattr(notify, "send", lambda text, chat, accounts=None: msgs.append(text) or True)
+    state = SimpleNamespace(store=None, platform=None, leagues=SimpleNamespace(list_ids=lambda: ["lg"]), accounts=linked_owner())
+
+    def poll(value):
+        """One poll after the tag became `value`; the messages it sent."""
+        tag["v"] = value
+        msgs.clear()
+        notify.watch_once(state, sent, tags)
+        return list(msgs)
+
+    sent, tags = set(), {}
+    assert poll(None) == [] and poll("DTD") == []
+    tip = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    plan["today"]["watch"] = [{"kind": "out", "sid": "1", "name": "Coward", "backup_sid": None, "alarm": "now", "by": tip, "text": "Coward is OUT"}]
+    plan["today"]["moves"] = [{"sid": "1", "name": "Coward", "from": "SF", "to": "BN", "by": tip}]
+    assert poll("Out") == ["Coward is now Out"]
+    assert poll("Out") == []
+
+    me["replaceable"], plan["today"], sent, tags = True, {"date": "2026-12-08", "watch": [], "moves": []}, set(), {}
+    assert poll(None) == [] and poll("DTD") == ["Coward is now DTD\nWait for confirmation before starting him."]

@@ -843,7 +843,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
     """The week plan (engine/weekplan.py) for one team of a week_view (default: yours), with lock status, the
     opponent's outlook, every lock / pass / swap decided by the chance to win the week, and today's lineup."""
     from .calls import words
-    from .weekplan import _minus_minutes, bench_lock_chance, best_plan, lock_slots, plan_today, plan_week, replaced_chance, scenario_total, swap_win_chance, team_total, win_chance
+    from .weekplan import _minus_minutes, bench_lock_chance, best_plan, lock_slots, plan_today, plan_week, replaceable, replaced_chance, scenario_total, swap_win_chance, team_total, win_chance
 
     team = next((t for t in view["teams"] if (t["roster_id"] == roster_id if roster_id else t["is_user"])), None)
     if team is None:
@@ -951,7 +951,8 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
             "points": locked_points(players), "win_chance": round(chance, 3) if chance is not None else None,
             "outlook": outlook,
             "games_left": sum(1 for q in players if q.slot != "IR" for g in q.games if not g.started),
-            "players": [_player_out(q, locks) for q in sorted(plan.players, key=lambda q: (q.seat is None, -q.value))],
+            "players": [{**_player_out(q, locks), "replaceable": q.slot == "IR" or replaceable(q, players, counts)}
+                        for q in sorted(plan.players, key=lambda q: (q.seat is None, -q.value))],
             "today": {"date": today, "seats": t.seats, "moves": t.moves, "watch": worded(reminders + t.watch)} if t else
                      ({"date": today, "seats": {}, "moves": [], "watch": worded(reminders)} if reminders else None),
             "roster": roster_state, "timeline": timeline,

@@ -362,6 +362,28 @@ def _today(p: PlanPlayer, today: str) -> Game | None:
     return next((g for g in p.games if g.date == today), None)
 
 
+def replaceable(p: PlanPlayer, players: list[PlanPlayer], slot_counts: dict[str, int], day: str | None = None) -> bool:
+    """If p doesn't play on `day` (default: his next game's), does a teammate who plays that day get into the lineup because
+    of it? Only then is there a swap to make. Other starters may slide to make room; locked players and games in progress
+    keep their slots. False when he has no game left, is locked, or every slot he fits is taken by those."""
+    day = day or next((g.date for g in p.games if not g.started), None)
+    if day is None or p.locked is not None:
+        return False
+    playing = [q for q in players if _today(q, day) and _today(q, day).started and not sits_out(q, _today(q, day))]
+    pinned = [q for q in players if q is not p and q.slot in slot_counts and (q.locked is not None or q in playing)]
+    rest = [q for q in players if q is not p and q not in pinned and q not in playing and q.slot != "IR" and q.locked is None]
+    locking = [q for q in rest if q.action == "LOCK"]
+    others = [q for q in rest if q not in locking and _today(q, day) and not _today(q, day).started and q.injury not in OUT]
+    was = [(q, q.seat) for q in players]
+    seat_players(locking + [p] + others, slot_counts, pinned)
+    fits, beside = p.seat is not None, sum(q.seat is not None for q in others)
+    seat_players(locking + others, slot_counts, pinned)
+    without = sum(q.seat is not None for q in others)
+    for q, seat in was:
+        q.seat = seat
+    return fits and without > beside
+
+
 def _by_tip(ps: list[PlanPlayer], game) -> list[PlanPlayer]:
     """Start order by game(p): earliest tip first. If the early game goes badly you swap the later player in before
     his tip (see today_watch); starting the later one first gives that chance away. Tips CLOSE_TIPS_MIN or less
@@ -566,6 +588,8 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
         g = _today(p, today)
         if p.slot not in ("BN", "IR") and p.locked is None and g and (not g.started or sits_out(p, g)) and p.injury in OUT:
             fits = [b for b in players if b is not p and b.slot in ("BN",) and seat.get(id(b)) and _today(b, today)]                 or [b for b in bench if p.slot in roster.candidate_slots(b.eligibility)]
+            if slot_counts and not replaceable(p, players, slot_counts, today):
+                fits = []   # whoever comes in tonight would have had a slot next to him
             backup = max(fits, key=lambda b: _today(b, today).proj or 0, default=None)
             lines.append({"kind": "out", "sid": p.sid, "name": p.name, "slot": p.slot, "by": g.tip, "alarm": "now",
                           "backup": backup.name if backup else None, "backup_sid": backup.sid if backup else None})
