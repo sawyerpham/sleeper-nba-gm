@@ -31,7 +31,7 @@ function BotSettings() {
     <section className="panel" data-testid="admin-bot">
       <h3>Telegram bot</h3>
       <p>{!bot ? "Loading…" : bot.configured
-        ? <>Alerts go out from <strong>@{bot.bot || "?"}</strong> <span className="small muted">(token from {bot.source === "app" ? "this page" : "backend/.env"}, {bot.linked} chats linked)</span></>
+        ? <>Alerts go out from <strong>@{bot.bot || "?"}</strong> <span className="small muted">({bot.linked} chats linked)</span></>
         : "No bot set: Telegram alerts are off for everyone."}</p>
       <form className="ap-admin-bot" onSubmit={(e) => { e.preventDefault(); save(token.trim()); }}>
         <input type="password" autoComplete="off" placeholder="New bot token from @BotFather" aria-label="Bot token" value={token}
@@ -119,7 +119,7 @@ function SentMessages({ refresh }) {
       {sent && (!sent.length ? <p className="muted">Nothing sent to them yet.</p> : (
         <ul className="ap-admin-sent">{sent.map((m, i) => (
           <li key={i}><span className="small muted">{when(m.at)}</span>
-            <span className={m.text ? undefined : "muted"}>{m.text || "Text not saved (sent before this was added)"}</span></li>
+            <span className={m.text ? undefined : "muted"}>{m.text || "Text not saved"}</span></li>
         ))}</ul>
       ))}
     </section>
@@ -203,7 +203,7 @@ function SiteBannerForm({ total, banners, onChange }) {
 
 /** Admin tab: usage numbers, sign-ups over 14 days, the most recently seen users, and the data pull. */
 const KIND = { owner: "Owner", admin: "Admin", premium: "Premium", user: "User" };
-const GIVES = { admin: "the Admin tab, data pulls, Telegram alerts, and can change other people's type", premium: "Telegram alerts", user: "their own leagues only" };
+const GIVES = { admin: "the Admin tab, data updates, Telegram alerts, and can change other people's type", premium: "Telegram alerts", user: "their own leagues only" };
 
 export default function AdminPage({ onPoolChanged }) {
   const [st, setSt] = useState(null);
@@ -223,7 +223,7 @@ export default function AdminPage({ onPoolChanged }) {
     ["On the site now", st.online, "seen in the last 3 min"],
     ["Users", st.users, `${st.premium} premium · ${st.admins} admin`],
     ["Active today", st.active_24h, `${st.active_7d} this week · ${st.new_7d} new`],
-    ["Leagues", st.leagues, `${st.leagues_on_disk} on disk`],
+    ["Leagues", st.leagues, "across all accounts"],
     ["Alerts sent", st.sent_24h, `${st.sent_7d} this week`],
     ["Sign-ins today", st.logins_24h, `${st.login_emails_24h} links emailed`],
   ] : [];
@@ -260,7 +260,7 @@ export default function AdminPage({ onPoolChanged }) {
                       <span key={l.id} title={l.id}>{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` · ${l.season}` : ""}</span>}</span>
                     ))}</span> : "-"}</td>
                     <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? ` · last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
-                    <td>{u.role === "owner" ? <span className="small muted" title="Set in ADMIN_EMAILS on the server">fixed</span>
+                    <td>{u.role === "owner" ? <span className="small muted" title="An owner's type can't be changed here">fixed</span>
                       : <select value={u.role} onChange={(e) => setRole(u, e.target.value)} aria-label={`Account type for ${u.email}`} data-testid={`role-${u.id}`}>
                           {["user", "premium", "admin"].map((r) => <option key={r} value={r}>{KIND[r]}</option>)}</select>}</td></tr>
                 ))}

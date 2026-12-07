@@ -5,7 +5,7 @@ import Headshot from "../core/Headshot.jsx";
 const COLS = [
   ["name", "Team", ""],
   ["conference", "Conf", "East or West", ""],
-  ["proj_wins", "Proj wins", "preseason win total from the betting market (data/win_totals.json, editable)", "num"],
+  ["proj_wins", "Proj wins", "preseason win total from the betting market", "num"],
   ["talent_fpg", "Est FP gen", "sum of the top 8 players' projected FP/G: how much fantasy production the team generates", "num"],
   ["wins", "Last W-L", "last season's record", "num"],
   ["diff", "Last +/-", "last season's point differential per game", "num"],
@@ -40,7 +40,7 @@ export default function NbaTeamsTable({ leagueId, refreshKey, onSelectPlayer }) 
             <td className="num muted">{i + 1}</td>
             <td><span className="player-cell"><img src={t.logo} alt="" width={30} height={30} className="team-logo-sm" /> <strong>{t.name}</strong></span></td>
             <td>{t.conference && <span className={`conf conf-${t.conference}`}>{t.conference}</span>}</td>
-            <td className="num" data-tip={t.proj_source || "no win total: add it to data/win_totals.json"}><strong>{t.proj_wins ?? "—"}</strong></td>
+            <td className="num" data-tip={t.proj_source || "no win total"}><strong>{t.proj_wins ?? "—"}</strong></td>
             <td className="num">{t.talent_fpg.toFixed(1)}</td>
             <td className="num">{t.wins != null ? `${t.wins}-${t.losses}` : "—"}</td>
             <td className={`num ${t.diff > 0 ? "ok" : t.diff < 0 ? "warn-text" : ""}`}>{t.diff != null ? `${t.diff > 0 ? "+" : ""}${t.diff.toFixed(1)}` : "—"}</td>

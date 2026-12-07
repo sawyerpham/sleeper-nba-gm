@@ -19,4 +19,4 @@ def _session(state: AppState, league_id: str):
     try:
         return state.get_session(league_id)
     except LeagueNotFound as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown league {league_id}") from exc
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This league isn't in your account") from exc

@@ -133,13 +133,13 @@ class DraftEngine:
         if n == 0:
             raise DraftError("nomination order is empty")
         if not self.can_draft(manager_id) and self.draft.status == "live":
-            raise DraftError(f"{manager_id} cannot draft any more players")
+            raise DraftError(f"{self.manager(manager_id).name} cannot draft any more players")
         for step in range(2 * n):
             index = self.draft.nomination_pointer + step
             if self._nominator_at(index) == manager_id:
                 self.draft.nomination_pointer = index
                 return manager_id
-        raise DraftError(f"{manager_id} is not in the nomination order")
+        raise DraftError(f"{self.manager(manager_id).name} is not in the nomination order")
 
     def _nominator_at(self, index: int) -> str:
         """The manager who nominates at a position in the rotation (reversed on odd rounds of a snake order)."""
@@ -180,7 +180,7 @@ class DraftEngine:
             per_manager[k.manager_id] = per_manager.get(k.manager_id, 0) + 1
             if per_manager[k.manager_id] > self.league.keeper.max_per_manager:
                 raise DraftError(
-                    f"{k.manager_id} has more than {self.league.keeper.max_per_manager} keeper(s)"
+                    f"{self.manager(k.manager_id).name} has more than {self.league.keeper.max_per_manager} keeper(s)"
                 )
         self.draft.picks = []
         self.draft.nomination_pointer = 0
@@ -199,13 +199,13 @@ class DraftEngine:
         """Put a player on the block for the next nominator (or a manager with `force`)."""
         self._require_live()
         if not self.is_available(player_id):
-            raise DraftError(f"player {player_id} is not available")
+            raise DraftError("that player is not available")
         expected = self.next_nominator()
         if expected is None:
             raise DraftError("no manager can draft any more players")
         nominator = manager_id or expected
         if nominator != expected and not force:
-            raise DraftError(f"it is {expected}'s turn to nominate, not {nominator}'s")
+            raise DraftError(f"it is {self.manager(expected).name}'s turn to nominate, not {self.manager(nominator).name}'s")
         self.manager(nominator)
         self.draft.current_nomination = CurrentNomination(player_id=player_id, nominated_by=nominator, opened_at=self._now())
         return self.draft.current_nomination
@@ -259,7 +259,7 @@ class DraftEngine:
             if keep is None or roster.validate_slot(self.league, own, eligibility, keep):
                 keep = roster.assign_slot(self.league, own, eligibility)
             if keep is None:
-                raise DraftError(f"{target.manager_id} has no open slot that fits {', '.join(eligibility) or 'this player'}")
+                raise DraftError(f"{target.name} has no open slot that fits {', '.join(eligibility) or 'this player'}")
             slot = keep
         else:
             error = roster.validate_slot(self.league, own, eligibility, slot)
@@ -316,7 +316,7 @@ class DraftEngine:
     def _require_live(self) -> None:
         """DraftError unless the draft is live."""
         if self.draft.status != "live":
-            raise DraftError(f"draft is {self.draft.status}, not live")
+            raise DraftError("the draft is not live")
 
     def _record_pick(
         self, player_id: int, manager_id: str, price: int, slot: str | None, is_keeper: bool, nominated_by: str | None
@@ -326,7 +326,7 @@ class DraftEngine:
         if player_id not in self.players:
             raise DraftError(f"unknown player {player_id}")
         if not self.is_available(player_id):
-            raise DraftError(f"player {player_id} is already drafted")
+            raise DraftError("that player is already drafted")
         budget = manager_budget(self.league, manager, self.draft.picks)
         error = validate_bid(price, budget, self.league.min_bid)
         if error:
@@ -340,7 +340,7 @@ class DraftEngine:
             if slot is None:
                 room = roster.make_room(self.league, own, eligibility, self.eligibility)
                 if room is None:
-                    raise DraftError(f"{manager_id} has no open slot that fits {', '.join(eligibility) or 'this player'}")
+                    raise DraftError(f"{manager.name} has no open slot that fits {', '.join(eligibility) or 'this player'}")
                 slot, moves = room
                 for moved, to in moves:
                     moved.slot = to

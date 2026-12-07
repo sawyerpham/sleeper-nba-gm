@@ -153,7 +153,7 @@ def live_version(session, fetch: Fetch) -> str:
 
     lg = session.league
     if not lg.sleeper_league_id:
-        raise ValueError("league is not linked to Sleeper (Settings)")
+        raise ValueError("This league isn't linked to Sleeper: import it on the Home tab")
     year, base = lg.roster_season.split("-")[0], f"{LEAGUE_URL}{lg.sleeper_league_id}"
     week = current_week(week_dates(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []), today_ct(league_tz(lg)))
     urls = [f"{base}/rosters", f"{base}/matchups/{week}", f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular"]
@@ -325,7 +325,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
 
     lg = session.league
     if not lg.sleeper_league_id:
-        raise ValueError("league is not linked to Sleeper (Settings)")
+        raise ValueError("This league isn't linked to Sleeper: import it on the Home tab")
     preview = today is not None
     tz = league_tz(lg)
     year, today = lg.roster_season.split("-")[0], today or today_ct(tz)

@@ -100,7 +100,7 @@ export default function App({ user }) {
           ))}
         </nav>
         <span className="ap-gap" />
-        {health && !health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> API unreachable</span>}
+        {health && !health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> Can't connect</span>}
         <nav className="ap-nav">
           <button className={app.settingsOpen ? "active" : ""} onClick={() => app.setSettingsOpen(true)} data-testid="tab-settings" style={{ "--c": "#8e8e93" }}>
             <span className="ap-tile"><Icon name="settings" /></span>Settings
@@ -110,7 +110,7 @@ export default function App({ user }) {
       <main className="ap-main">
         {user.demo ? (
           <div className="ap-banner" role="status" data-testid="demo-banner">
-            <Icon name="alert" /><span>Demo: a real 12-team league, read only.</span>
+            <Icon name="alert" /><span>You're in the demo. Sign in to see your own league.</span>
             <button className="small" onClick={signOut} data-testid="demo-exit">Exit demo</button>
           </div>
         ) : <SiteBanner />}
@@ -147,7 +147,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
   }, [focusRid, myRid, week, leagueId, s.data?.now]);
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
   if (s.error && !s.data) return <div className="panel error">{s.error}</div>;
-  if (!s.data || !s.plan) return <div className="panel">Loading the week from Sleeper…</div>;
+  if (!s.data || !s.plan) return <div className="panel">Loading your week…</div>;
   const { data, plan } = s;
   const away = focusRid != null && focusRid !== plan.roster_id;
   const shown = away ? other : plan;

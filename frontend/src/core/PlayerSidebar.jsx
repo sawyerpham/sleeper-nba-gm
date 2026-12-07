@@ -10,6 +10,7 @@ import { SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile
 import Icon from "./Icon.jsx";
 import { useWatch } from "./watch.js";
 
+const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
 const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["history", "History"]];
 export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, plan, onClose, onOpenGame, onOpenMatchup, view, onView }) {
   const [watched, toggleWatch] = useWatch(leagueId);
@@ -74,7 +75,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
               {data.team?.role && (() => {
                 const r = data.team.role;
                 return <span className={`role-tag ${r.star ? "star" : ""}`} data-testid="team-role"
-                  data-tip={`#${r.rank} on ${data.team.abbr} at ${r.fpg} projected FP/G, ${Math.round(r.share * 100)}% of the top 8's production${r.vs ? `; ${r.shared_with ? "shared with" : r.star ? "next best" : "the #1 is"} ${r.vs.name} at ${r.vs.fpg}` : ""}. From Sleeper's projection (usage and minutes).`}>
+                  data-tip={`#${r.rank} on ${data.team.abbr} at ${r.fpg} projected FP/G, ${Math.round(r.share * 100)}% of the top 8's production${r.vs ? `; ${r.shared_with ? "shared with" : r.star ? "next best" : "the #1 is"} ${r.vs.name} at ${r.vs.fpg}` : ""}`}>
                   {r.star ? "★ " : ""}{r.label}</span>;
               })()}
               {row?.pos_rank && <span className={`pos-c ${posClass(row.pos_rank)}`} data-tip={TERMS.pos_rank[1]}>{row.pos_rank}</span>}
@@ -82,9 +83,9 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
             </span>
           )}
         </span>
-        {rec_.sleeper_status && rec_.sleeper_status !== "ACT" && <span className="badge">{rec_.sleeper_status}</span>}
-        {rec_.unsigned_per_sleeper && <span className="badge warn">unsigned per Sleeper</span>}
-        {rec_.team_conflict && <span className="badge info">NBA.com {rec_.team_conflict.nba_api} / Sleeper {rec_.team_conflict.sleeper}</span>}
+        {STATUS[rec_.sleeper_status] && <span className="badge">{STATUS[rec_.sleeper_status]}</span>}
+        {(rec_.unsigned_per_sleeper || rec_.sleeper_status === "FA") && <span className="badge warn">unsigned</span>}
+        {rec_.team_conflict && <span className="badge info" data-tip={`Listed with both ${rec_.team_conflict.sleeper} and ${rec_.team_conflict.nba_api}: he may have just moved.`}>team?</span>}
         {!rec_.has_stats && <span className="badge warn">no stats</span>}
       </h3>
       <dl className="profile-bio" data-testid="profile-bio">
@@ -224,7 +225,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
       {row && (
         <div className="small sec" data-testid="fp-this-season">
           This season: <strong>{row.avg_fpts.toFixed(1)} <Term k="fpg">FP/G</Term></strong>{" "}
-          {row.proj_fpts != null ? "(Sleeper projection, used by the rankings)" : "(no Sleeper projection, so last season's number)"}
+          {row.proj_fpts != null ? "(Sleeper projection)" : "(no projection yet: last season's number)"}
           {row.proj_fpts != null && row.last_fpts ? <span className={row.proj_fpts >= row.last_fpts ? "ok" : "warn-text"}> · {(row.proj_fpts - row.last_fpts) >= 0 ? "+" : ""}{(row.proj_fpts - row.last_fpts).toFixed(1)} vs last season</span> : null}
           {row.fpg_reason && row.fpg_reason.reason !== "steady" && (
             <div data-testid="fpg-reason">
@@ -247,7 +248,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
             </div>
           )}
         </div>
-      ) : <p className="muted small">No game logs for the stats season.</p>}
+      ) : <p className="muted small">No games last season.</p>}
 
       {data.detail?.season_totals?.length > 0 && (
         <>

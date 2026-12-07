@@ -277,7 +277,7 @@ try {
   await page.getByTestId("btn-export").click();
   await page.getByTestId("draft-notice").waitFor();
   const notice = await page.getByTestId("draft-notice").textContent();
-  assert(notice.includes("schema_version 1"), `export notice: ${notice}`);
+  assert(notice.includes("downloaded"), `export notice: ${notice}`);
   log(notice);
   await shot("06-complete");
   summary.steps.push("draft completed and exported (schema_version 1)");

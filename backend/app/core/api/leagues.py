@@ -55,7 +55,7 @@ def find_sleeper_leagues(username: str = Query(..., pattern=SLEEPER_USERNAME), s
 
     find_user, find_leagues = getattr(state.platform, "fetch_user_id", None), getattr(state.platform, "fetch_user_leagues", None)
     if not find_user or not find_leagues:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper provider not configured")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper isn't available right now, try again later")
     try:
         uid = find_user(username)
         if not uid:
@@ -161,9 +161,9 @@ def put_managers(league_id: str, body: list[Manager], state: AppState = Depends(
     """Replace the league's managers (draft setup only)."""
     session = _session(state, league_id)
     if session.draft.status != "setup":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "managers can only be replaced while the draft is in setup; use PATCH")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can only change who's in the league before the draft starts")
     if sum(1 for m in body if m.is_user) != 1:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "exactly one manager must be marked is_user")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Pick which manager is you")
     if len({m.manager_id for m in body}) != len(body):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "manager ids must be unique")
     session.managers = list(body)
@@ -180,9 +180,9 @@ def load_managers_from_sleeper(league_id: str, state: AppState = Depends(get_sta
 
     session = _session(state, league_id)
     if session.draft.status != "setup":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "managers can only be replaced while the draft is in setup")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can only change who's in the league before the draft starts")
     if not session.sleeper_details:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no Sleeper league data: set the Sleeper league id in Settings, then pull data")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Import this league from Sleeper on the Home tab first")
     session.managers = managers_from_sleeper(session.sleeper_details, session.managers)
     session.draft.nomination_order = [m.manager_id for m in session.managers]
     session.invalidate()
@@ -223,7 +223,7 @@ def put_keeper_history(league_id: str, body: KeeperHistoryIn, state: AppState = 
     over = [k for k, n in per_season_manager.items() if n > session.league.keeper.max_per_manager]
     if over:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            f"more than {session.league.keeper.max_per_manager} keeper(s) for {over}")
+                            f"Each manager can have at most {session.league.keeper.max_per_manager} keeper(s) a season")
     session.keeper_history.records = list(body.records)
     state.save_session(league_id)
     return {"records": [r.model_dump(mode="json") for r in session.keeper_history.records]}
@@ -246,12 +246,12 @@ def evaluate_keepers_route(league_id: str, body: KeeperEvaluateIn, state: AppSta
 def _sleeper_league(state: AppState, sleeper_league_id: str):
     """Fetch an NBA Sleeper league through the provider (503 without one, 404 when missing, 400 when it isn't NBA)."""
     if state.platform is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper provider not configured")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper isn't available right now, try again later")
     league = state.platform.fetch_league(sleeper_league_id)
     if league is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Sleeper league {sleeper_league_id} not found")
     if league.sport != "nba":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Sleeper league {sleeper_league_id} is {league.sport!r}, not nba")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Sleeper league {sleeper_league_id} isn't an NBA league")
     return league
 
 
@@ -443,9 +443,9 @@ def sleeper_sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
     session = _session(state, league_id)
     sid = session.league.sleeper_league_id
     if state.platform is None or not hasattr(state.platform, "get_json"):
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper provider not configured")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper isn't available right now, try again later")
     if not sid:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "link a Sleeper league first (League tab → Sleeper league → linked league)")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Import this league from Sleeper on the Home tab first")
     changes: list[str] = []
     log_before = {e["id"] for e in load_changelog(state.store, sid)}
     try:
@@ -454,7 +454,7 @@ def sleeper_sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
             if load_details(state.store, hid) is None:
                 pull_details(state.platform, state.store, hid)
     except CallFailed as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Sleeper unavailable: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sleeper isn't answering, try again in a minute") from exc
     write_profiles(state.store)
     try:
         proj = state.platform.fetch_projections(session.league.roster_season)
@@ -462,7 +462,8 @@ def sleeper_sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
                                {"pulled_at": datetime.now(timezone.utc).isoformat(), "projections": proj}, indent=None)
         state.load_pool()
     except (CallFailed, ValueError, AttributeError) as exc:
-        changes.append(f"projections not refreshed ({exc})")
+        log.warning("projections not refreshed: %s", exc)
+        changes.append("couldn't get new projections, the old ones stay")
     session = _session(state, league_id)
 
     if session.draft.status == "setup":
@@ -530,7 +531,7 @@ def _describe(d: dict) -> str:
         return f"roster: {fmt(cur)} → {fmt(new)}"
     if field.startswith("scoring.bonus."):
         bonus = lambda r: f"+{r['bonus']:g}" if r else "none"
-        return f"bonus {field.rsplit('.', 1)[1]}: {bonus(cur)} → {bonus(new)}"
+        return f"bonus {field.rsplit('.', 1)[1].replace('_', ' ')}: {bonus(cur)} → {bonus(new)}"
     if field.startswith("scoring.base."):
         return f"scoring {field.rsplit('.', 1)[1]}: {cur:g} → {new:g}"
     if field == "keepers.max_per_manager":
@@ -543,7 +544,7 @@ def _describe(d: dict) -> str:
         return f"waivers: {days(cur)} → {days(new)}"
     if field == "budget_per_manager":
         return f"auction budget: ${cur} → ${new}"
-    return f"{field}: {cur} → {new}"
+    return f"{field.replace('_', ' ')}: {cur} → {new}"
 
 
 @router.get("/{league_id}/sleeper/changelog")

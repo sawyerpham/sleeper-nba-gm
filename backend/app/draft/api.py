@@ -63,9 +63,9 @@ def sync_from_sleeper(league_id: str, state: AppState = Depends(get_state)) -> d
     session = _session(state, league_id)
     did = draft_id(session.sleeper_details, session.league.sleeper_draft_id)
     if state.platform is None or not hasattr(state.platform, "get_json"):
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper provider not configured")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper isn't available right now, try again later")
     if not did:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no Sleeper draft: link the league (Settings) and pull data, or set a draft id")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "no Sleeper draft found for this league")
     result = sync_picks(state.platform, session, did)
     if result["added"]:
         state.save_session(league_id)

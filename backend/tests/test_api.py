@@ -253,7 +253,7 @@ def test_full_draft_flow_over_the_api(pulled):
     assert m3["budget"]["remaining"] == 150 and m3["budget"]["open_mandatory"] == 14 and m3["open_slots"]["PG"] == 0
 
     r = client.post("/api/leagues/lg-draft/draft/nominate", json={"player_id": JOKIC, "manager_id": "m2"})
-    assert r.status_code == 400 and "m1's turn" in r.json()["detail"]
+    assert r.status_code == 400 and "Manager 1's turn" in r.json()["detail"]
     r = client.post("/api/leagues/lg-draft/draft/nominate", json={"player_id": JOKIC})
     assert r.json()["current_nomination"]["nominated_by"] == "m1"
 

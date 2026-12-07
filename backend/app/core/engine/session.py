@@ -91,7 +91,7 @@ class DraftSession:
         """The id of the manager marked as you (DraftError when none)."""
         user = self.engine.user_manager()
         if user is None:
-            raise DraftError("no manager is marked is_user")
+            raise DraftError("Pick which manager is you in Settings")
         return user.manager_id
 
     def schedule(self) -> dict[str, float]:

@@ -47,14 +47,14 @@ export default function SettingsPage({ leagueId }) {
     try {
       const result = await api.put(`/leagues/${leagueId}/settings`, s);
       setS(result); setSaved(result);
-      setMsg("Settings saved. Valuations recompute automatically when scoring changed.");
+      setMsg("Settings saved.");
     } catch (e) {
       setError(e.message);
     }
   }, [leagueId, s]);
   useSaveShortcut(save, !!s);
 
-  if (!leagueId) return <p className="muted">Select or create a league on the Settings tab first.</p>;
+  if (!leagueId) return <p className="muted">Pick a league first.</p>;
   if (!s) return <p>{error || "Loading…"}</p>;
 
   const set = (patch) => setS({ ...s, ...patch });
@@ -71,15 +71,15 @@ export default function SettingsPage({ leagueId }) {
 
   return (
     <div>
-      <h2>League settings <span className="muted small">— every value is editable, before and during the draft</span></h2>
+      <h2>League settings</h2>
       <div className="panel">
         <h3>General</h3>
         <div className="grid3">
           <label>Name <input type="text" value={s.name} onChange={(e) => set({ name: e.target.value })} /></label>
-          <label>Roster season <input type="text" value={s.roster_season} onChange={(e) => set({ roster_season: e.target.value })} /></label>
-          <label>Stats season <input type="text" value={s.stats_season} onChange={(e) => set({ stats_season: e.target.value })} /></label>
+          <label>Season <input type="text" value={s.roster_season} onChange={(e) => set({ roster_season: e.target.value })} /></label>
+          <label>Last season <input type="text" value={s.stats_season} onChange={(e) => set({ stats_season: e.target.value })} /></label>
           <label>Game mode <select value={s.game_mode} onChange={(e) => set({ game_mode: e.target.value })}><option value="lock_in">Lock-In</option><option value="standard">Standard</option></select>
-            <span className="muted small">The Season tab works for Sleeper Lock-In leagues only (for now).</span></label>
+            <span className="muted small">Today, League, News and Waivers are for Lock-In leagues.</span></label>
           <label>Time zone <select value={s.timezone || "America/Chicago"} onChange={(e) => set({ timezone: e.target.value })} data-testid="timezone">
             {TIMEZONES.map(([z, label]) => <option key={z} value={z}>{label}</option>)}</select>
             <span className="muted small">Every in-season time (tips, alarms, news, the timeline) and when "today" ends.</span></label>
@@ -91,7 +91,7 @@ export default function SettingsPage({ leagueId }) {
             })}</span>
             <select value={s.waiver_hour ?? 2} onChange={(e) => set({ waiver_hour: Number(e.target.value) })} data-testid="waiver-hour">
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`}</option>)}</select>
-            <span className="muted small">When Sleeper processes waiver claims (your time zone): the Waivers tab counts a claim's games from the next run.</span></label>
+            <span className="muted small">When waivers run in your league, in your time zone.</span></label>
           <label>You are <select value={managers.find((m) => m.is_user)?.manager_id || ""} onChange={(e) => markMe(e.target.value)} data-testid="you-are">
             {managers.map((m) => <option key={m.manager_id} value={m.manager_id}>{m.name}</option>)}</select>
             <span className="muted small">Your team: your side of the matchup, waivers, news. Saves at once.</span></label>
@@ -129,13 +129,13 @@ export default function SettingsPage({ leagueId }) {
           <label className="inline"><input type="checkbox" checked={s.ranking.hide_unrosterable} onChange={(e) => setDeep("ranking", { hide_unrosterable: e.target.checked })} /> hide players I cannot roster</label>
         </div>
         <div className="row">
-          <span>Injury multipliers:</span>
-          {INJURY_STATUSES.map((k) => <label key={k} className="inline">{k} <Num value={s.ranking.injury_multipliers[k]} onChange={(v) => setDeep("ranking", { injury_multipliers: { ...s.ranking.injury_multipliers, [k]: v ?? 1 } })} /></label>)}
+          <span>How much of his value an injured player keeps (1 = all):</span>
+          {INJURY_STATUSES.map((k) => <label key={k} className="inline">{k.replace(/_/g, " ")} <Num value={s.ranking.injury_multipliers[k]} onChange={(v) => setDeep("ranking", { injury_multipliers: { ...s.ranking.injury_multipliers, [k]: v ?? 1 } })} /></label>)}
         </div>
         <div className="row">
-          <span>Sleeper injury seed map:</span>
+          <span>Count Sleeper's injury tags as:</span>
           {SLEEPER_RAW.map((k) => (
-            <label key={k} className="inline">{k} → <select value={s.ranking.sleeper_injury_map[k] || "day_to_day"} onChange={(e) => setDeep("ranking", { sleeper_injury_map: { ...s.ranking.sleeper_injury_map, [k]: e.target.value } })}>{INJURY_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label key={k} className="inline">{k} → <select value={s.ranking.sleeper_injury_map[k] || "day_to_day"} onChange={(e) => setDeep("ranking", { sleeper_injury_map: { ...s.ranking.sleeper_injury_map, [k]: e.target.value } })}>{INJURY_STATUSES.map((x) => <option key={x} value={x}>{x.replace(/_/g, " ")}</option>)}</select></label>
           ))}
         </div>
         <div className="row">
@@ -146,18 +146,18 @@ export default function SettingsPage({ leagueId }) {
       </div>
 
       <div className="panel">
-        <h3>Sleeper league <span className="muted small">— the league is linked when you import it</span></h3>
+        <h3>Sleeper league</h3>
         <div className="row">
-          <label className="inline small" title="leave empty to sync the league's own draft; paste a Sleeper mock draft id (from sleeper.com/draft/nba/<id>) to test sync">sync draft id
-            <input type="text" value={s.sleeper_draft_id || ""} placeholder="league's draft" onChange={(e) => set({ sleeper_draft_id: e.target.value.trim() || null })} data-testid="sleeper-draft-id" />
+          <label className="inline small" title="leave empty to follow your league's draft; to practise on a Sleeper mock draft, paste the number at the end of its link">follow a mock draft
+            <input type="text" value={s.sleeper_draft_id || ""} placeholder="my league's draft" onChange={(e) => set({ sleeper_draft_id: e.target.value.trim() || null })} data-testid="sleeper-draft-id" />
           </label>
-          <label className="inline small" title="other Sleeper leagues with the same people (dynasty, old seasons, any format): used only to learn favourite teams, young/veteran lean and who drafted whom">history leagues
-            <input type="text" key={(s.sleeper_history_league_ids || []).join(",")} defaultValue={(s.sleeper_history_league_ids || []).join(", ")} placeholder="ids, comma-separated" onBlur={(e) => set({ sleeper_history_league_ids: e.target.value.split(/[\s,]+/).filter(Boolean) })} data-testid="sleeper-history-ids" style={{ minWidth: 260 }} />
+          <label className="inline small" title="other Sleeper leagues with the same people (dynasty, old seasons, any format): shows each manager's favourite teams, young or veteran lean and past picks">other leagues with these managers
+            <input type="text" key={(s.sleeper_history_league_ids || []).join(",")} defaultValue={(s.sleeper_history_league_ids || []).join(", ")} placeholder="league IDs, comma-separated" onBlur={(e) => set({ sleeper_history_league_ids: e.target.value.split(/[\s,]+/).filter(Boolean) })} data-testid="sleeper-history-ids" style={{ minWidth: 260 }} />
           </label>
         </div>
       </div>
         <div className="panel">
-          <h3>Roster slots <span className="muted small">— {mandatory} mandatory (non-IR) slots must be filled by draft's end; IR is optional</span></h3>
+          <h3>Roster slots <span className="muted small">— {mandatory} to fill in the draft, IR not counted</span></h3>
           <div className="row">
             {SLOT_TYPES.map((slot) => <label key={slot} className="inline"><PosTag text={slot} /> <Num value={slotCount(slot)} onChange={(v) => setSlot(slot, v || 0)} step="1" data-testid={`slot-${slot}`} /></label>)}
           </div>
@@ -180,18 +180,17 @@ export default function SettingsPage({ leagueId }) {
         </div>
 
         <div className="panel">
-          <h3>Scoring — base values per stat <span className="badge">{s.scoring.source}</span></h3>
+          <h3>Scoring</h3>
           <div className="row">
             {BASE_KEYS.map((k) => <label key={k} className="inline">{k} <Num value={s.scoring.base[k]} onChange={(v) => setDeep("scoring", { base: { ...s.scoring.base, [k]: v ?? 0 } })} data-testid={`base-${k}`} /></label>)}
           </div>
-          <h3>Per-game bonuses <span className="muted small">(stack; triggered by a single game's line)</span></h3>
+          <h3>Per-game bonuses <span className="muted small">(a game can earn more than one)</span></h3>
           <table>
-            <thead><tr><th>id</th><th>kind</th><th>stat</th><th>threshold</th><th>bonus</th><th></th></tr></thead>
+            <thead><tr><th>for</th><th>stat</th><th>at least</th><th>bonus</th><th></th></tr></thead>
             <tbody>
               {bonus.map((b, i) => (
                 <tr key={i}>
-                  <td><input type="text" value={b.id} onChange={(e) => setBonus(i, { id: e.target.value })} style={{ width: 110 }} /></td>
-                  <td><select value={b.kind} onChange={(e) => setBonus(i, { kind: e.target.value })}><option value="stat_threshold">stat threshold</option><option value="triple_double">triple-double</option></select></td>
+                  <td><select value={b.kind} onChange={(e) => setBonus(i, { kind: e.target.value })}><option value="stat_threshold">one stat</option><option value="triple_double">triple-double</option></select></td>
                   <td>{b.kind === "stat_threshold" && <select value={b.stat || "pts"} onChange={(e) => setBonus(i, { stat: e.target.value })}>{STATS.map((x) => <option key={x}>{x}</option>)}</select>}</td>
                   <td>{b.kind === "stat_threshold" && <Num value={b.threshold} onChange={(v) => setBonus(i, { threshold: v })} step="1" />}</td>
                   <td><Num value={b.bonus} onChange={(v) => setBonus(i, { bonus: v ?? 0 })} data-testid={`bonus-${b.id}`} /></td>
@@ -200,7 +199,7 @@ export default function SettingsPage({ leagueId }) {
               ))}
             </tbody>
           </table>
-          <button onClick={() => setDeep("scoring", { bonuses: [...bonus, { id: `bonus_${bonus.length + 1}`, kind: "stat_threshold", stat: "pts", threshold: 30, bonus: 1 }] })}>Add bonus rule</button>
+          <button onClick={() => setDeep("scoring", { bonuses: [...bonus, { id: `bonus_${Date.now()}`, kind: "stat_threshold", stat: "pts", threshold: 30, bonus: 1 }] })}>Add bonus rule</button>
         </div>
 
       <div className="row sticky-bar">

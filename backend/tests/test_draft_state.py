@@ -96,7 +96,7 @@ def test_nominate_validates_turn_and_availability():
     e.start()
     nom = e.nominate(5)
     assert nom.player_id == 5 and nom.nominated_by == "m1"
-    with pytest.raises(DraftError, match="m1's turn"):
+    with pytest.raises(DraftError, match="Manager 1's turn"):
         e.nominate(6, manager_id="m2")
     assert e.nominate(6, manager_id="m2", force=True).nominated_by == "m2"
     e.pick(6, "m3", 3)

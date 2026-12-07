@@ -648,7 +648,7 @@ def link(request: Request, state=Depends(get_state)) -> dict:
     load_env()
     bot = bot_username() if configured() else None
     if not bot:
-        raise HTTPException(503, "Telegram alerts aren't available on this server")
+        raise HTTPException(503, "Telegram alerts are off right now")
     try:
         token = state.accounts.link_token(request.state.user["id"])
     except RateLimited as exc:

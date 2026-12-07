@@ -74,7 +74,7 @@ def evaluate_keepers(session, candidates: Iterable[KeeperCandidate]) -> list[Kee
         verdict = verdict_for(surplus, rec.fair_value)
         affordable = price <= rec.my_max_bid
         if not affordable:
-            note = f"${price} exceeds this manager's cap ${rec.my_max_bid} (reservation rule)"
+            note = f"${price} is over this manager's cap ${rec.my_max_bid}"
         elif verdict == "good":
             note = f"keep: ${price} is ${surplus:.0f} under his ${rec.fair_value:.0f} worth at draft start"
         elif verdict == "bad":

@@ -223,7 +223,7 @@ class Accounts:
         if user is None:
             raise LookupError(user_id)
         if user["kind"] == "owner":
-            raise ValueError("Owners are set in ADMIN_EMAILS on the server and can't be changed here")
+            raise ValueError("An owner's type can't be changed here")
         self._q("UPDATE users SET role = ? WHERE id = ?", role, user_id)
         if role == "user":
             self.unlink_user(user_id)

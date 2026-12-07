@@ -73,11 +73,11 @@ def current_user(request: Request) -> dict:
     lid = request.path_params.get("league_id") or request.query_params.get("league_id")
     if is_demo(user):   # the demo sees only DEMO_LEAGUE_ID, and changes nothing
         if request.method not in ("GET", "HEAD"):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "The demo is read-only")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't change anything in the demo")
         if lid and lid != demo_league():
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown league {lid}")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This league isn't in your account")
     elif lid and accounts.owner(lid) != user["id"]:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown league {lid}")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This league isn't in your account")
     request.state.user = user
     return user
 
@@ -161,7 +161,7 @@ def demo(request: Request, response: Response) -> dict:
     state = get_state(request)
     lid = demo_league()
     if not lid or not state.leagues.exists(lid):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No demo on this server")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't available right now")
     try:
         session, user = state.accounts.demo_session(DEMO_EMAIL)
     except RateLimited as exc:
@@ -238,7 +238,7 @@ def delete_me(body: DeleteMeIn, request: Request, response: Response, user: dict
     if body.email.strip().lower() != user["email"]:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type your account's email to confirm")
     if user["kind"] == "owner":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The owner account is set on the server (ADMIN_EMAILS) and can't be deleted here")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "An owner account can't be deleted here")
     state = get_state(request)
     for lid in state.accounts.owned(user["id"]):
         remove_league(state, lid)

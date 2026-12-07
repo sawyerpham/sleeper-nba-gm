@@ -239,8 +239,8 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-          lockDate === g.date ? (lockGuess ? "locked (a guess: his next game confirms it)" : "locked") : dead && !toggle && "can't be locked",
-          toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked (a lock you didn't record)" : "padlock: lock"),
+          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : dead && !toggle && "can't be locked",
+          toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked" : "padlock: lock"),
         ].filter(Boolean).join(" · ") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}

@@ -122,7 +122,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         </div>
         <div className="live-card lockin" data-testid="live-lockin">
           <div className="live-card-title">Lock-In</div>
-          {row ? <div><strong>{row.avg_fpts.toFixed(1)}</strong> <Term k="fpg">proj FP/G</Term> · <strong>{bestGame.toFixed(1)}</strong> <span data-tip={row.weekly_best_avg ? "His average best game of the week last season: what Lock-In lets you keep." : "No games last season: estimated from his projection with the league-wide best-game ratio."}>avg best game{row.weekly_best_avg ? "" : " (est.)"}</span></div> : <div className="muted">—</div>}
+          {row ? <div><strong>{row.avg_fpts.toFixed(1)}</strong> <Term k="fpg">proj FP/G</Term> · <strong>{bestGame.toFixed(1)}</strong> <span data-tip={row.weekly_best_avg ? "His average best game of the week last season: what Lock-In lets you keep." : "No games last season: an estimate from his projection."}>avg best game{row.weekly_best_avg ? "" : " (est.)"}</span></div> : <div className="muted">—</div>}
         </div>
         <div className="live-card keeper" data-testid="live-keeper">
           <div className="live-card-title"><Term k="keeper_outlook" /></div>
@@ -134,7 +134,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
       {(interest.length > 0 || !row) && (
         <div className="small muted live-lot-tips">
           {interest.length > 0 && <div>Watch out: {interest.join(" · ")}</div>}
-          {!row && <div>Not in your rankings (unrosterable for you or outside the top list).</div>}
+          {!row && <div>No open spot on your roster fits him, or he's too far down the rankings.</div>}
         </div>
       )}
     </div>

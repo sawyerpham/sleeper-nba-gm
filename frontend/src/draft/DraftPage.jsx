@@ -90,7 +90,7 @@ export default function DraftPage({ leagueId, leagueName }) {
       syncBusy.current = true;
       try {
         const r = await api.post(`/leagues/${leagueId}/draft/sync`);
-        setSyncInfo((old) => ({ ...r, total: (old?.total || 0) + r.added.length, lag: r.added.length && r.seconds_since_last_sleeper_pick < 600 ? r.seconds_since_last_sleeper_pick : old?.lag }));
+        setSyncInfo((old) => ({ ...r, total: (old?.total || 0) + r.added.length }));
         setLiveLot(r.live);
         if (r.added.length && syncSeen.current) toast(r.added);
         syncSeen.current = true;
@@ -188,7 +188,12 @@ export default function DraftPage({ leagueId, leagueName }) {
     setError(""); setNotice("");
     try {
       const r = await api.post(`/leagues/${leagueId}/export`);
-      setNotice(`Exported schema_version ${r.document.schema_version} to ${r.path}`);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(r.document, null, 1)], { type: "application/json" }));
+      a.download = `${leagueName || "league"} draft.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setNotice("Draft downloaded.");
     } catch (e) {
       setError(e.message);
     }
@@ -218,7 +223,7 @@ export default function DraftPage({ leagueId, leagueName }) {
       <div className="ap-top"><h1 className="ap-title">Draft<span>{leagueName}</span></h1></div>
       <div className="panel draft-top">
         <div className="draft-head">
-          <span className={`status-pill ${view.status}`} data-testid="draft-status">{view.status}</span>
+          <span className={`status-pill ${view.status}`} data-testid="draft-status">{view.status === "setup" ? "not started" : view.status}</span>
           <div className="progress" title={`${(view.progress * 100).toFixed(1)}%`}><div style={{ width: `${view.progress * 100}%` }} /></div>
           <span className="small muted">{view.picks.length} picks · {view.available_count} left</span>
           {live && (
@@ -233,18 +238,17 @@ export default function DraftPage({ leagueId, leagueName }) {
             title="change the nomination order or who nominates next"><Icon name={showOrder ? "chevron-down" : "chevron-right"} /> Order</button>
           <span className="spacer" />
           <button className="small ghost" onClick={() => { nominationSound(); setTimeout(bidSound, 1100); }} data-testid="test-sounds"
-            data-tip="Plays the new-nomination sound, then the new-bid sound. Also lets the browser play them during the draft."><Icon name="volume" /> Test sounds</button>
+            data-tip="Plays the new-nomination sound, then the new-bid sound. Press it once before the draft so you hear them."><Icon name="volume" /> Test sounds</button>
           {live && (
             <span className="sync-box" data-testid="sync-box">
-              <label className="inline small" data-tip="Checks the Sleeper draft every second: records picks, shows the live nomination and bid.">
+              <label className="inline small" data-tip="Follows your Sleeper draft: picks, the player on the block and the bid fill in by themselves.">
                 <input type="checkbox" checked={sync} onChange={(e) => setSync(e.target.checked)} data-testid="sync-toggle" /> Sleeper sync
               </label>
               {sync && syncInfo && (
                 syncInfo.fatal ? <span className="small warn-text" title={syncInfo.fatal}>sync off: {syncInfo.fatal.slice(0, 60)}</span> : (
                   <span className="small muted" title={syncInfo.errors?.join(" · ") || ""}>
                     {syncInfo.total ? `+${syncInfo.total} pick${syncInfo.total === 1 ? "" : "s"}` : "up to date"}
-                    {syncInfo.lag != null ? ` · last pick landed ${syncInfo.lag}s after Sleeper` : ""}
-                    {syncInfo.errors?.length ? <span className="warn-text"> · {syncInfo.errors.length} need a hand entry</span> : ""}
+                    {syncInfo.errors?.length ? <span className="warn-text"> · {syncInfo.errors.length} to add yourself</span> : ""}
                   </span>
                 )
               )}
@@ -302,7 +306,7 @@ export default function DraftPage({ leagueId, leagueName }) {
                   <LiveLot leagueId={leagueId} lot={liveLot} managers={view.managers} rankings={rankings}
                     row={rankings.find((r) => r.player_id === liveLot.player_id)} onOpen={() => setSelected(liveLot.player_id)} />
                 ) : (
-                  <div className="row"><span className="live-dot" /><span className="muted">Sleeper sync on: waiting for the next nomination…</span><span className="spacer" />{markDrafted}</div>
+                  <div className="row"><span className="live-dot" /><span className="muted">Waiting for the next nomination…</span><span className="spacer" />{markDrafted}</div>
                 )}
               </div>
               <MyTeam leagueId={leagueId} rosterSlots={settings?.roster_slots} refreshKey={`${refreshKey}-${view.picks.length}`} />
@@ -346,7 +350,7 @@ export default function DraftPage({ leagueId, leagueName }) {
               {POSITIONS.map((p) => <button key={p} className={`small chip ${posClass(p)} ${posFilter === p ? "on" : ""}`} onClick={() => setPosFilter(posFilter === p ? "" : p)} data-testid={`pos-${p}`}>{p}</button>)}
             </span>
             <span className="spacer" />
-            <label className="inline small muted"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show unrosterable</label>
+            <label className="inline small muted"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show players I can't roster</label>
             </>}
             {view2 === "players" && <label className="inline small muted">top <select value={limit} onChange={(e) => setLimit(Number(e.target.value))}><option>50</option><option>150</option><option>300</option><option>1000</option></select></label>}
             <button className="ghost" onClick={() => { loadRankings(); loadView(); }} title="Refresh" aria-label="Refresh"><Icon name="refresh" /></button>

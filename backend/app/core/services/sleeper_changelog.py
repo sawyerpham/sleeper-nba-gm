@@ -134,14 +134,14 @@ def noticed_entries(old: dict, new: dict, name: Callable[[str], str], since: str
         o, n = old_owners.get(rid), new_owners.get(rid)
         if o != n:
             if o and n:
-                add("member", f"took over roster {rid} from {users.get(o, o)}", users.get(n, n))
+                add("member", f"took over {users.get(o, o)}'s team", users.get(n, n))
             elif n:
-                add("member", f"joined the league (roster {rid})", users.get(n, n))
+                add("member", "joined the league", users.get(n, n))
             else:
-                add("member", f"left the league (roster {rid} is open)", users.get(o, o))
+                add("member", "left the league", users.get(o, o))
     old_keep = {r["roster_id"]: set(r.get("keepers") or []) for r in old.get("rosters", [])}
     for r in new.get("rosters", []):
-        who = users.get(r.get("owner_id") or "", f"roster {r['roster_id']}")
+        who = users.get(r.get("owner_id") or "", "an open team")
         now, before = set(r.get("keepers") or []), old_keep.get(r["roster_id"], set())
         if now - before:
             add("keeper", "set keeper" + ("s " if len(now - before) > 1 else " ") + ", ".join(name(p) for p in sorted(now - before)), who)
@@ -165,7 +165,7 @@ def noticed_entries(old: dict, new: dict, name: Callable[[str], str], since: str
     if od.get("start_time") != nd.get("start_time") and nd.get("start_time"):
         add("draft", f"draft scheduled for {_iso(nd['start_time'])}")
     if od.get("status") != nd.get("status") and nd.get("status"):
-        add("draft", f"draft status: {od.get('status')} → {nd.get('status')}")
+        add("draft", {"pre_draft": "draft set up", "drafting": "draft started", "paused": "draft paused", "complete": "draft finished"}.get(nd["status"], "draft changed"))
     if (od.get("settings") or {}).get("budget") != (nd.get("settings") or {}).get("budget") and od:
         add("rules", f"auction budget: {(od.get('settings') or {}).get('budget')} → {(nd.get('settings') or {}).get('budget')}")
     return out

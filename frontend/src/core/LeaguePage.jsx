@@ -25,7 +25,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
     setMsg("");
     try {
       await api.patch(`/leagues/${leagueId}/managers/${m.manager_id}`, patchBody(m));
-      setMsg(`Saved ${m.manager_id}`);
+      setMsg(`Saved ${m.name}`);
       reload();
     } catch (e) {
       setMsg(e.message);
@@ -87,7 +87,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
       <h3>Managers ({rows.length})</h3>
       <div className="grid2" style={{ marginBottom: 8 }}>
         <div>
-          <div className="small muted">Paste names, one per line (or comma-separated), in manager order:</div>
+          <div className="small muted">Paste names, one per line (or comma-separated), in the order below:</div>
           <textarea rows="3" style={{ width: "100%" }} value={names} onChange={(e) => setNames(e.target.value)} placeholder={"Bob\nTimmy\nOwen\n…"} data-testid="bulk-names" />
           <button onClick={applyNames} disabled={!names.trim()} data-testid="bulk-names-apply">Apply names</button>
         </div>
@@ -102,17 +102,16 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
             <div className="row small" style={{ marginTop: 6 }}>
               Number of managers: <input type="number" min="2" max="30" defaultValue={rows.length} data-testid="manager-count"
                 onBlur={(e) => Number(e.target.value) !== rows.length && setCount(Number(e.target.value))} />
-              <span className="muted">(only while the draft is in setup)</span>
+              <span className="muted">(only before the draft starts)</span>
             </div>
           )}
         </div>
       </div>
       <table>
-        <thead><tr><th>id</th><th>name</th><th>you</th><th>budget</th><th>spend pace</th><th>aggression</th><th></th></tr></thead>
+        <thead><tr><th>name</th><th>you</th><th>budget</th><th>spend pace</th><th>aggression</th><th></th></tr></thead>
         <tbody>
           {rows.map((m, i) => (
             <tr key={m.manager_id} data-testid={`manager-row-${m.manager_id}`}>
-              <td>{m.manager_id}</td>
               <td><input type="text" value={m.name} onChange={(e) => update(i, { name: e.target.value })} /></td>
               <td><input type="radio" name="is_user" checked={!!m.is_user} onChange={() => setRows(rows.map((x, j) => ({ ...x, is_user: j === i })))} /></td>
               <td><input type="number" value={m.budget_total} onChange={(e) => update(i, { budget_total: e.target.value })} /></td>
@@ -230,12 +229,12 @@ function LeagueBody({ league, onDeleted }) {
   );
 }
 
-/** One collapsed arrow per linked league (its name and Sleeper id); the settings load only when it is opened. */
+/** One collapsed arrow per linked league (its name); the settings load only when it is opened. */
 function LeagueSection({ league, onDeleted }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="panel panel-toggle" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={`league-section-${league.league_id}`}>
-      <summary><h3>{league.name || league.league_id} <span className="muted small">{league.sleeper_league_id || ""}</span></h3></summary>
+      <summary><h3>{league.name || league.league_id}</h3></summary>
       {open && <LeagueBody league={league} onDeleted={onDeleted} />}
     </details>
   );

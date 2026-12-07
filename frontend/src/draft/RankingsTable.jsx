@@ -67,14 +67,14 @@ export default function RankingsTable({ rows, selectedId, onSelect, onBlock, liv
                 <div>
                 <div className="player-name">
                   {r.full_name}
-                  {inj && <span className={`inj ${inj === "DTD" ? "" : "out"}`} data-tip={r.injury_note || r.injury_status}>{inj}</span>}
-                  {!r.has_stats && <span className="badge warn" data-tip="no NBA.com stats (Sleeper-only player)">no stats</span>}
-                  {r.unsigned_per_sleeper && <span className="badge" data-tip="Sleeper lists this player as unsigned">FA?</span>}
-                  {r.team_conflict && <span className="badge info" data-tip={`NBA.com ${r.team_conflict.nba_api} vs Sleeper ${r.team_conflict.sleeper}`}>team?</span>}
-                  {r.eligibility_source === "none" && <span className="badge none" data-tip="eligibility not set — edit in the sidebar">elig?</span>}
+                  {inj && <span className={`inj ${inj === "DTD" ? "" : "out"}`} data-tip={r.injury_note || r.injury_status.replace(/_/g, " ")}>{inj}</span>}
+                  {!r.has_stats && <span className="badge warn" data-tip="No NBA stats to go by">no stats</span>}
+                  {r.unsigned_per_sleeper && <span className="badge" data-tip="Not signed to an NBA team">FA?</span>}
+                  {r.team_conflict && <span className="badge info" data-tip={`Listed with both ${r.team_conflict.sleeper} and ${r.team_conflict.nba_api}: he may have just moved.`}>team?</span>}
+                  {r.eligibility_source === "none" && <span className="badge none" data-tip="No position listed yet">pos?</span>}
                 </div>
                 <div className="player-sub">
-                  <span className="sub-team">{r.team_abbr || "FA"} · </span>age {r.age ?? "?"} · {r.games_played} GP · last yr {r.last_fpts.toFixed(1)}{r.proj_fpts == null && <span className="badge" data-tip="Sleeper has no projection; last season only">no proj</span>}
+                  <span className="sub-team">{r.team_abbr || "FA"} · </span>age {r.age ?? "?"} · {r.games_played} GP · last yr {r.last_fpts.toFixed(1)}{r.proj_fpts == null && <span className="badge" data-tip="No projection yet: last season's number">no proj</span>}
                   {r.stack_if_added > 1 && <span className="badge" data-tip="players from this NBA team you would have">{r.team_abbr} ×{r.stack_if_added}</span>}
                 </div>
                 </div>

@@ -68,7 +68,7 @@ def manager_budget(league: LeagueSettings, manager: Manager, picks: Iterable[Pic
 def validate_bid(price: int, budget: ManagerBudget, min_bid: int) -> str | None:
     """Returns an error message, or None when the bid is legal."""
     if budget.open_mandatory <= 0:
-        return f"{budget.manager_id} has no open roster slot to draft into"
+        return "no open roster slot left"
     if price < min_bid:
         return f"bid ${price} is below the minimum bid ${min_bid}"
     if price > budget.max_bid:

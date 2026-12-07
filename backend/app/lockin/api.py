@@ -49,7 +49,7 @@ router = APIRouter(prefix="/leagues/{league_id}/season", tags=["season"])
 def _fetch(state: AppState):
     """The Sleeper HTTP fetcher for in-season data (503 when no live Sleeper provider is configured)."""
     if state.platform is None or not hasattr(state.platform, "session"):
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper provider not configured")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper isn't available right now, try again later")
     return http_fetch(state.platform)
 
 

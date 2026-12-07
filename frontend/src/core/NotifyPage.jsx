@@ -43,7 +43,7 @@ export function TelegramLink({ st, reload }) {
   };
   const unlink = async () => { await api.del("/notify/link"); reload(); };
   if (!st) return <span className="muted">Checking Telegram…</span>;
-  if (!st.configured) return <span data-testid="telegram-off">Telegram alerts aren't available on this server.</span>;
+  if (!st.configured) return <span data-testid="telegram-off">Telegram alerts are off right now.</span>;
   if (st.linked) {
     return (
       <span data-testid="telegram-on">Alerts go to <strong>{st.chat || "your Telegram"}</strong>

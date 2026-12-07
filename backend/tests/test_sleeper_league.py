@@ -22,7 +22,7 @@ def test_noticed_entries_cover_members_keepers_rules_and_draft_time():
     old = season({1: "a", 2: "b"})
     new = season({1: "a", 2: "c"}, keepers={1: ["99"]}, roster_positions=("PG", "PG", "BN"), max_keepers=3, start_time=1_800_000_000_000)
     texts = {(e["who"], e["kind"], e["text"]) for e in noticed_entries(old, new, lambda s: f"P{s}", "t0", "t1")}
-    assert ("C", "member", "took over roster 2 from B") in texts
+    assert ("C", "member", "took over B's team") in texts
     assert ("A", "keeper", "set keeper P99") in texts
     assert any(k == "rules" and t.startswith("roster changed") for _, k, t in texts)
     assert (None, "rules", "keeper limit: 1 → 3") in texts

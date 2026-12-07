@@ -428,11 +428,11 @@ def sync_picks(platform: Any, session: Any, sleeper_draft_id: str) -> dict:
                 rec = _add_sleeper_only(platform, session, str(p["player_id"]))
             manager = manager_for(p)
             meta = p.get("metadata") or {}
-            name = rec.full_name if rec else (f"{meta.get('first_name', '')} {meta.get('last_name', '')}".strip() or f"Sleeper player {p.get('player_id')}")
+            name = rec.full_name if rec else (f"{meta.get('first_name', '')} {meta.get('last_name', '')}".strip() or "a player")
             if rec is not None and rec.player_id in drafted:
                 continue
             if rec is None or manager is None:
-                errors.append(f"pick {p.get('pick_no')}: {name} {'is not in the player pool (record it by hand)' if rec is None else 'went to a Sleeper team not linked to a manager'}")
+                errors.append(f"pick {p.get('pick_no')}: {name} {'was not found: add the pick yourself' if rec is None else 'went to a team with no manager here: add the pick yourself'}")
                 continue
             try:
                 fair = round(session.recommend(rec.player_id, manager.manager_id).fair_value)

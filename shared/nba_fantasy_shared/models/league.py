@@ -165,7 +165,7 @@ class LeagueSettings(BaseModel):
     def _waiver_days(cls, v: list[int]) -> list[int]:
         """Validate the waiver days (0 = Mon to 6 = Sun) and return them sorted and unique."""
         if not v or any(d not in range(7) for d in v):
-            raise ValueError("waiver_days: pick at least one day, 0 (Mon) to 6 (Sun)")
+            raise ValueError("Pick at least one waiver day")
         return sorted(set(v))
 
     @field_validator("waiver_hour")
@@ -173,16 +173,16 @@ class LeagueSettings(BaseModel):
     def _waiver_hour(cls, v: int) -> int:
         """Validate the waiver hour (0 to 23)."""
         if v not in range(24):
-            raise ValueError("waiver_hour must be 0 to 23")
+            raise ValueError("Pick a waiver hour from 0 to 23")
         return v
 
     @model_validator(mode="after")
     def _check_budget(self) -> "LeagueSettings":
         """Cross-field check: min_bid is at least $1 and the budget can fill every mandatory slot at min_bid."""
         if self.min_bid < 1:
-            raise ValueError("min_bid must be at least 1")
+            raise ValueError("The minimum bid must be at least $1")
         if self.budget_per_manager < self.min_bid * self.mandatory_slot_count():
-            raise ValueError("budget_per_manager cannot fill every mandatory slot at min_bid")
+            raise ValueError("The budget is too small to fill every roster spot at the minimum bid")
         return self
 
     def mandatory_slot_count(self) -> int:

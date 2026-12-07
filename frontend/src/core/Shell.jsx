@@ -109,9 +109,9 @@ export function SettingsModal({ app, user }) {
       <div className="modal settings-modal">
         <button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button>
       <div className="panel section-card" data-testid="section-account"><h2>Account</h2>
-        <p className="settings-account">{user.demo ? "Viewing the read-only demo" : <>Signed in as <strong>{user.email}</strong></>}
+        <p className="settings-account">{user.demo ? "You're in the demo" : <>Signed in as <strong>{user.email}</strong></>}
           <button className="small" onClick={signOut} data-testid="sign-out"><Icon name="log-out" /> {user.demo ? "Exit demo" : "Sign out"}</button></p>
-        {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, lock answers and sign-in history for good.
+        {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, marked locks and sign-in history for good.
           <button className="small danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></p>}
       </div>
       <div className="panel section-card" data-testid="section-appearance"><h2>Appearance</h2>

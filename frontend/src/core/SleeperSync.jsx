@@ -37,10 +37,9 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
     <div className="panel" data-testid="sleeper-sync">
       <div className="row">
         <h3 style={{ margin: 0 }}>Sleeper</h3>
-        <span className="small muted">league {sleeperLeagueId}</span>
         <span className="spacer" />
         <button className="primary" onClick={sync} disabled={busy} data-testid="sleeper-sync-button"
-          title="download the league from Sleeper, then update managers, roster, scoring and keeper limit (before the draft) and refresh projections">
+          title="Get the latest managers, rules, keepers and projections">
           {busy ? "Syncing…" : "Sync from Sleeper"}
         </button>
       </div>
@@ -56,12 +55,12 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
         </div>
       )}
       <h3>League activity</h3>
-      {!log.length && <p className="muted small">Nothing yet. Each sync logs Sleeper transactions (with their exact time) and anything that changed since the previous sync.</p>}
+      {!log.length && <p className="muted small">No moves yet.</p>}
       <div className="activity" data-testid="league-activity">
         {shown.map((e) => (
           <div key={e.id} className="activity-row">
-            <span className="activity-time" title={e.exact ? "exact time from Sleeper" : `changed sometime between ${when(e.since) || "an earlier sync"} and ${when(e.at)}`}>
-              {when(e.at)}{!e.exact && <span className="muted"> · noticed</span>}
+            <span className="activity-time" title={e.exact ? undefined : `${e.since ? `between ${when(e.since)} and` : "before"} ${when(e.at)}`}>
+              {!e.exact && <span className="muted">by </span>}{when(e.at)}
             </span>
             <span className={`badge ${e.kind === "trade" ? "warn" : e.kind === "keeper" ? "info" : ""}`} style={{ marginLeft: 0 }}>{KIND[e.kind] || e.kind}</span>
             <span>{e.who && <strong>{e.who} </strong>}{localize(e.text)}</span>
