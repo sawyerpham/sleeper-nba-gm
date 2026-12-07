@@ -91,7 +91,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-call-when { flex: none; font-size: var(--fs-md); font-weight: 700; color: var(--text); }
 .ap-pl { color: var(--text); }
 .ap-st-word { color: var(--even-t); } .ap-st-word.out { color: var(--bad-t); } .ap-st-word.ok { color: var(--good-t); }
-.ap-game { color: var(--text); font: inherit; }
+.ap-game { color: var(--text); font: inherit; --mine-w: 135px; } /* room for my players' photos: more of them overlap */
 .ap-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 8px 4px; }.ap-games .ap-row::before { display: none; }
 .ap .ap-game { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 150px) auto; gap: 14px; padding: 8px 14px; align-items: center; min-height: calc((var(--mu-av) + 19px) * 1.25); border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2, transparent); }
 .ap-teams { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -139,7 +139,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-pair { grid-template-columns: minmax(0, 1fr); max-height: none; }
   .ap-fill { min-height: 80vh; }
 }
-@media (max-width: 1299px) { .ap { grid-template-columns: 76px minmax(0, 1fr); } .ap-brand-text { display: none; } .ap .ap-nav button { font-size: 0; } .ap .ap-nav button { justify-content: center; padding: 6px; gap: 0; } .ap .ap-brand { justify-content: center; margin: 10px 4px 12px; padding: 4px; } .ap-nav { padding: 0 4px; } .ap-health { font-size: 0; margin: 0 10px; } }
+@media (max-width: 1199px) { .ap { grid-template-columns: 76px minmax(0, 1fr); } .ap-brand-text { display: none; } .ap .ap-nav button { font-size: 0; } .ap .ap-nav button { justify-content: center; padding: 6px; gap: 0; } .ap .ap-brand { justify-content: center; margin: 10px 4px 12px; padding: 4px; } .ap-nav { padding: 0 4px; } .ap-health { font-size: 0; margin: 0 10px; } }
 /* Phone: the sidebar becomes a fixed top bar of icons (logo, tabs, settings), evenly spread. */
 @media (max-width: 699px) {
   .ap { grid-template-columns: minmax(0, 1fr); }
@@ -175,8 +175,8 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-top { flex-wrap: wrap; gap: 10px; }
   .season-tools-x { width: 100%; }
   .ap-title { font-size: var(--fs-5xl); }
-  .ap-sheet-wrap { padding: 12px; }
-  .ap-sheet { height: 70vh; height: 70dvh; } /* dvh: the visible height, with Safari's address bar */
+  .ap-sheet-wrap { padding: 12px 20px; }
+  .ap-sheet { height: 80vh; height: 80dvh; } /* dvh: the visible height, with Safari's address bar */
   .modal { min-width: 0; max-width: calc(100vw - 24px); }
   .settings-modal { width: calc(100vw - 24px); height: calc(100vh - 96px); }
   .ap .ap-nav button[data-testid="tab-draft"] { display: none; } /* the Draft room is desktop-only */
@@ -294,5 +294,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-admin-users td:first-child { overflow-wrap: normal; }
 }
 
-/* Narrow window (the app's 1599px "narrow"): NBA Games drops the my-players photo column and its divider; the win-chance ring goes. */
-@media (max-width: 1599px) { .ap-ring { display: none; } .ap .ap-game { grid-template-columns: minmax(max-content, 1fr) auto; } .ap-game .ap-mine { display: none; } }
+/* Laptop: less room for the photos, so the scores line up from tile to tile. */
+@media (min-width: 1280px) and (max-width: 1699px) { .ap .ap-game { --mine-w: 88px; grid-template-columns: minmax(max-content, 1fr) minmax(0, 103px) auto; } }
+/* Narrow window (the app's 1279px "narrow"): NBA Games drops the my-players photo column and its divider; the win-chance ring goes. */
+@media (max-width: 1279px) { .ap-ring { display: none; } .ap .ap-game { grid-template-columns: minmax(max-content, 1fr) auto; } .ap-game .ap-mine { display: none; } }

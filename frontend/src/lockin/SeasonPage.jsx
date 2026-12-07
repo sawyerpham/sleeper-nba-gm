@@ -29,7 +29,7 @@ export const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-U
 const md = (d) => d.slice(5).replace("-", "/");
 export const fp = (x) => (x == null ? "" : x.toFixed(2));
 const SPACER = 16;
-const NARROW = "(max-width: 1599px)";
+const NARROW = "(max-width: 1279px)";
 const useMedia = (q) => useSyncExternalStore(
   (cb) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
   () => window.matchMedia(q).matches);
@@ -124,8 +124,8 @@ const initialName = (n) => { const [first, ...rest] = (n || "").split(" "); retu
 const normName = (n) => (n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, "")
   .replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/\s+/g, " ").trim();
 const GpHead = ({ src, size }) => src
-  ? <img className="gp-head" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
-  : <span className="gp-head" style={{ width: size, height: size }} />;
+  ? <img className="gp-head" src={src} alt="" width={size} height={size} style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+  : <span className="gp-head" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} />;
 export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
   const [g, setG] = useState(null);
   const [error, setError] = useState("");
@@ -248,7 +248,7 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
         ].filter(Boolean).join(" · ") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
-            style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: 100 * lane.scale }) } : undefined}
+            style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
             className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
             {cols && <img className="gch-bg" src={teamLogo(g.opp)} alt="" />}
@@ -284,8 +284,9 @@ const tipMs = (g) => Date.parse(g.tip) || Date.parse(`${g.date}T12:00:00`);
 
 /** Room left of a card's right edge after its last chip: the 9px the chips keep above and below. */
 const CHIP_INSET = 9;
-const CHIP_W = 100, CHIP_GAP = 6, HOUR_MIN = 4, HOUR_MAX = 12;
+const CHIP_FULL = 100, CHIP_GAP = 6, HOUR_MIN = 4, HOUR_MAX = 12;
 function laneXs(games, width) {
+  const CHIP_W = (CHIP_FULL * parseFloat(getComputedStyle(document.documentElement).fontSize)) / 16;   // the chip's size on this screen
   const day = new Map(games);
   const tips = [...day.keys()].sort((a, b) => a - b);
   if (!tips.length || !width) return { xs: new Map(), scale: 1 };
@@ -470,7 +471,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
   const irRows = Math.max(L.ir.length, R.ir.length);
   const allRows = L.lines.length + Math.max(L.bench.length, R.bench.length) + irRows;
   const nBench = Math.max(L.bench.length, R.bench.length);
-  const rowT = `minmax(${ROW_MIN}px, 1fr)`;
+  const rowT = `minmax(${ROW_MIN / 16}rem, 1fr)`;
   const tracks = [...Array(L.lines.length).fill(rowT), ...(nBench ? [`${SPACER}px`, ...Array(nBench).fill(rowT)] : []),
     ...(irRows ? [`${SPACER}px`, ...Array(irRows).fill(rowT)] : [])];
   const minH = allRows * ROW_MIN + (tracks.length - allRows) * SPACER + (tracks.length - 1) * 5;

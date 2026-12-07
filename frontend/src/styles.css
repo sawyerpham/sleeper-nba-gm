@@ -141,8 +141,8 @@ pre { font-size: var(--fs-2xs); background: var(--panel-2); padding: 10px; borde
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
 .grid3 > label, .grid2 > label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
 .spacer { flex: 1; }
-@media (max-width: 1500px) { .draft-grid { grid-template-columns: 300px minmax(0, 1fr) 420px; } .draft-grid.no-draft { grid-template-columns: minmax(0, 1fr) 420px; } }
-@media (max-width: 1200px) {
+@media (max-width: 1199px) { .draft-grid { grid-template-columns: 300px minmax(0, 1fr) 420px; } .draft-grid.no-draft { grid-template-columns: minmax(0, 1fr) 420px; } }
+@media (max-width: 1199px) {
   .draft-grid, .draft-grid.no-draft { grid-template-columns: 1fr; grid-template-areas: "rank" "left" "side"; height: auto; }
   .dg-pane { flex: none; max-height: 60vh; } .dg-rank > .panel.scroll { max-height: 72vh; }
 }
@@ -310,7 +310,7 @@ th.sorted { color: var(--primary); }
 .draft-top .draft-head .upcoming { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dg-rank .toolbar { flex-wrap: wrap; row-gap: 6px; }
 .dg-rank .toolbar label { white-space: nowrap; }
-@media (max-width: 1500px) { .draft-top .draft-head .progress { display: none; } }
+@media (max-width: 1199px) { .draft-top .draft-head .progress { display: none; } }
 
 .fit-card { margin: 12px 0 4px; padding: 10px 12px; border-radius: 4px; --st: var(--muted); background: color-mix(in srgb, var(--st) 9%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--st) 45%, var(--border)); }
 .fit-card.strong { --st: var(--ok); }
@@ -376,7 +376,7 @@ th.sorted { color: var(--primary); }
 .room-card { gap: 4px; padding: 8px 10px; }
 
 .room-grid { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(calc((100vh - 140px) / 2), auto); }
-@media (max-width: 1500px) { .room-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1199px) { .room-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .room-slots { display: grid; grid-template-columns: 1fr; gap: 1px; flex: 1; grid-auto-rows: minmax(26px, 1fr); }
 .room-slot { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px; border-radius: 4px; min-width: 0; padding: 0 4px; font-size: var(--fs-xs); min-height: 0; }
 .room-slot-player { display: flex; align-items: center; min-width: 0; cursor: pointer; gap: 8px; }
@@ -456,7 +456,7 @@ th.sorted { color: var(--primary); }
 }
 .room-money { display: flex; align-items: baseline; font-size: var(--fs-xs); gap: 10px; flex-wrap: wrap; row-gap: 0; white-space: normal; }
 .room-money > span { white-space: nowrap; }
-@media (max-width: 1500px) {
+@media (max-width: 1199px) {
   [data-testid="rankings-table"] th, [data-testid="rankings-table"] td { padding: 7px 4px; }
   [data-testid="spending-guide"] table.small th, [data-testid="spending-guide"] table.small td { padding: 5px 3px; font-size: var(--fs-2xs); white-space: normal; }
   [data-testid="spending-guide"] .verdict { padding: 2px 6px; font-size: var(--fs-3xs); }
@@ -572,7 +572,7 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .tr-player [class^="health-"].tr-starter { color: var(--text); } .tr-player [class^="health-"]:not(.tr-starter) { color: var(--muted); }
 @media (max-width: 1100px) { .news-wrap { flex-direction: column; } .news-teams { width: auto; max-height: 40vh; } }
 .waivers { overflow-x: auto; }
-@media (max-width: 1399px) { .news-col { margin-left: 0; } }
+@media (max-width: 1199px) { .news-col { margin-left: 0; } }
 .wv-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } .wv-head h3 { margin: 0 6px 0 0; }
 .wv-chip { font-size: var(--fs-2xs); font-weight: 600; padding: 3px 9px; border-radius: 4px; background: var(--badge); color: var(--badge-text); }
 .wv-faab { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
@@ -679,7 +679,7 @@ table.depth-grid { width: 100%; margin-top: 8px; }
 table.depth-grid td, table.depth-grid th { padding: 3px 4px; }
 .dg-cell { white-space: nowrap; } .dg-cell.self { background: var(--primary-soft); border-radius: 4px; font-weight: 800; }
 .dg-cell img { vertical-align: middle; }
-@media (max-width: 1400px) { .season-grid { grid-template-columns: 1fr; } .season-side { position: relative; max-height: none; } }
+@media (max-width: 1199px) { .season-grid { grid-template-columns: 1fr; } .season-side { position: relative; max-height: none; } }
 .roster-alert { padding: 10px 14px; } .roster-alert.bad { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); background: color-mix(in srgb, var(--danger) 9%, var(--panel)); }
 .roster-alert.even { border-color: color-mix(in srgb, var(--even-t) 55%, var(--border)); background: color-mix(in srgb, var(--even-t) 9%, var(--panel)); }
 
@@ -740,6 +740,9 @@ header.top .cog { grid-column: 5; justify-self: end; }
   display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 4px; background: var(--panel-solid); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .notif-pop .panel { margin: 0; padding: 8px 12px; font-size: var(--fs-sm); background: var(--panel-2); }
 html { scrollbar-gutter: stable; }
+/* One size for every screen: the app is laid out for 1700px and shrinks as a whole on a smaller laptop (a 1440px MacBook: 85%),
+   down to 80%. All px here become rem at build (vite.config.js). Under 1200px the tablet and phone layouts take over at full size. */
+@media (min-width: 1200px) { html { font-size: clamp(80%, 100vw * 16 / 1700, 100%); } }
 .season-week { font-size: var(--fs-lg); white-space: nowrap; padding: 5px 14px; color: var(--info-t); text-shadow: 0 0 10px color-mix(in srgb, var(--primary) 70%, transparent), 0 0 22px color-mix(in srgb, var(--primary) 35%, transparent); }
 .season-week.clickable { cursor: pointer; } .season-week.clickable:hover, .season-week.clickable:focus-visible { text-decoration: underline; outline: none; }
 button.neon-arrow { display: grid; place-items: center; font-size: var(--fs-md); line-height: 1; padding: 5px 9px; background: var(--panel-2); border: 1px solid transparent; border-radius: 4px; box-shadow: none; color: var(--info-t);
@@ -786,7 +789,7 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .mu-mid-nav { display: flex; gap: 2px; } .mu-mid-nav .mu-arrow { width: 22px; padding: 0; }
 .mu-card { padding: 2px; align-items: stretch; }
 .mu-top { display: flex; min-width: 0; flex: 1; gap: 8px; align-items: stretch; }
-.mu-id { display: flex; align-items: center; flex: none; min-width: 0; padding: 2px 6px 2px 2px; border-radius: 4px; width: min(215px, 11.5vw); gap: 6px; margin-left: 0; padding-left: 5px; }
+.mu-id { display: flex; align-items: center; flex: none; min-width: 0; padding: 2px 6px 2px 2px; border-radius: 4px; width: min(215px, 12.8vw); gap: 6px; margin-left: 0; padding-left: 5px; }
 .mu-id .headshot { width: var(--mu-av) !important; height: var(--mu-av) !important; }
 .mu-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(13px, 0.85vw, 16px); }
 .mu-who .small { font-size: clamp(11px, 0.7vw, 13px); }
@@ -1051,7 +1054,7 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .tm-pin { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) { .teammap *, .teammap { animation: none !important; } .teammap path { stroke-dashoffset: 0; } .tm-pin { opacity: 1; } }
 
-@media (max-width: 1599px) { .mu-sub .nick { display: none; } }
+@media (max-width: 1279px) { .mu-sub .nick { display: none; } }
 .chips-row > .game-chip.graph { flex: 1 1 0; min-width: 0; max-width: 72px; margin: 2px 0; padding: 2px 1px; gap: 1px; }
 .game-chip.graph .gch-day { font-size: clamp(var(--fs-3xs), 18cqw, var(--fs-2xs)); line-height: 1.1; }
 .game-chip.graph .gch-time { display: block; font-size: 0.92em; line-height: 1.1; }
@@ -1242,3 +1245,5 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 .news-ai { margin-top: 4px; max-width: 70ch; color: var(--text); }
 .news-ai b { margin-right: 6px; color: var(--primary); font-weight: 700; }
 .panel > .wr-recap:first-child { margin-top: 0; }
+/* Phone: a team's record (10-13) stays on one line in the card's game box. */
+@media (max-width: 699px) { .sp-next .gp-record { white-space: nowrap; font-size: var(--fs-lg); } }

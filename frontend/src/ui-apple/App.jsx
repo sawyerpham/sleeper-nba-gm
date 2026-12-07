@@ -345,7 +345,7 @@ function Slate({ data, s, rid }) {
             ))}
             {g.state === "pre" && <b className="ap-vs">-</b>}
           </span>
-          <span className="ap-mine" style={{ "--ov": `${Math.min(-4, -(((g.mineSids || []).length * 39 - 135) / Math.max(1, (g.mineSids || []).length - 1)))}px` }}>{(g.mineSids || []).map((sid) => (
+          <span className="ap-mine" style={{ "--ov": `min(-4px, (var(--mine-w) - ${((g.mineSids || []).length * 39) / 16}rem) / ${Math.max(1, (g.mineSids || []).length - 1)})` }}>{(g.mineSids || []).map((sid) => (
             <span key={sid} role="button" title={data.players[sid]?.name} onClick={(e) => { e.stopPropagation(); flashCard(sid); }}><Headshot sleeperId={sid} name={data.players[sid]?.name || ""} size={39} /></span>
           ))}</span>
           <span className="ap-meta">
