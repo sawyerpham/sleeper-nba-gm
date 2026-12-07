@@ -518,7 +518,7 @@ header.top .brand { cursor: pointer; }
 @media (max-height: 1100px) { .market-pane { display: none; } }
 
 .role-tag { font-size: var(--fs-2xs); font-weight: 700; padding: 1px 7px; border-radius: 4px; background: var(--badge); color: var(--badge-text); white-space: nowrap; }
-.role-tag.star { background: var(--even); color: var(--even-t); }
+.role-tag.star { background: var(--primary-soft); color: var(--info-t); }
 .keeper-line { margin: 8px 0 2px; line-height: 1.6; }
 .keeper-line .verdict { font-size: var(--fs-3xs); padding: 1px 7px; }
 
