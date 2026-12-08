@@ -50,12 +50,9 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
               </React.Fragment>
             ))}
           </div>
-          <div className="sp-last-row">
-            <div className="sp-fp"><span>{f2(g.fp)}</span><small>FP</small></div>
-            <div className="sp-line">{[["PTS", g.pts], ["REB", g.reb], ["AST", g.ast], ["STL", g.stl], ["BLK", g.blk], ["TO", g.to],
-              ...(g.fga != null ? [["FG", `${g.fgm}/${g.fga}`], ["FT", `${g.ftm}/${g.fta}`]] : []), ["MIN", g.min]]
-              .map(([k, v]) => <span key={k}><strong>{v}</strong><small>{k}</small></span>)}</div>
-          </div>
+          <div className="sp-grid sp-ten sp-last-row">{[["FP", f2(g.fp)], ["MIN", g.min], ["PTS", g.pts], ["REB", g.reb], ["AST", g.ast], ["STL", g.stl], ["BLK", g.blk], ["TO", g.to],
+            ...(g.fga != null ? [["FG", `${g.fgm}/${g.fga}`], ["FT", `${g.ftm}/${g.fta}`]] : [])]
+            .map(([k, v]) => <React.Fragment key={k}>{stat(k, v)}</React.Fragment>)}</div>
         </div>
       )}
       {next && sea.team && (
@@ -80,12 +77,12 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
         </div>
       )}
       <div className="sec">
-      {a ? <div className="sp-grid">{stat("MPG", f1(a.min))}{stat("PTS", f1(a.pts))}{stat("REB", f1(a.reb))}{stat("AST", f1(a.ast))}
-        {stat("STL", f1(a.stl))}{stat("BLK", f1(a.blk))}{stat("TO", f1(a.to))}</div> : <div className="small muted">No finished games yet.</div>}
-      <div className="sp-grid sp-grid-5">
+      {a ? <div className="sp-grid sp-ten">{stat("FP/G", f2(a.fp))}{stat("MPG", f1(a.min))}{stat("PTS", f1(a.pts))}{stat("REB", f1(a.reb))}{stat("AST", f1(a.ast))}
+        {stat("STL", f1(a.stl))}{stat("BLK", f1(a.blk))}{stat("TO", f1(a.to))}
+        {stat("FG%", a.fg_pct != null ? `${a.fg_pct}%` : "—")}{stat("FT%", a.ft_pct != null ? `${a.ft_pct}%` : "—")}</div> : <div className="small muted">No finished games yet.</div>}
+      <div className="sp-grid sp-grid-4">
         {stat("Pos rank", sea.pos_rank || "—")}{stat("Overall", sea.overall_rank ? `#${sea.overall_rank}` : "—")}
         {stat("Owned", sea.owned != null ? `${Math.round(sea.owned)}%` : "—")}{stat("Started", sea.started != null ? `${Math.round(sea.started)}%` : "—")}
-        {stat("FP/G", f2(a?.fp))}
       </div>
       </div>
       <div className="sec sp-meta">

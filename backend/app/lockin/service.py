@@ -1398,6 +1398,9 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
     done = [r for r in games_played if r["status"] == "complete"]
     averages = {k: round(sum(r[k] for r in done) / len(done), 2 if k == "fp" else 1) for k in ("min", "pts", "reb", "ast", "stl", "blk", "to", "fp")} \
         if done else None
+    for made, tried in (("fgm", "fga"), ("ftm", "fta")) if done else ():
+        shots = sum(r[tried] for r in done)
+        averages[f"{made[:2]}_pct"] = round(100 * sum(r[made] for r in done) / shots) if shots else None
     last = games_played[-1] if games_played else None
     if last:
         wk = next((x for x in me.get("games", []) if x["date"] == last["date"]), None)

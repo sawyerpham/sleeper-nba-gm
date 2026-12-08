@@ -890,18 +890,16 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .sp-live { color: var(--danger); font-weight: 800; }
 .sp-game-mid { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 4px; }
 .sp-score { font-size: var(--fs-md); } .sp-score strong { margin-right: 2px; }
-.sp-fp { display: flex; align-items: baseline; gap: 3px; } .sp-fp span { font-size: var(--fs-3xl); font-weight: 900; line-height: 1; } .sp-fp small { color: var(--muted); font-weight: 700; }
 .sp-head { display: block; margin: 12px 0 6px; }
 .sp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.sp-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 6px; }
+.sp-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
 .sp-stat { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 4px; background: var(--panel-2); }
 .sp-game .gp-score { margin: 0; } .sp-next-proj { text-align: center; margin-top: 6px; }
-.sp-last-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-inner); }
-.sp-last-row .sp-fp { padding-right: 14px; border-right: 1px solid var(--border-inner); }
-.sp-line { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; }
-.sp-line span { display: flex; flex-direction: column; align-items: center; }
-.sp-line strong { font: 800 var(--fs-xl)/1.15 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); }
-.sp-line small { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
+.sp-ten { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+@media (max-width: 699px) { .sp-ten { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.sp-last-row { margin-top: 10px; } .sp-last-row .sp-stat { background: var(--panel-solid); }
+.sp-ten .sp-stat:first-child { background: var(--primary-soft); }
+.sp-grid:not(.sp-grid-3, .sp-grid-2) .sp-stat strong { font-size: var(--fs-xl); }
 .sp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :is(.sp-grid-3, .sp-grid-2) .sp-stat { padding: 5px 8px; gap: 3px; text-align: center; } .sp-stat small { font-size: var(--fs-2xs); line-height: 1.25; } .sp-good { color: var(--ok); }
 .sp-stat > span { font-size: var(--fs-3xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -1115,7 +1113,7 @@ header.top nav button.active { text-shadow: 0 0 6px var(--c), 0 0 16px color-mix
 .season-wk .season-week { border: 1px solid transparent; }
 
 :is(h1, h2, h3, h4, header.top nav button, .season-week, .profile-tabs button, .mu-slot span, .mc-name, .bid-label, .sp-head) { font-family: var(--font-display); }
-:is(.mc-points, .sp-fp span, .hub-win strong, .bid-num, .sp-stat strong, .gch-fp, .mu-exp-total, td.num, .hub-stat strong, .win-pair, .tl-next-when) { font-family: var(--font-num); }
+:is(.mc-points, .hub-win strong, .bid-num, .sp-stat strong, .gch-fp, .mu-exp-total, td.num, .hub-stat strong, .win-pair, .tl-next-when) { font-family: var(--font-num); }
 
 .icon { flex: none; vertical-align: -0.125em; width: 1em; height: 1em; }
 [tabindex]:focus-visible, summary:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
@@ -1149,7 +1147,7 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   .guide-swaps { gap: 5px 6px; }
   .profile-top { margin-top: 7px; }
   .profile-tabs { margin: 8px 0; } .profile-tabs button { padding: 4px; }
-  .sp-head { margin: 6px 0 4px; } .sp-stat { padding: 3px 2px; } .sp-grid-5 { margin-top: 4px; }
+  .sp-head { margin: 6px 0 4px; } .sp-stat { padding: 3px 2px; } .sp-grid-4 { margin-top: 4px; }
   .sp-game { margin-bottom: 6px; } .sp-game-mid { margin: 3px 0 2px; } .sp-meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
   .news-item { padding: 3px 0; } .news-item .muted { -webkit-line-clamp: 2; }
   .team-card { margin: 6px 0 2px; } .team-card-head { margin-bottom: 4px; }
@@ -1165,8 +1163,8 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 .notify-setup { margin: 0 0 12px 18px; padding: 0; } .notify-setup li { margin: 3px 0; } .notify-setup code { word-break: break-all; }
 
 .season-main, .season-side { --muted: color-mix(in srgb, var(--text) 62%, var(--bg, #0d1117)); }
-.season-main :is(.mu-score, .mu-exp-total, .gch-fp, .gch-exp, .best-fp, .sp-fp, .sp-stat, .gp-pts, .gp-record, .tp-stats td, .sp-log td, .gp-box td, .sale-diff, .teammate-fpg, .notif-badge, h3 .small),
-.season-side :is(.mu-score, .best-fp, .sp-fp, .sp-stat, .gp-pts, .gp-record, .tp-stats td, .sp-log td, .gp-box td, .notif-badge) { font-variant-numeric: tabular-nums; }
+.season-main :is(.mu-score, .mu-exp-total, .gch-fp, .gch-exp, .best-fp, .sp-stat, .gp-pts, .gp-record, .tp-stats td, .sp-log td, .gp-box td, .sale-diff, .teammate-fpg, .notif-badge, h3 .small),
+.season-side :is(.mu-score, .best-fp, .sp-stat, .gp-pts, .gp-record, .tp-stats td, .sp-log td, .gp-box td, .notif-badge) { font-variant-numeric: tabular-nums; }
 .season-main :is(h3, h4), .season-side :is(h3, h4) { text-wrap: balance; }
 .season-main :is(.mu-id, .mu-card, button), .season-side :is(button, .best-gc-team) { transition: background-color 0.12s, color 0.12s, border-color 0.12s; }
 @media (prefers-reduced-motion: reduce) { .season-main *, .season-side * { transition: none !important; } }
