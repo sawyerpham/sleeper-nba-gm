@@ -68,13 +68,17 @@ class AppFiles(StaticFiles):
     path. Anything else that isn't a file stays a 404."""
 
     async def get_response(self, path: str, scope):
-        """The file at `path`, or the app page for a tab path."""
+        """The file at `path`, or the app page for a tab path. Browsers keep the built assets (a new build renames them)
+        and check everything else with the server each time, so a deploy shows on the next load."""
+        name = path.replace(os.sep, "/").strip("/")   # Starlette joins with the OS separator
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code != 404 or path.replace(os.sep, "/").strip("/") not in TAB_PATHS:   # Starlette joins with the OS separator
+            if exc.status_code != 404 or name not in TAB_PATHS:
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if name.startswith("assets/") else "no-cache"
+        return response
 
 
 def create_app(state: AppState | None = None) -> FastAPI:

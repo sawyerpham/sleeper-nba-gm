@@ -1,4 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Dialog from "../core/Dialog.jsx";
+import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { createPortal } from "react-dom";
 import { api, qs } from "../api.js";
@@ -733,6 +735,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
   const watchKey = watched.join(",");
   const mobile = useMobile(), [teamsOpen, setTeamsOpen] = useState(false);
   const backdrop = useBackdrop(() => setTeamsOpen(false));
+  useBackClose(teamsOpen, () => setTeamsOpen(false));
   useEffect(() => {
     api.get(`/leagues/${leagueId}/season/news`).then((n) => { setNews(n); setError(""); }).catch((e) => setError(e.message));
   }, [leagueId, refreshKey, watchKey]);
@@ -757,10 +760,10 @@ export function NewsView({ leagueId, open, refreshKey }) {
     {!mobile && <TeamsReport leagueId={leagueId} open={open} refreshKey={refreshKey} />}
     {mobile && teamsOpen && createPortal(
       <div className="ap-sheet-wrap teams-pop" {...backdrop}>
-        <div className="ap-sheet">
+        <Dialog className="ap-sheet" label="Teams report" onEscape={() => setTeamsOpen(false)}>
           <button className="small teams-pop-x" onClick={() => setTeamsOpen(false)} aria-label="Close teams report"><Icon name="x" /></button>
           <TeamsReport leagueId={leagueId} open={open} refreshKey={refreshKey} />
-        </div>
+        </Dialog>
       </div>, document.querySelector(".ap") || document.body)}
     <div className="news-col">
       <div className="panel news-filters" data-testid="news-filters">

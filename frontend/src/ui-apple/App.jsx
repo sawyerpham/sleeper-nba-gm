@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from "react";
+import Dialog from "../core/Dialog.jsx";
+import ErrorBoundary from "../core/ErrorBoundary.jsx";
+import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { api, qs } from "../api.js";
 import HomePage from "../core/HomePage.jsx";
@@ -115,10 +118,12 @@ export default function App({ user }) {
             <button className="small" onClick={signOut} data-testid="demo-exit">Exit demo</button>
           </div>
         ) : <SiteBanner />}
+        <ErrorBoundary key={tab}>
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
         {SEASON_VIEWS[tab] && <AppleSeason leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} onWeek={() => setTab("season")} />}
+        </ErrorBoundary>
       </main>
       <SettingsModal app={app} user={user} />
       <TipLayer />
@@ -140,6 +145,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
   });
   const [other, setOther] = useState(null);
   const backdrop = useBackdrop(s.close);
+  useBackClose(!!s.cur, s.close, s.back);
   const week = s.data?.week, myRid = s.plan?.roster_id;
   useEffect(() => {
     setOther((o) => (o?.roster_id === focusRid ? o : null));
@@ -190,10 +196,10 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
       </div>
       {s.cur && (
         <div className="ap-sheet-wrap" {...backdrop}>
-          <div className="ap-sheet" data-testid="card-sheet">
+          <Dialog className="ap-sheet" label="Card" data-testid="card-sheet">
             <CardNav s={s} />
-            <CurrentCard s={s} leagueId={leagueId} />
-          </div>
+            <ErrorBoundary key={JSON.stringify([s.cur.pid, s.cur.team, s.cur.game?.game.event])}><CurrentCard s={s} leagueId={leagueId} /></ErrorBoundary>
+          </Dialog>
         </div>
       )}
     </TeamLinkContext.Provider>

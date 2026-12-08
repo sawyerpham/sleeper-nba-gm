@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
+import Dialog from "./Dialog.jsx";
+import useBackClose from "./useBackClose.js";
 import { api } from "../api.js";
 import LeaguePage from "./LeaguePage.jsx";
 import NotifyPage from "./NotifyPage.jsx";
@@ -102,11 +104,12 @@ async function deleteAccount() {
 export function SettingsModal({ app, user }) {
   const close = () => app.setSettingsOpen(false);
   const backdrop = useBackdrop(close);
+  useBackClose(app.settingsOpen, close);
   const arrows = useUiPref("swap_arrows"), nicks = useUiPref("nicknames"), timeline = useUiPref("timeline"), tableView = useUiPref("table_view");
   if (!app.settingsOpen) return null;
   return (
     <div className="modal-backdrop" {...backdrop} data-testid="settings-modal">
-      <div className="modal settings-modal">
+      <Dialog className="modal settings-modal" label="Settings">
         <button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button>
       <div className="panel section-card" data-testid="section-account"><h2>Account</h2>
         <p className="settings-account">{user.demo ? "You're in the demo" : <>Signed in as <strong>{user.email}</strong></>}
@@ -126,7 +129,7 @@ export function SettingsModal({ app, user }) {
       {!user.demo && <div className="panel section-card" data-testid="section-league"><h2>League</h2>
         <LeaguePage leagueId={app.leagueId} setLeagueId={app.setLeagueId} />
       </div>}
-      </div>
+      </Dialog>
     </div>
   );
 }

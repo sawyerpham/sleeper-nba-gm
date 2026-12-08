@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import Dialog from "../core/Dialog.jsx";
 import { api } from "../api.js";
 
 export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClose, onSaved }) {
@@ -55,7 +56,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save} data-testid="edit-pick-dialog">
+      <Dialog as="form" label="Edit pick" className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save} data-testid="edit-pick-dialog">
         <h3>Pick #{pick.pick_number}: {pick.player_name} <span className="muted small">{pick.team_abbr}{pick.is_keeper && <span className="fact">keeper</span>}</span></h3>
         <div className="grid2">
           <label>Drafted by
@@ -86,7 +87,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
           <button type="button" onClick={onClose}>Cancel (Esc)</button>
           <button type="button" className="danger" onClick={remove} disabled={busy} style={{ marginLeft: "auto" }} data-testid="edit-pick-remove">Remove pick</button>
         </div>
-      </form>
+      </Dialog>
     </div>
   );
 }

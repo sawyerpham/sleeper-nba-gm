@@ -483,5 +483,7 @@ def test_tab_addresses_load_the_app_and_unknown_api_paths_stay_404(tmp_path, fix
         r = c.get(path)
         assert r.status_code == 200 and "app" in r.text, path
     assert c.get("/assets/a.js").text == "js"
+    assert c.get("/today").headers["cache-control"] == "no-cache"   # a deploy shows on the next load
+    assert "immutable" in c.get("/assets/a.js").headers["cache-control"]
     assert c.get("/api/nope").status_code == 404 and c.get("/api/nope").headers["content-type"].startswith("application/json")
     assert c.get("/nope").status_code == 404

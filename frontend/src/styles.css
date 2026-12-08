@@ -1298,3 +1298,6 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 .sk-tabs { display: flex; justify-content: space-around; padding: 12px; }
 @keyframes skel { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+[role="dialog"]:focus { outline: none; }
+.crash { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 24px; }

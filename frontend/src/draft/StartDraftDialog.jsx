@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Dialog from "../core/Dialog.jsx";
 import { api } from "../api.js";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import { Term } from "../core/Terms.jsx";
@@ -103,7 +104,7 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" style={{ minWidth: 820 }} onClick={(e) => e.stopPropagation()} data-testid="start-dialog">
+      <Dialog as="div" label="Keepers and start the draft" className="modal" style={{ minWidth: 820 }} onClick={(e) => e.stopPropagation()} data-testid="start-dialog">
         <h3>Keepers &amp; start the draft <span className="badge" data-testid="keepers-entered">{entered} keeper{entered === 1 ? "" : "s"} entered</span></h3>
         {fromSleeper > 0 && <p className="small ok" data-testid="keepers-from-sleeper">{fromSleeper} keeper{fromSleeper === 1 ? "" : "s"} filled in from Sleeper, priced with last year's auction.</p>}
         <p className="small">
@@ -150,7 +151,7 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
           <button onClick={onClose}>Cancel (Esc)</button>
         </div>
         {error && <div className="error" data-testid="start-error">{error}</div>}
-      </div>
+      </Dialog>
     </div>
   );
 }
