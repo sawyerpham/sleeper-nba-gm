@@ -60,7 +60,7 @@ export default function RoomBoard({ leagueId, rosterSlots, refreshKey, onEditPic
                         <Headshot sleeperId={p.sleeper_id} name={p.player_name} size={30} />
                         <span className="room-slot-who">
                           <span className="room-slot-name">{p.player_name}</span>
-                          <span className="room-slot-sub">{p.team_abbr || "FA"} · <PosList list={p.pos} />{p.age ? ` · ${p.age}` : ""} · <span className={p.avail != null && p.avail < 0.75 ? "warn-text" : ""} data-tip={TERMS.avail[1]}>{p.avail != null ? `${Math.round(p.avail * 100)}% avail` : "new"}</span>{p.is_keeper ? " · keeper" : ""}</span>
+                          <span className="room-slot-sub">{p.team_abbr || "FA"} <PosList list={p.pos} />{p.age && <span className="fact" data-tip="Age">{p.age}</span>}<span className={`fact ${p.avail != null && p.avail < 0.75 ? "warn-text" : ""}`} data-tip={`Available: ${TERMS.avail[1]}`}>{p.avail != null ? `${Math.round(p.avail * 100)}%` : "new"}</span>{p.is_keeper && <span className="fact">keeper</span>}</span>
                         </span>
                         <span className="room-slot-fpg" data-tip={TERMS.fpg[1]}>{p.fpg != null ? p.fpg.toFixed(1) : ""}</span>
                         {(() => { const t = priceTone(p.price, p.worth, p.is_keeper); return <strong className={`room-slot-price ${t.cls}`} data-tip={t.tip}>${p.price}</strong>; })()}
@@ -79,8 +79,8 @@ export default function RoomBoard({ leagueId, rosterSlots, refreshKey, onEditPic
             {(t.top_buys?.length > 0 || t.favorite_teams?.length > 0 || t.lean) && (
               <div className="small muted room-habits">
                 {t.top_buys?.length > 0 && <>Last year: {t.top_buys.map((x) => `${x.name.split(" ").slice(-1)[0]} $${x.price}`).join(", ")}</>}
-                {t.favorite_teams?.length > 0 && <> · {t.favorite_teams.join("/")} fan</>}
-                {t.lean && <> · likes {t.lean}</>}
+                {t.favorite_teams?.length > 0 && <span className="fact">{t.favorite_teams.join("/")} fan</span>}
+                {t.lean && <span className="fact">likes {t.lean}</span>}
               </div>
             )}
           </div>

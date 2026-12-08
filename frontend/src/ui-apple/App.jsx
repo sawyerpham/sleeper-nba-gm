@@ -233,7 +233,8 @@ function Widgets({ data, plan, shown, open }) {
                 <button key={r.sid} className="ap-lock" onClick={() => open(r.sid)}>
                   <Headshot sleeperId={r.sid} name={r.name} size={30} />
                   <span className="ap-lock-main"><strong>{r.name}</strong>
-                    <span>{fp(r.x)} FP · {best ? `Lock ${best.slot}` : "Lock"}{r.win_lock != null && ` · ${pct(r.win_lock)} vs ${pct(r.win_wait)}`}</span></span>
+                    <span>Lock {best ? `${best.slot} ` : ""}for {fp(r.x)} FP</span>
+                    {r.win_lock != null && <span>{pct(r.win_lock)} locked, {pct(r.win_wait)} open</span>}</span>
                   {r.win_lock != null && <span className={`hub-edge ${Math.abs(e) < 0.015 ? "even" : e > 0 ? "up" : "down"}`} data-tip="Win probability added: win % locked minus win % open">{`${e >= 0 ? "+" : "−"}${Math.abs(e * 100).toFixed(1)}%`}</span>}
                 </button>
               );
@@ -332,7 +333,7 @@ function Slate({ data, s, rid }) {
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
   const shut = mobile && !open;
-  const head = <>NBA Games <span className="small muted">{date > data.today ? `${dayName(date)} · ` : ""}{list.length} games</span></>;
+  const head = <>NBA Games <span className="small muted">{list.length} games{date > data.today ? ` ${dayName(date)}` : ""}</span></>;
   return (
     <section className="panel ap-group" data-testid="slate">
       <h3>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</h3>

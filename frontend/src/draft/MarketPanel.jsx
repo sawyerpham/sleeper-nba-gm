@@ -31,7 +31,7 @@ export default function MarketPanel({ leagueId, live, refreshKey, onSelect }) {
                 <td className="num" data-tip={`Starter-quality players counted at ${p.pos}${p.also ? `; ${p.also} more can also play it but were counted where they're needed more` : ""}.`}>{p.left}</td>
                 <td><span className={`verdict ${cls}`}>{word}</span></td>
                 <td className="clip" data-tip={c ? `${c.names.join(", ")}${c.left > c.names.length ? " …" : ""}${c.drop != null ? `. T${c.next_tier}'s best is ${c.drop} value points lower.` : ""}` : ""}>
-                  {c ? <>T{c.tier} ×{c.left}{c.drop != null && <span className="muted"> · −{c.drop}</span>}</> : "—"}
+                  {c ? <>T{c.tier} ×{c.left}{c.drop != null && <span className="fact">−{c.drop}</span>}</> : "—"}
                 </td>
                 <td className="num" data-tip={p.chasers.length ? `Can afford ${p.best} (worth $${p.best_fair}): ${p.chasers.map((x) => `${x.name} (cap $${x.cap})`).join(", ")}` : `No rival with an open ${p.pos} spot can pay $${p.best_fair ?? "?"} for ${p.best || "the best left"}.`}>
                   <strong>{p.chasers.length}</strong>

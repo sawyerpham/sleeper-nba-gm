@@ -225,11 +225,11 @@ export default function DraftPage({ leagueId, leagueName }) {
         <div className="draft-head">
           <span className={`status-pill ${view.status}`} data-testid="draft-status">{view.status === "setup" ? "not started" : view.status}</span>
           <div className="progress" title={`${(view.progress * 100).toFixed(1)}%`}><div style={{ width: `${view.progress * 100}%` }} /></div>
-          <span className="small muted">{view.picks.length} picks · {view.available_count} left</span>
+          <span className="small muted"><span className="fact">{view.picks.length} picks</span><span className="fact">{view.available_count} left</span></span>
           {live && (
             <span className="small muted upcoming">
               Nominating: <strong data-testid="next-nominator" data-manager-id={view.next_nominator || ""}>{nameOf(view.next_nominator) || "—"}</strong>
-              {upcoming.length > 0 && <> · then {upcoming.join(", ")}</>}
+              {upcoming.length > 0 && <>, then {upcoming.join(", ")}</>}
             </span>
           )}
           <button className="small ghost" onClick={() => document.getElementById("room")?.scrollIntoView({ behavior: "smooth" })} data-testid="btn-room"
@@ -246,9 +246,9 @@ export default function DraftPage({ leagueId, leagueName }) {
               </label>
               {sync && syncInfo && (
                 syncInfo.fatal ? <span className="small warn-text" title={syncInfo.fatal}>sync off: {syncInfo.fatal.slice(0, 60)}</span> : (
-                  <span className="small muted" title={syncInfo.errors?.join(" · ") || ""}>
+                  <span className="small muted" title={syncInfo.errors?.join("\n") || ""}>
                     {syncInfo.total ? `+${syncInfo.total} pick${syncInfo.total === 1 ? "" : "s"}` : "up to date"}
-                    {syncInfo.errors?.length ? <span className="warn-text"> · {syncInfo.errors.length} to add yourself</span> : ""}
+                    {syncInfo.errors?.length ? <span className="warn-text">, {syncInfo.errors.length} to add yourself</span> : ""}
                   </span>
                 )
               )}
@@ -281,8 +281,8 @@ export default function DraftPage({ leagueId, leagueName }) {
                 onClick={() => goToManager(t.manager_id)}>
                 <strong>{t.manager}</strong> drafted <strong>{t.player}</strong> for <strong>${t.price}</strong>
                 {over != null && <span className="toast-tag" data-tip={`His Worth at that point was $${t.fair}. Within $2 counts as about right.`}>{over > 2 ? `overpaid $${over}` : over < -2 ? `bargain, $${-over} under` : "about right"}</span>}
-                <span className="muted"> · ${t.left} left</span>
-                {toasts.length > 1 && <span className="muted"> · +{toasts.length - 1} more</span>}
+                <span className="fact">${t.left} left</span>
+                {toasts.length > 1 && <span className="fact">+{toasts.length - 1} more</span>}
               </div>
             );
           })}
@@ -381,7 +381,7 @@ export default function DraftPage({ leagueId, leagueName }) {
       <section className="room" id="room">
         <div className="room-title">
           <h2 style={{ margin: 0 }}>The room</h2>
-          <span className="small muted">every manager's money, cap, roster and habits · click a player for his profile</span>
+          <span className="small muted">every manager's money, cap, roster and habits. Click a player for his profile</span>
           <span className="spacer" />
           <button className="small ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>↑ Draft</button>
         </div>

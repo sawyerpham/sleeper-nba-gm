@@ -9,7 +9,7 @@ export function injuryTip(tag, note) {
   if (!tag) return undefined;
   const [abbr, , meaning] = INJ_TAG[tag] || [tag, "", tag];
   const say = abbr.toLowerCase() === meaning ? "" : `${meaning[0].toUpperCase()}${meaning.slice(1)}`;
-  return [say, note].filter(Boolean).join(" · ") || undefined;
+  return [say, note].filter(Boolean).join("\n") || undefined;
 }
 export default function InjuryTag({ tag, note }) {
   if (!tag) return null;

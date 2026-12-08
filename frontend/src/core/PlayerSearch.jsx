@@ -69,16 +69,16 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   /** One result: a manager, an NBA team or a player. `extra`: what goes at its right end. */
   const row = (r, extra) => r.roster_id != null ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-manager-${r.roster_id}`}>
-      <span className="search-name">{r.user || r.name} <span className="muted">{r.user && r.name !== r.user ? `${r.name} · ` : ""}matchup</span></span>{extra}
+      <span className="search-name">{r.user || r.name} <span className="muted">{r.user && r.name !== r.user ? `${r.name} ` : ""}matchup</span></span>{extra}
     </div>
   ) : r.abbr ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-team-${r.abbr}`}>
-      <span className="search-name">{r.name} <span className="muted">{r.abbr} · team card</span></span>{extra}
+      <span className="search-name">{r.name} <span className="muted">{r.abbr} team card</span></span>{extra}
     </div>
   ) : (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
       <Headshot sleeperId={r.sleeper_id} name={r.full_name} size={28} />
-      <span className="search-name">{r.full_name} <span className="muted">{r.team_abbr || "FA"} · {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
+      <span className="search-name">{r.full_name} <span className="muted">{r.team_abbr || "FA"} {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
       {r.drafted_by && <span className="badge">drafted: {r.drafted_by}</span>}
       {!recent && !r.has_stats && <span className="badge warn">no stats</span>}{extra}
     </div>

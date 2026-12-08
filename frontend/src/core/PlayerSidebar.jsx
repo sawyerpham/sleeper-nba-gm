@@ -7,7 +7,9 @@ import DragScroll from "./DragScroll.jsx";
 import TeamLink, { TeamTag } from "./TeamLink.jsx";
 import { ordinal } from "../draft/SpendingGuide.jsx";
 import { SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile.jsx";
+import Facts from "./Facts.jsx";
 import Icon from "./Icon.jsx";
+import InjuryTag from "./InjuryTag.jsx";
 import { useWatch } from "./watch.js";
 
 const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
@@ -103,7 +105,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
 
   const teamCard = data.team && (
     <div className="team-card" data-testid="team-card">
-      <TeamSummary t={{ ...data.team, player_rank: null }} record={sea?.team_record} />
+      <TeamSummary t={data.team} record={sea?.team_record} />
       {season && sea?.team_ranks && <TeamRanks r={sea.team_ranks} />}
       {season && data.team.depth_grid ? <DepthGrid grid={data.team.depth_grid} onSelectPlayer={onSelectPlayer} /> : (
       <div className="teammates">
@@ -113,7 +115,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
             {list.map((m) => (
               <div key={m.player_id} className={`teammate ${m.is_self ? "self" : ""} ${m.drafted_by ? "taken" : ""}`}
                 onClick={() => !m.is_self && onSelectPlayer?.(m.player_id)}
-                title={[m.pos.join(" "), m.min && `${m.min} min`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join(" · ")}>
+                title={[m.pos.join(" "), m.min && `${m.min} min`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n")}>
                 <PosTag className="teammate-rank" text={m.depth || "—"} />
                 <Headshot sleeperId={m.sleeper_id} name={m.name} size={30} />
                 <span className="teammate-name">{m.name}</span>
@@ -168,9 +170,9 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
             <span className="bid-label"><Term k="keeper_outlook" /></span>{" "}
             <span className={`verdict ${cls}`} data-tip={TERMS.keep_call[1]}>{k.verdict.toUpperCase()} keep</span>
             {k.stash && <> <Term k="stash" className="verdict even" /></>}
-            <span className="muted"> at his Max ${k.buy_price} → keep at <strong>${k.next_price}</strong> · worth ~${k.next_worth} ({k.surplus >= 0 ? "+" : "−"}${Math.abs(k.surplus)})</span>
+            <span className="muted"> at his Max ${k.buy_price} → keep at <strong>${k.next_price}</strong>, worth ~${k.next_worth} ({k.surplus >= 0 ? "+" : "−"}${Math.abs(k.surplus)})</span>
             {k.good_up_to != null && <div className="muted">GOOD keep if you get him for <strong>≤ ${k.good_up_to}</strong></div>}
-            {k.young && <span className="muted" data-tip="23 or younger: he may still improve. This estimate counts growth only through his age-21 season (+10%)."> · young, may improve</span>}
+            {k.young && <span className="badge" data-tip="23 or younger: he may still improve. This estimate counts growth only through his age-21 season (+10%).">young, may improve</span>}
           </div>
         );
       })()}
@@ -202,7 +204,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
           {spend && rec.can_bid && (
             <div className="small" style={{ margin: "4px 0" }} data-testid="spend-verdict">
               <CallBadge call={spend.verdict} />
-              {spend.verdict !== "cannot" && <span className="muted"> <Term k="comfort">comfort limit</Term> ${spend.stretch} · <Term k="walk">walk-away</Term> ${spend.walk_away}</span>}
+              {spend.verdict !== "cannot" && <span className="muted"> <Term k="comfort">comfort limit</Term> ${spend.stretch}, <Term k="walk">walk-away</Term> ${spend.walk_away}</span>}
             </div>
           )}
           {!rec.can_bid && <div className="warn-text small">You can't bid: {rec.rationale[rec.rationale.length - 1]}</div>}
@@ -216,7 +218,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
       <div className="small sec" data-testid="sleeper-info">
         <span className="muted">Status:</span>{" "}
         <strong className={ov.injury_status === "healthy" ? "" : "warn-text"}>{ov.injury_status.replace(/_/g, " ")}</strong>
-        {ov.injury_note && <span className="muted"> · {ov.injury_note}</span>}
+        {ov.injury_note && <span className="muted"> ({ov.injury_note})</span>}
       </div>
 
       {teamCard}
@@ -226,7 +228,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
         <div className="small sec" data-testid="fp-this-season">
           This season: <strong>{row.avg_fpts.toFixed(1)} <Term k="fpg">FP/G</Term></strong>{" "}
           {row.proj_fpts != null ? "(Sleeper projection)" : "(no projection yet: last season's number)"}
-          {row.proj_fpts != null && row.last_fpts ? <span className={row.proj_fpts >= row.last_fpts ? "ok" : "warn-text"}> · {(row.proj_fpts - row.last_fpts) >= 0 ? "+" : ""}{(row.proj_fpts - row.last_fpts).toFixed(1)} vs last season</span> : null}
+          {row.proj_fpts != null && row.last_fpts ? <span className={row.proj_fpts >= row.last_fpts ? "ok" : "warn-text"}>, {(row.proj_fpts - row.last_fpts) >= 0 ? "+" : ""}{(row.proj_fpts - row.last_fpts).toFixed(1)} vs last season</span> : null}
           {row.fpg_reason && row.fpg_reason.reason !== "steady" && (
             <div data-testid="fpg-reason">
               Why: {row.fpg_reason.detail || row.fpg_reason.reason} <span className="muted">({row.fpg_reason.confidence} confidence)</span>
@@ -238,13 +240,12 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
       {val && <div className="bid-label" style={{ marginTop: 8 }}>Last season (actual games)</div>}
       {val ? (
         <div className="small">
-          <div>
-            <strong>{val.avg_fpts} FP/G</strong> over {val.games_played} games · weekly-best avg <strong>{val.weekly_best_avg}</strong> · best game {val.best_game_fpts} · top-25% avg {val.top_quarter_avg} · total {Math.round(val.total_fpts)} FP
-          </div>
-          <div>{val.weeks_played} of {val.season_weeks} fantasy weeks with a game ({val.season_weeks ? Math.round(100 * val.weeks_played / val.season_weeks) : 0}%) · {val.minutes_avg} min · teams {val.teams_played_for.join(", ") || "-"}</div>
+          <Facts rows={[["FP/G", val.avg_fpts], ["Avg best of week", val.weekly_best_avg], ["Best game", val.best_game_fpts],
+            ["Top 25% avg", val.top_quarter_avg], ["Total FP", Math.round(val.total_fpts)], ["Games", val.games_played],
+            ["Weeks played", `${val.weeks_played} of ${val.season_weeks}`], ["Minutes", val.minutes_avg], ["Teams", val.teams_played_for.join(", ") || "—"]]} />
           {Object.keys(val.availability_seasons || {}).length > 0 && (
             <div data-testid="avail-seasons"><Term k="avail" />: <strong>{Math.round(val.availability * 100)}%</strong>
-              <span className="muted"> = {Object.entries(val.availability_seasons).map(([s, x]) => `${Math.round(x * 100)}% (${s})`).join(" · ")}</span>
+              <span className="muted"> = {Object.entries(val.availability_seasons).map(([s, x]) => `${Math.round(x * 100)}% (${s})`).join(", ")}</span>
             </div>
           )}
         </div>
@@ -270,7 +271,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
   );
 }
 
-/** The team summary box (logo, name, record, conference, standings and talent ranks), shared by the team panel and a player's Team tab. `record` overrides the standings record; `link` makes the name open the team. */
+/** The team summary box (logo, name and record, then a row of ranks: overall, conference, projected fantasy points), shared by the team panel and a player's Team tab. `record` overrides the standings record; `link` makes the name open the team. */
 export function TeamSummary({ t, record, link = true }) {
   const rec = record ?? t.record;
   return (
@@ -278,15 +279,12 @@ export function TeamSummary({ t, record, link = true }) {
       <TeamLink abbr={link ? t.abbr : null}><img src={t.logo} alt="" width={52} height={52} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /></TeamLink>
       <div className="tp-title">
         <h3 className="tp-name">{link ? <TeamLink abbr={t.abbr}>{t.name}</TeamLink> : t.name}
-          {rec && <span className="tp-rec muted" data-testid="team-nba-record">{rec}</span>}
-          {t.conference && <span className={`conf conf-${t.conference}`}>{t.conference}</span>}</h3>
-        <div className="small muted">
-          {t.player_rank && <><strong>#{t.player_rank}</strong> on the team · </>}
-          {t.conf_rank && <><strong>#{t.conf_rank}</strong> in the {t.conference} · <strong>#{t.overall_rank}</strong> overall · </>}
-          <span title={`sum of the top 8 players' projected FP/G (${t.talent_fpg}); a fantasy-talent ranking, not a win projection`}>
-            team <strong>#{t.talent_rank}</strong> of {t.teams} in projected fantasy talent
-          </span>
-        </div>
+          {rec && <span className="tp-rec muted" data-testid="team-nba-record">{rec}</span>}</h3>
+      </div>
+      <div className="tp-places" data-testid="team-places">
+        {t.conf_rank && <div><strong>#{t.overall_rank}</strong><span>Overall</span></div>}
+        {t.conf_rank && <div><strong>#{t.conf_rank}</strong><span className={`conf conf-${t.conference}`}>{t.conference}</span></div>}
+        <div data-tip={`Its top 8 players' projected FP/G added up (${t.talent_fpg}), ranked among ${t.teams} teams`}><strong>#{t.talent_rank}</strong><span>Fantasy points</span></div>
       </div>
     </div>
   );
@@ -324,8 +322,8 @@ export function RosterStatus({ injuries, onOpenPid }) {
           {list.map((h) => (
             <div key={h.sid} className={`tp-inj-row ${h.player_id ? "clickable" : ""}`} onClick={() => h.player_id && onOpenPid?.(h.player_id)}>
               <Headshot sleeperId={h.sid} name={h.name} size={28} />
-              <span><strong className={`health-${g}`}>{h.name}</strong> <span className="small"><PosList list={h.pos} /></span></span>
-              <span className="small tp-inj-tag">{h.status}{h.body ? ` · ${h.body}` : ""}{h.note ? ` · ${h.note}` : ""}</span>
+              <span><strong>{h.name}</strong> <span className="small"><PosList list={h.pos} /></span><InjuryTag tag={h.status} /></span>
+              <span className="small tp-inj-why">{[h.body, h.note].filter(Boolean).join(" ")}</span>
             </div>
           ))}
         </section>
@@ -344,7 +342,7 @@ export function DepthGrid({ grid, onSelectPlayer }) {
           {Array.from({ length: cols }, (_, i) => {
             const m = grid[pos]?.[i];
             return <td key={i} className={m ? `dg-cell ${m.is_self ? "self" : "clickable"}` : "muted"} onClick={() => m && !m.is_self && onSelectPlayer?.(m.player_id)}
-              data-tip={m ? [m.injury && `${m.injury}${m.injury_body ? ` (${m.injury_body})` : ""}`, `${m.fpg} FP/G`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join(" · ") : ""}>
+              data-tip={m ? [m.injury && `${m.injury}${m.injury_body ? ` (${m.injury_body})` : ""}`, `${m.fpg} FP/G`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n") : ""}>
               {m ? <><Headshot sleeperId={m.sleeper_id} name={m.name} size={22} /> <span className={`dg-name ${m.health ? `health-${m.health}` : ""}`}>{m.name.split(" ")[0][0]}. {m.name.split(" ").slice(1).join(" ")}</span></> : "—"}
             </td>;
           })}

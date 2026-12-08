@@ -193,7 +193,7 @@ function SiteBannerForm({ total, banners, onChange }) {
       {msg && <p className="small" role="status">{msg}</p>}
       {banners?.length > 0 && (
         <ul className="ap-admin-banners">{banners.map((b) => (
-          <li key={b.id}><span>{b.text} <span className="small muted">· {b.everyone ? "everyone" : b.recipients > 1 ? `${b.recipients} people` : b.to_email} · {when(b.at)} · {b.dismissed} dismissed</span></span>
+          <li key={b.id}><span>{b.text} <span className="small muted ap-ip">To {b.everyone ? "everyone" : b.recipients > 1 ? `${b.recipients} people` : b.to_email}</span><span className="small muted ap-ip">Posted {when(b.at)}, dismissed by {b.dismissed}</span></span>
             <button className="small" onClick={() => remove(b)} data-testid={`admin-banner-del-${b.id}`}>Take down</button></li>
         ))}</ul>
       )}
@@ -221,8 +221,8 @@ export default function AdminPage({ onPoolChanged }) {
   };
   const tiles = st ? [
     ["On the site now", st.online, "seen in the last 3 min"],
-    ["Users", st.users, `${st.premium} premium · ${st.admins} admin`],
-    ["Active today", st.active_24h, `${st.active_7d} this week · ${st.new_7d} new`],
+    ["Users", st.users, `${st.premium} premium, ${st.admins} admin`],
+    ["Active today", st.active_24h, `${st.active_7d} this week, ${st.new_7d} new`],
     ["Leagues", st.leagues, "across all accounts"],
     ["Alerts sent", st.sent_24h, `${st.sent_7d} this week`],
     ["Sign-ins today", st.logins_24h, `${st.login_emails_24h} links emailed`],
@@ -257,9 +257,9 @@ export default function AdminPage({ onPoolChanged }) {
                 {st.recent.map((u) => (
                   <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}{u.email}</td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
                     <td>{u.leagues.length ? <span className="ap-admin-leagues">{u.leagues.map((l) => (
-                      <span key={l.id} title={l.id}>{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` · ${l.season}` : ""}</span>}</span>
+                      <span key={l.id} title={l.id}>{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` (${l.season})` : ""}</span>}</span>
                     ))}</span> : "-"}</td>
-                    <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? ` · last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
+                    <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? `, last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
                     <td>{u.role === "owner" ? <span className="small muted" title="An owner's type can't be changed here">fixed</span>
                       : <select value={u.role} onChange={(e) => setRole(u, e.target.value)} aria-label={`Account type for ${u.email}`} data-testid={`role-${u.id}`}>
                           {["user", "premium", "admin"].map((r) => <option key={r} value={r}>{KIND[r]}</option>)}</select>}</td></tr>

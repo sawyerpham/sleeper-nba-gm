@@ -31,7 +31,7 @@ export default function SpendingGuide({ leagueId, live, refreshKey, onSelect, lo
     <div className="panel" data-testid="spending-guide">
       <div className="row">
         <h3 style={{ margin: 0 }}>Spending guide <span className="badge info">for {g.name}</span></h3>
-        {!open && <span className="small muted">${me.remaining} · {me.open_mandatory} open</span>}
+        {!open && <span className="small muted"><span className="fact">${me.remaining}</span><span className="fact">{me.open_mandatory} open</span></span>}
         <button className="small ghost" onClick={toggle} data-testid="toggle-spending" style={{ marginLeft: "auto" }}><Icon name={open ? "chevron-down" : "chevron-right"} /> {open ? "hide" : "show"}</button>
       </div>
       {open && (
@@ -40,7 +40,7 @@ export default function SpendingGuide({ leagueId, live, refreshKey, onSelect, lo
             const f = g.focus, c = liveCall(lot.high_bid ?? 0, f);
             return (
               <div className={`guide-now ${c.cls === "good" ? "go" : c.cls === "even" ? "maybe" : "stop"}`} data-testid="guide-now">
-                <div className="bid-label">Right now · {lot.full_name}</div>
+                <div className="bid-label">Right now: {lot.full_name}</div>
                 <div className="guide-now-call"><CallBadge call={f.verdict} /> <strong>{c.word}</strong> {c.text}</div>
               </div>
             );
@@ -49,7 +49,7 @@ export default function SpendingGuide({ leagueId, live, refreshKey, onSelect, lo
             <div className="bid-cell primary">
               <div className="bid-label"><Term k="left">You</Term></div>
               <div className="bid-num">${me.remaining}</div>
-              <div className="small muted"><Term k="per_slot">${me.per_slot}/slot</Term> · {ordinal(g.money_rank)}</div>
+              <div className="small muted"><Term k="per_slot">${me.per_slot}/slot</Term><span className="fact">{ordinal(g.money_rank)}</span></div>
             </div>
             <div className="bid-cell">
               <div className="bid-label"><Term k="room" /></div>
@@ -65,7 +65,7 @@ export default function SpendingGuide({ leagueId, live, refreshKey, onSelect, lo
                   <strong>{n.name}</strong> <span className="small">~${n.price}</span>
                   <span className="small muted nom-who">
                     {n.kind === "drain"
-                      ? <>drains {n.who.slice(0, 3).map((w) => `${w.name} ($${w.cap})`).join(", ")}{n.who.length > 3 ? ` +${n.who.length - 3}` : ""}{n.why ? ` · ${n.why}` : ""}</>
+                      ? <>drains {n.who.slice(0, 3).map((w) => `${w.name} ($${w.cap})`).join(", ")}{n.who.length > 3 ? ` +${n.who.length - 3}` : ""}{n.why ? `, ${n.why}` : ""}</>
                       : n.who.length ? <>only {n.who.map((w) => w.name).join(", ")} can match</> : "no rival can match"}
                   </span>
                 </div>

@@ -43,7 +43,7 @@ def test_transactions_name_the_manager_and_skip_failed_waivers():
     out = {e["id"]: e for e in transaction_entries(txs, s, lambda p: f"P{p}")}
     assert out["tx-1"]["who"] == "A" and out["tx-1"]["text"] == "added P7 and dropped P8 (waiver, $20 FAAB)"
     assert "tx-2" not in out
-    assert out["tx-3"]["text"] == "Trade: A gets P5 · B gets P7"
+    assert out["tx-3"]["text"] == "Trade: A gets P5; B gets P7"
 
 
 def test_mock_draft_picks_are_matched_by_seat():

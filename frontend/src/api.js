@@ -25,7 +25,7 @@ async function request(method, path, body) {
   }
   if (!res.ok) {
     const detail = data && data.detail !== undefined ? data.detail : "Something went wrong, try again in a minute.";
-    throw new Error(Array.isArray(detail) ? detail.map(fieldError).join(" · ") : typeof detail === "string" ? detail : "Something went wrong, try again in a minute.");
+    throw new Error(Array.isArray(detail) ? detail.map(fieldError).join("; ") : typeof detail === "string" ? detail : "Something went wrong, try again in a minute.");
   }
   return data;
 }

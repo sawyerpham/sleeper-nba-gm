@@ -234,14 +234,14 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
         const lockClick = (e) => { e.stopPropagation(); onLock(toggle); };
         const exp = live && g.pace != null ? g.pace : g.proj;
         const tip = [
-          graph && [timeOf(g.tip), played && `${fp(g.fp)} FP`, exp != null && `proj ${fp(exp)}`].filter(Boolean).join(" · "),
+          graph && [timeOf(g.tip), played && `${fp(g.fp)} FP`, exp != null && `proj ${fp(exp)}`].filter(Boolean).join("\n"),
           [team, g.score, g.home ? "vs" : "@", g.opp, g.opp_score].filter((x) => x != null && x !== "").join(" "),
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
           lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : dead && !toggle && "can't be locked",
           toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked" : "padlock: lock"),
-        ].filter(Boolean).join(" · ") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
+        ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
@@ -351,7 +351,7 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, set
         <div className="mu-who">
           <div className="mu-name"><span className="mu-nm" data-clip={r.name}>{r.name}</span><InjuryTag tag={p.injury_tag} note={p.injury_note} /></div>
           <div className="small muted mu-sub" data-clip={p.nick && nicks ? `“${p.nick}”` : undefined}>{!p.team && <>{p.retired ? "Retired" : "FA"} </>}<PosList list={r.pos} />
-            {p.nick && nicks && <span className="nick"> · “{p.nick}”</span>}</div>
+            {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
         <GameChips games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={r.slot === "BN" || r.slot === "IR"} lane={lane} cols={cols}
@@ -644,7 +644,7 @@ const newsTime = (iso) => {
   const t = new Date(iso), mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
   const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60);
   const ago = mins < 60 ? `${mins}m` : d ? `${d}d ${h}h` : `${h}h`;
-  return `${ago} ago · ${fmt(t, { month: "2-digit", day: "2-digit", year: "2-digit" })}`;
+  return `${ago} ago, ${fmt(t, { month: "2-digit", day: "2-digit", year: "2-digit" })}`;
 };
 
 function NewsNote({ n, open, owner }) {
@@ -659,7 +659,7 @@ function NewsNote({ n, open, owner }) {
         {n.role && <span className={`role-tag ${n.role.star ? "star" : ""}`}>{n.role.label}</span>}
         {n.team && <span className="small muted news-team"><TeamLink abbr={n.team}><img src={teamLogo(n.team)} alt="" width={16} height={16} /></TeamLink><TeamLink abbr={n.team} /></span>}
         <InjuryTag tag={n.injury_tag} note={n.injury_note} />
-        {owner && <span className="small muted">· {n.owner}</span>}
+        {owner && n.owner && <span className="badge">{n.owner}</span>}
         <span className="small muted news-time">{newsTime(n.published)}</span>
       </div>
       <div className="news-title">{title}</div>
@@ -957,7 +957,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
       </div>
       {shown && (
         <div className="panel" data-testid="team-roster">
-          <h3><TeamName t={shown} size={28} /> <span className="small muted">expected {shown.expected} FP this week · {shown.games_left} games left</span>
+          <h3><TeamName t={shown} size={28} /> <span className="small muted">expected {shown.expected} FP this week, {shown.games_left} games left</span>
             <button className="small ghost" style={{ marginLeft: 8 }} onClick={() => setShown(null)}>close</button></h3>
           <TeamColumn data={data} team={shown} open={open} />
         </div>
@@ -984,7 +984,7 @@ export function WaiversView({ leagueId, onSelect }) {
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
   const faab = w.type === "FAAB";
   const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["gp", "GP"]];
-  const val = (c, k) => (k === "owned" || k === "started" ? c[k] : k === "games" ? c.games_left * 100 + c.games_next : c.season?.[k]);
+  const val = (c, k) => (["owned", "started", "games_left", "games_next"].includes(k) ? c[k] : c.season?.[k]);
   const claims = !sort ? w.claims : [...w.claims].sort((a, b) => {
     const x = val(a, sort.k), y = val(b, sort.k);
     return x == null || y == null ? (x == null) - (y == null) : sort.dir * (x - y);
@@ -1005,7 +1005,7 @@ export function WaiversView({ leagueId, onSelect }) {
           <tbody>{w.rising.map((c) => (
             <tr key={c.player_id} className="clickable" onClick={() => onSelect(c.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={c.sleeper_id} name={c.name} size={44} />
-                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><TeamLink abbr={c.team} /> · <PosList list={c.pos} /></div></div></div></td>
+                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><TeamLink abbr={c.team} /> <PosList list={c.pos} /></div></div></div></td>
               <td className="num wv-rise"><span className="muted">{c.was.min} →</span> <strong>{c.min}</strong></td>
               <td className="num wv-rise"><span className="muted">{c.was.fp.toFixed(1)} →</span> <strong>{c.fp.toFixed(1)}</strong></td></tr>))}</tbody>
         </table>
@@ -1016,7 +1016,7 @@ export function WaiversView({ leagueId, onSelect }) {
       <div className="wv-head">
         <h3>Best available</h3>
         <span className="wv-chip">{faab ? "Blind FAAB" : `${w.type} priority`}</span>
-        <span className="wv-chip">Runs {w.runs.join(" & ")} · {hour}</span>
+        <span className="wv-chip">Runs {w.runs.join(" & ")} at {hour}</span>
         <span className="wv-next" data-testid="waiver-next">Next run <strong>{runDay} {timeOf(w.next_run)}</strong> <span className="muted">in {until}</span></span>
         {faab && (
           <span className="wv-faab" data-tip="FAAB left this season">
@@ -1031,17 +1031,18 @@ export function WaiversView({ leagueId, onSelect }) {
             {STATS.map(([k, l]) => th(k, l))}
             {th("owned", "Rostered", "The share of all Sleeper leagues that have him on a roster.")}
             {th("started", "Started", "The share of all Sleeper leagues that started him this week.")}
-            {th("games", "Games once he lands", `A claim lands at the next run (${runDay} ${timeOf(w.next_run)}): his games from then, the rest of this week and next week.`)}
+            {th("games_left", "Games this week", `His games this week after a claim lands (${runDay} ${timeOf(w.next_run)}).`)}
+            {th("games_next", "Games next week")}
 </tr></thead>
           <tbody>{claims.map((c) => (
             <tr key={c.player_id} className="clickable" onClick={() => onSelect(c.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={c.sleeper_id} name={c.name} size={44} />
-                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><TeamLink abbr={c.team} /> · <PosList list={c.pos} /></div>
+                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><TeamLink abbr={c.team} /> <PosList list={c.pos} /></div>
                 </div></div></td>
               {STATS.map(([k]) => <td key={k} className="num" data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : c.season[k]) : <span className="muted">-</span>}</td>)}
               <td className="num"><strong>{c.owned != null ? `${c.owned.toFixed(1)}%` : "-"}</strong></td>
               <td className="num">{c.started != null ? `${c.started.toFixed(1)}%` : "-"}</td>
-              <td className="num"><strong>{c.games_left}</strong> <span className="muted">this wk</span> · <strong>{c.games_next}</strong> <span className="muted">next</span></td></tr>))}</tbody>
+              <td className="num"><strong>{c.games_left}</strong></td><td className="num"><strong>{c.games_next}</strong></td></tr>))}</tbody>
         </table>
       ) : <div className="muted">No free agents found.</div>}
     </div>

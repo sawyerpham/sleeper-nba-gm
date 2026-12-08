@@ -92,7 +92,7 @@ def transaction_entries(txs: list[dict], season: dict, name: Callable[[str], str
                 got = [name(p) for p, r in adds.items() if r == rid]
                 got += [f"{pk.get('season')} round {pk.get('round')} pick" for pk in t.get("draft_picks") or [] if pk.get("owner_id") == rid]
                 sides.append(f"{who(rid)} gets {', '.join(got) or 'nothing'}")
-            text, actor = "Trade: " + " · ".join(sides), None
+            text, actor = "Trade: " + "; ".join(sides), None
         else:
             rid = (t.get("roster_ids") or [None])[0]
             parts = []

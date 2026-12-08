@@ -61,7 +61,7 @@ export function liveCall(bid, c) {
   if (!c || c.verdict === "cannot") return { cls: "bad", word: "CAN'T", text: "no open spot he fits, or over your cap" };
   const worth = Math.round(c.fair_value), max = c.recommended, stop = Math.min(max, c.walk_away);
   if (bid < Math.min(worth, stop)) return { cls: "good", word: "BID", text: `$${bid} is under his Worth $${worth}` };
-  if (bid < stop) return { cls: "even", word: "STRETCH", text: `past his Worth $${worth}: only if you need him · stop at $${stop}` };
+  if (bid < stop) return { cls: "even", word: "STRETCH", text: `past his Worth $${worth}: only if you need him, stop at $${stop}` };
   return { cls: "bad", word: "STOP", text: bid >= c.walk_away ? `at or past your walk-away $${c.walk_away}` : `at or past his Max $${max}` };
 }
 

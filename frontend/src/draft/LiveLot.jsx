@@ -72,13 +72,13 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
       <div className="live-lot-head">
         <Headshot sleeperId={lot.sleeper_id} name={lot.full_name} size={56} />
         <div className="live-lot-who">
-          <div className="small muted"><span className="live-dot" /> LIVE IN SLEEPER · nominated by {lot.nominated_by || "?"}</div>
+          <div className="small muted"><span className="live-dot" /> LIVE IN SLEEPER, nominated by {lot.nominated_by || "?"}</div>
           <div className="live-lot-name" onClick={onOpen} data-tip="Open his full profile on the right." data-testid="on-the-block">
             {lot.full_name} <span className="muted">{lot.team_abbr}</span>
           </div>
           <div className="small muted">
-            {row && <><PosList list={row.eligibility} /> · age {row.age} · {Math.round(row.availability * 100)}% <Term k="avail">avail</Term></>}
-            {row?.tier != null && <span className={`tier-tag ${row.tier_size >= 3 && row.tier_left <= 2 ? "last" : ""}`} style={tierHue(row.tier)} data-tip={TERMS.tier[1]}>T{row.tier} · {row.tier_left - 1 === 0 ? "last in his tier" : `${row.tier_left - 1} more like him`}</span>}
+            {row && <><PosList list={row.eligibility} /><span className="fact">age {row.age}</span><span className="fact">{Math.round(row.availability * 100)}% <Term k="avail">avail</Term></span></>}
+            {row?.tier != null && <span className={`tier-tag ${row.tier_size >= 3 && row.tier_left <= 2 ? "last" : ""}`} style={tierHue(row.tier)} data-tip={TERMS.tier[1]}>T{row.tier}, {row.tier_left - 1 === 0 ? "last in his tier" : `${row.tier_left - 1} more like him`}</span>}
             {extra.role && <span className={`role-tag ${extra.role.star ? "star" : ""}`} style={{ marginLeft: 8 }} data-tip={`#${extra.role.rank} on his team by projected FP/G, ${Math.round(extra.role.share * 100)}% of the top 8's production.`}>{extra.role.star ? "★ " : ""}{extra.role.label}</span>}
           </div>
           {inj && <div className="small warn-text" data-testid="live-injury">{inj}</div>}
@@ -111,29 +111,29 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         <div className="live-card win" data-testid="live-win">
           <div className="live-card-title">If you win at ${price}</div>
           {!me ? "—" : price > me.budget.max_bid ? <div className="warn-text">Over your <Term k="cap">cap</Term> ${me.budget.max_bid}: you can't bid that.</div> : <>
-            <div><strong>${afterMoney}</strong> left for {afterOpen} spot{afterOpen !== 1 ? "s" : ""}{afterOpen > 0 && <span className="muted"> · ${Math.round(afterMoney / afterOpen)}/slot</span>}</div>
-            <div className="muted">{slot ? <>fills <PosTag text={slot} /></> : "no open spot"}{stillNeed.length > 0 && <> · still need {stillNeed.map(([s, n]) => `${s}${n > 1 ? `×${n}` : ""}`).join(" ")}</>}</div>
+            <div><strong>${afterMoney}</strong> left for {afterOpen} spot{afterOpen !== 1 ? "s" : ""}{afterOpen > 0 && <span className="fact">${Math.round(afterMoney / afterOpen)}/slot</span>}</div>
+            <div className="muted">{slot ? <>fills <PosTag text={slot} /></> : "no open spot"}{stillNeed.length > 0 && <>, still need {stillNeed.map(([s, n]) => `${s}${n > 1 ? `×${n}` : ""}`).join(" ")}</>}</div>
           </>}
         </div>
         <div className="live-card pass" data-testid="live-pass">
           <div className="live-card-title">Next best players</div>
-          {next.length ? next.map((r) => <div key={r.player_id} className="clip">{r.full_name} <span className="muted">{r.eligibility.join(" ")}</span> <strong>{r.worth != null ? `$${r.worth}` : ""}</strong>{r.fit && <> · <Term k="fit">Fit</Term> <strong className={`fit-num ${r.fit.score >= 70 ? "hi" : r.fit.score >= 45 ? "mid" : "lo"}`}>{r.fit.score}</strong></>}</div>)
+          {next.length ? next.map((r) => <div key={r.player_id} className="clip">{r.full_name} <span className="muted">{r.eligibility.join(" ")}</span> <strong>{r.worth != null ? `$${r.worth}` : ""}</strong>{r.fit && <span className="fact"><Term k="fit">Fit</Term> <strong className={`fit-num ${r.fit.score >= 70 ? "hi" : r.fit.score >= 45 ? "mid" : "lo"}`}>{r.fit.score}</strong></span>}</div>)
             : <div className="muted">Nobody else left for that spot.</div>}
         </div>
         <div className="live-card lockin" data-testid="live-lockin">
           <div className="live-card-title">Lock-In</div>
-          {row ? <div><strong>{row.avg_fpts.toFixed(1)}</strong> <Term k="fpg">proj FP/G</Term> · <strong>{bestGame.toFixed(1)}</strong> <span data-tip={row.weekly_best_avg ? "His average best game of the week last season: what Lock-In lets you keep." : "No games last season: an estimate from his projection."}>avg best game{row.weekly_best_avg ? "" : " (est.)"}</span></div> : <div className="muted">—</div>}
+          {row ? <div><div><strong>{row.avg_fpts.toFixed(1)}</strong> <Term k="fpg">proj FP/G</Term></div><strong>{bestGame.toFixed(1)}</strong> <span data-tip={row.weekly_best_avg ? "His average best game of the week last season: what Lock-In lets you keep." : "No games last season: an estimate from his projection."}>avg best game{row.weekly_best_avg ? "" : " (est.)"}</span></div> : <div className="muted">—</div>}
         </div>
         <div className="live-card keeper" data-testid="live-keeper">
           <div className="live-card-title"><Term k="keeper_outlook" /></div>
-          {k ? <div><span className="muted">at his Max ${k.buy_price}: </span><span className={`verdict ${k.verdict}`}>{k.verdict.toUpperCase()} keep</span>{k.stash && <> <Term k="stash" className="verdict even" /></>}{k.good_up_to != null ? <span className="muted"> · GOOD keep if ≤ <strong>${k.good_up_to}</strong></span> : <span className="muted"> · not a good keep at any price</span>}</div>
+          {k ? <div><span className="muted">at his Max ${k.buy_price}: </span><span className={`verdict ${k.verdict}`}>{k.verdict.toUpperCase()} keep</span>{k.stash && <> <Term k="stash" className="verdict even" /></>}{k.good_up_to != null ? <span className="muted">, GOOD keep if ≤ <strong>${k.good_up_to}</strong></span> : <span className="muted">, not a good keep at any price</span>}</div>
             : <div className="muted">—</div>}
         </div>
       </div>
 
       {(interest.length > 0 || !row) && (
         <div className="small muted live-lot-tips">
-          {interest.length > 0 && <div>Watch out: {interest.join(" · ")}</div>}
+          {interest.length > 0 && <div>Watch out: {interest.map((x) => <span key={x} className="fact">{x}</span>)}</div>}
           {!row && <div>No open spot on your roster fits him, or he's too far down the rankings.</div>}
         </div>
       )}

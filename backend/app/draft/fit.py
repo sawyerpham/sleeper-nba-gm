@@ -97,7 +97,7 @@ def team_fit(session, manager_id: str, player_id: int) -> TeamFit:
                              ("you can't bid on him", v == "cannot" and p.assignable_slot is not None),
                              ("too pricey", v == "pricey"), ("star only at his price", v == "star")) if bad]
     why = ", ".join(drags) if drags else f"starts at {p.assignable_slot}" + (", call BUY" if v == "buy" else "")
-    headline = f"Fit {score} · {verdict}: {why}"
+    headline = f"Fit {score}, {verdict}: {why}"
 
     notes: list[str] = []
     if p.assignable_slot not in (None, "BN"):

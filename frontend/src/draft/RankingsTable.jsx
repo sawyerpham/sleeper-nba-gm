@@ -19,7 +19,7 @@ const valueWhy = (r) => [
   r.availability_factor !== 1 && `× ${r.availability_factor} availability`,
   r.schedule_factor && r.schedule_factor !== 1 && `${r.team_abbr} schedule ${r.schedule_factor > 1 ? "+" : ""}${Math.round((r.schedule_factor - 1) * 100)}% on the Lock-In edge`,
   r.scarcity && `${r.scarcity > 0 ? "+" : ""}${r.scarcity.toFixed(2)} position scarcity`,
-].filter(Boolean).join(" · ");
+].filter(Boolean).join(", ");
 
 const trend = (r) => {
   if (r.proj_fpts == null || !r.last_fpts) return { dir: "", n: 0, diff: 0 };
@@ -74,7 +74,7 @@ export default function RankingsTable({ rows, selectedId, onSelect, onBlock, liv
                   {r.eligibility_source === "none" && <span className="badge none" data-tip="No position listed yet">pos?</span>}
                 </div>
                 <div className="player-sub">
-                  <span className="sub-team">{r.team_abbr || "FA"} · </span>age {r.age ?? "?"} · {r.games_played} GP · last yr {r.last_fpts.toFixed(1)}{r.proj_fpts == null && <span className="badge" data-tip="No projection yet: last season's number">no proj</span>}
+                  <span className="sub-team">{r.team_abbr || "FA"}</span><span className="fact">age {r.age ?? "?"}</span><span className="fact">{r.games_played} GP</span><span className="fact">last yr {r.last_fpts.toFixed(1)}</span>{r.proj_fpts == null && <span className="badge" data-tip="No projection yet: last season's number">no proj</span>}
                   {r.stack_if_added > 1 && <span className="badge" data-tip="players from this NBA team you would have">{r.team_abbr} ×{r.stack_if_added}</span>}
                 </div>
                 </div>
@@ -82,9 +82,9 @@ export default function RankingsTable({ rows, selectedId, onSelect, onBlock, liv
               </td>
               <td className="muted col-narrow-hide">{r.team_abbr || "FA"}</td>
               <td><PosList list={r.eligibility} />{(posFilter ? r.pos_ranks?.[posFilter] : r.pos_rank) && <div className={`pos-rank ${posClass(posFilter ? r.pos_ranks[posFilter] : r.pos_rank)}`} data-tip={posFilter ? `Rank among every ${posFilter}-eligible player by Sleeper average draft position.` : TERMS.pos_rank[1]}>{posFilter ? r.pos_ranks[posFilter] : r.pos_rank}</div>}</td>
-              <td className="num" data-tip={r.proj_fpts != null ? `Sleeper projection · last season ${r.last_fpts.toFixed(1)}` : "No projection: last season's number"}>
+              <td className="num" data-tip={r.proj_fpts != null ? `Sleeper projection\nLast season ${r.last_fpts.toFixed(1)}` : "No projection: last season's number"}>
                 <strong>{r.avg_fpts.toFixed(1)}</strong>
-                {(({ dir, n, diff }) => <span className={`trend ${dir}`} data-tip={n ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)} FP/G vs last season${r.fpg_reason && r.fpg_reason.reason !== "steady" ? ` · ${r.fpg_reason.reason}` : ""}` : ""}>{(dir === "up" ? "▲" : "▼").repeat(n)}</span>)(trend(r))}
+                {(({ dir, n, diff }) => <span className={`trend ${dir}`} data-tip={n ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)} FP/G vs last season${r.fpg_reason && r.fpg_reason.reason !== "steady" ? `\n${r.fpg_reason.reason}` : ""}` : ""}>{(dir === "up" ? "▲" : "▼").repeat(n)}</span>)(trend(r))}
               </td>
               <td className="num col-narrow-hide">{r.owned_pct != null ? `${Math.round(r.owned_pct)}%` : "—"}</td>
               <td className={`num ${r.availability < 0.7 ? "warn-text" : "muted"}`}>{Math.round(r.availability * 100)}%</td>

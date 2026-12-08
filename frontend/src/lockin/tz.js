@@ -13,7 +13,7 @@ const dayKey = (ms) => fmt(ms, { year: "numeric", month: "numeric", day: "numeri
 export const tipInfo = (tip) => {
   const mins = tip ? Math.floor((new Date(tip).getTime() - Date.now()) / 60000) : 0;
   const rel = !tip ? "" : dayKey(tip) === dayKey(Date.now()) ? "Today" : dayKey(tip) === dayKey(Date.now() + 864e5) ? "Tomorrow" : fmt(tip, { weekday: "short", month: "short", day: "numeric" });
-  const when = tip ? `${rel}${rel === "Today" || rel === "Tomorrow" ? "," : " ·"} ${timeOf(tip)}` : "";
+  const when = tip ? `${rel}, ${timeOf(tip)}` : "";
   const countdown = mins <= 0 ? "Tips soon" : [[Math.floor(mins / 1440), "d"], [Math.floor(mins / 60) % 24, "h"], [mins % 60, "m"]].filter(([n]) => n).map(([n, u]) => `${n}${u}`).join(" ");
   return { mins, countdown, when };
 };

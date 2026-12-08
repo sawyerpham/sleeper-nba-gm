@@ -47,7 +47,7 @@ export function TelegramLink({ st, reload }) {
   if (st.linked) {
     return (
       <span data-testid="telegram-on">Alerts go to <strong>{st.chat || "your Telegram"}</strong>
-        {st.bot && <> · <a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener noreferrer" data-testid="telegram-chat">Open the chat</a></>}
+        {st.bot && <>{" "}<a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener noreferrer" data-testid="telegram-chat">Open the chat</a></>}
         {" "}<button className="small" onClick={unlink} data-testid="telegram-unlink">Unlink</button></span>
     );
   }

@@ -31,7 +31,7 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
   const interest = managers.filter((m) => !m.is_user && m.tendency).map((m) => {
     const before = m.tendency.drafted_before?.[String(player.player_id)];
     const fan = tier?.team_abbr && m.tendency.favorite_teams?.includes(tier.team_abbr);
-    return before || fan ? { m, why: [before, fan && `${tier.team_abbr} fan`].filter(Boolean).join(" · ") } : null;
+    return before || fan ? { m, why: [before, fan && `${tier.team_abbr} fan`].filter(Boolean).join(", ") } : null;
   }).filter(Boolean);
   const bump = (d) => { setPrice(String(Math.max(1, n + d))); setFresh(false); };
   const tap = (d) => { setPrice((p) => (fresh ? String(d) : (p + d).replace(/^0+/, "").slice(0, 3))); setFresh(false); };
@@ -58,9 +58,9 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
           <span className="label">{nominatedBy ? "On the block" : "Mark drafted"}</span>
           <span className="on-block" data-testid={nominatedBy ? "on-the-block" : undefined}>{player.full_name}</span>
           {nominatedBy && <span className="small muted">by {nominatedBy}</span>}
-          {tier && tier.tier_size > 1 && <span className={`tier-tag ${tier.tier_left <= 2 ? "last" : ""}`} style={tierHue(tier.tier)} data-tip={TERMS.tier[1]}>T{tier.tier} · {tier.tier_left - 1 === 0 ? "last one in his tier" : `${tier.tier_left - 1} more like him left`}</span>}
+          {tier && tier.tier_size > 1 && <span className={`tier-tag ${tier.tier_left <= 2 ? "last" : ""}`} style={tierHue(tier.tier)} data-tip={TERMS.tier[1]}>T{tier.tier}, {tier.tier_left - 1 === 0 ? "last one in his tier" : `${tier.tier_left - 1} more like him left`}</span>}
           {live && <LiveBid live={live} />}
-          {rec && <span className="small muted"><Term k="worth">worth</Term> <strong>${Math.round(rec.fair_value)}</strong> · <Term k="max">max</Term> <strong data-testid="pick-recommended">${rec.recommended_max}</strong></span>}
+          {rec && <span className="small muted"><span className="fact"><Term k="worth">worth</Term> <strong>${Math.round(rec.fair_value)}</strong></span><span className="fact"><Term k="max">max</Term> <strong data-testid="pick-recommended">${rec.recommended_max}</strong></span></span>}
           <span className="spacer" />
           {search}
           <button type="button" className="small ghost" onClick={onCancel} title="close (Esc)" data-testid="pick-cancel">Cancel</button>
@@ -84,7 +84,7 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
         {interest.length > 0 && (
           <div className="small muted" data-testid="pick-interest">
             <span className="label" style={{ marginRight: 6 }}>Watch out</span>
-            {interest.map(({ m, why }, i) => <span key={m.manager_id}>{i ? " · " : ""}<strong>{m.name}</strong> ({why})</span>)}
+            {interest.map(({ m, why }) => <span key={m.manager_id} className="fact"><strong>{m.name}</strong> ({why})</span>)}
           </div>
         )}
         {error && <div className="error" data-testid="pick-error">{error}</div>}
@@ -118,7 +118,7 @@ function LiveBid({ live }) {
   const left = live.timer_end_at ? Math.max(0, Math.ceil((Date.parse(live.timer_end_at) - now) / 1000)) : null;
   return (
     <span className="live-bid" data-testid="live-bid" title="live from Sleeper">
-      <span className="live-dot" /> high bid <strong>${live.high_bid ?? "?"}</strong>{live.leader && <> · {live.leader}</>}
+      <span className="live-dot" /> high bid <strong>${live.high_bid ?? "?"}</strong>{live.leader && <> by {live.leader}</>}
       {left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left}s</span>}
     </span>
   );

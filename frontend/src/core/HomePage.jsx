@@ -89,7 +89,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
               <span className="small muted">Pick your league</span>
               {found.leagues.map((l) => (
                 <button key={l.league_id} disabled={busy} onClick={() => connect(l.league_id, found.user_id)} data-testid={`home-league-${l.league_id}`}>
-                  <strong>{l.name || `League ${l.league_id}`}</strong><span className="small muted">{l.teams} teams{l.status === "in_season" ? " · in season" : ""}</span>
+                  <strong>{l.name || `League ${l.league_id}`}</strong><span className="small muted">{l.teams} teams{l.status === "in_season" ? ", in season" : ""}</span>
                 </button>
               ))}
             </div>

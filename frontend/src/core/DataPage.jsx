@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import Facts from "./Facts.jsx";
 
 function Reports({ reports }) {
   if (!reports || !reports.length) return null;
@@ -89,13 +90,13 @@ export default function DataPage({ onPoolChanged }) {
         {error && <div className="error">{error}</div>}
         <p>
           State: <strong data-testid="pull-state">{pull.state || "idle"}</strong>
-          {pull.phase && <> · {pull.phase.replace(/_/g, " ")}</>}
-          {pull.error && <span className="error"> · {pull.error}</span>}
+          {pull.phase && <>, {pull.phase.replace(/_/g, " ")}</>}
+          {pull.error && <span className="error">, {pull.error}</span>}
         </p>
         {prog && (
           <div className="row">
             <div className="progress"><div style={{ width: `${prog.total ? Math.round((100 * prog.done) / prog.total) : 0}%` }} /></div>
-            <span className="small">{prog.done} / {prog.total} {prog.current_label} {prog.failed ? `· ${prog.failed} failed` : ""}</span>
+            <span className="small">{prog.done} / {prog.total} {prog.current_label} {prog.failed ? `(${prog.failed} failed)` : ""}</span>
           </div>
         )}
         <Reports reports={pull.reports} />
@@ -106,10 +107,9 @@ export default function DataPage({ onPoolChanged }) {
 
       <h2>How old the data is</h2>
       <div className="panel small">
-        <div>{status?.players ?? 0} players · season {status?.roster_season} · last season's stats {status?.stats_season}</div>
-        <div>
-          Hours since the last update: NBA.com players {caches.nba_player_pool_hours ?? "—"} · game logs {caches.game_logs_hours ?? "—"} · Sleeper players {caches.sleeper_players_hours ?? "—"} · matching {caches.reconcile_hours ?? "—"}
-        </div>
+        <Facts rows={[["Players", status?.players ?? 0], ["Season", status?.roster_season], ["Last season's stats", status?.stats_season]]} />
+        <div className="bid-label" style={{ margin: "12px 0 6px" }}>Hours since the last update</div>
+        <Facts cols={2} rows={[["NBA.com players", caches.nba_player_pool_hours], ["Game logs", caches.game_logs_hours], ["Sleeper players", caches.sleeper_players_hours], ["Matching", caches.reconcile_hours]]} />
       </div>
 
       <h2>Players matched between NBA.com and Sleeper</h2>
@@ -117,9 +117,7 @@ export default function DataPage({ onPoolChanged }) {
         {!rep && <p className="muted">No update yet.</p>}
         {rep && (
           <>
-            <p className="small">
-              {new Date(rep.run_at).toLocaleString()} · {rep.nba_pool_size} players on NBA.com · {rep.sleeper_rostered_size} on NBA teams in Sleeper
-            </p>
+            <Facts rows={[["Last matched", new Date(rep.run_at).toLocaleString()], ["On NBA.com", rep.nba_pool_size], ["On NBA teams in Sleeper", rep.sleeper_rostered_size]]} />
             <NameList title="Different team on each site (Sleeper's is used)" rows={rep.team_conflicts} fmt={(r) => `${r.name}: NBA.com ${r.nba_api} vs Sleeper ${r.sleeper}`} />
             <NameList title="Unsigned in Sleeper, on a team on NBA.com" rows={rep.unsigned_per_sleeper} fmt={(r) => `${r.name} (${r.nba_team}, Sleeper ${r.sleeper_status})`} />
             <NameList title="Players with the same name" rows={rep.collisions} fmt={(r) => `${r.name}: ${r.resolved ? "told apart by birthday" : "NOT told apart"} (${r.candidates.length} players)`} />
