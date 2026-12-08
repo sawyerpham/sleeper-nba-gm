@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import SleeperSync from "./SleeperSync.jsx";
 import SettingsPage from "./SettingsPage.jsx";
@@ -217,7 +218,7 @@ function LeagueBody({ league, onDeleted }) {
       setError(e.message);
     }
   };
-  if (!doc) return <p className={error ? "error" : "muted"}>{error || "Loading…"}</p>;
+  if (!doc) return error ? <p className="error">{error}</p> : <Skeleton />;
   return (
     <>
       <SleeperSync leagueId={leagueId} sleeperLeagueId={doc.league.sleeper_league_id} onSynced={loadDoc} />

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import Skeleton from "./Skeleton.jsx";
 import { PosTag } from "./Pos.jsx";
 import { api } from "../api.js";
 import useSaveShortcut from "../useSaveShortcut.js";
@@ -55,7 +56,7 @@ export default function SettingsPage({ leagueId }) {
   useSaveShortcut(save, !!s);
 
   if (!leagueId) return <p className="muted">Pick a league first.</p>;
-  if (!s) return <p>{error || "Loading…"}</p>;
+  if (!s) return error ? <p>{error}</p> : <Skeleton />;
 
   const set = (patch) => setS({ ...s, ...patch });
   const setDeep = (key, patch) => setS({ ...s, [key]: { ...s[key], ...patch } });

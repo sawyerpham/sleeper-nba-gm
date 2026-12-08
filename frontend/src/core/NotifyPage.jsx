@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 
 // [setting, label, text before the minutes box, lead setting, text after it]; no lead setting = the text alone.
@@ -42,7 +43,7 @@ export function TelegramLink({ st, reload }) {
     }
   };
   const unlink = async () => { await api.del("/notify/link"); reload(); };
-  if (!st) return <span className="muted">Checking Telegram…</span>;
+  if (!st) return <Skeleton kind="inline" label="Checking Telegram" />;
   if (!st.configured) return <span data-testid="telegram-off">Telegram alerts are off right now.</span>;
   if (st.linked) {
     return (
@@ -88,7 +89,7 @@ export default function NotifyPage() {
               onChange={(e) => set({ lock_min_wpa: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })} data-testid="notify-lock-wpa" aria-label="Minimum win chance added" />
             points of win chance <span className="muted">(0 = every lock call; the card's WPA)</span></label>
         </div>
-      ) : <div className="small muted loading">{st?.error || "Loading…"}</div>}
+      ) : st?.error ? <div className="small muted loading">{st.error}</div> : <Skeleton kind="form" />}
       {msg && <div className={`small ${msg === "Saved" ? "muted" : "warn-text"}`} data-testid="notify-msg">{msg}</div>}
     </div>
   );

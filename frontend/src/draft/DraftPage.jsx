@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Skeleton from "../core/Skeleton.jsx";
 import { posClass } from "../core/Pos.jsx";
 import { api, qs } from "../api.js";
 import RankingsTable from "./RankingsTable.jsx";
@@ -150,7 +151,7 @@ export default function DraftPage({ leagueId, leagueName }) {
   }, [rankings, filter, posFilter, sort]);
 
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
-  if (!view) return <div className={`panel ${error ? "error" : "muted"}`}>{error || "Loading…"}</div>;
+  if (!view) return <div className={`panel ${error ? "error" : ""}`}>{error || <Skeleton kind="draft" />}</div>;
 
   const live = view.status === "live";
   const bump = () => setRefreshKey((k) => k + 1);

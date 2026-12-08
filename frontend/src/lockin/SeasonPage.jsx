@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Skeleton from "../core/Skeleton.jsx";
 import { createPortal } from "react-dom";
 import { api, qs } from "../api.js";
 import Headshot from "../core/Headshot.jsx";
@@ -72,7 +73,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
   return (
     <div className="panel scroll team-panel" data-testid="team-panel">
       <button className="sidebar-close" onClick={onClose} title="Close team" data-testid="team-close" aria-label="Close team"><Icon name="x" /></button>
-      {!t ? <div className="muted">{error || `Loading ${abbr}…`}</div> : <>
+      {!t ? error ? <div className="muted">{error}</div> : <Skeleton kind="team" label={`Loading ${abbr}`} /> : <>
         <TeamSummary t={t} link={false} record={results.length ? `${results.filter((r) => r === "W").length}-${results.filter((r) => r === "L").length}` : null} />
         <nav className="profile-tabs" data-testid="team-tabs">
           {TEAM_TABS.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`team-tab-${id}`}>{label}</button>)}
@@ -107,7 +108,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
           </table></DragScroll>
         )}
         {tab === "news" && <DragScroll vertical className="sec news-scroll">{news ? (news.length ? news.map((n, i) => <NewsNote key={i} n={n} open={onOpenPid} />) : <div className="muted">No recent notes on this team's players.</div>)
-          : <div className="muted">Loading news…</div>}</DragScroll>}
+          : <Skeleton kind="notes" />}</DragScroll>}
         {tab === "roster" && (
           <RosterStatus injuries={t.injuries} onOpenPid={onOpenPid} />
         )}
@@ -145,7 +146,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
   return (
     <div className="panel scroll game-panel" data-testid="game-panel">
       <button className="sidebar-close" onClick={onClose} title="Close game" data-testid="game-close" aria-label="Close game"><Icon name="x" /></button>
-      {!g ? <div className="muted">{error || "Loading the game…"}</div> : <>
+      {!g ? error ? <div className="muted">{error}</div> : <Skeleton kind="game" label="Loading the game" /> : <>
         <div className="gp-score">
           {g.teams.map((t, i) => (
             <React.Fragment key={t.abbr}>
@@ -460,7 +461,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
       <button className="mu-arrow neon-arrow right" onClick={() => step(1)} data-tip="Next matchup" aria-label="Next matchup" data-testid="mu-next"><NeonArrow dir="right" /></button>
     </>
   );
-  if (!shown) return <div className="panel matchup"><div className="mu-head">{!mobile && nav}<div className="muted">Loading matchup {idx + 1} of {n}…</div></div></div>;
+  if (!shown) return <Skeleton kind="matchup" label={`Loading matchup ${idx + 1} of ${n}`} />;
   const o = shown.opponent;
   const L = bySlot(me.rows, data.roster_positions, data.reserve_slots);
   const R = o ? bySlot(them.rows, data.roster_positions, data.reserve_slots) : { lines: [], bench: [], ir: [] };
@@ -679,7 +680,7 @@ function TeamsReport({ leagueId, open, refreshKey }) {
   return (
     <div className="panel news-teams" data-testid="teams-report">
       <h3>Teams Report</h3>
-      {!r ? <div className="muted">Loading injuries…</div> : r.teams.map((t, i) => (
+      {!r ? <Skeleton kind="injuries" label="Loading injuries" /> : r.teams.map((t, i) => (
         <div key={t.abbr} className="tr-team clickable" onClick={() => openTeam?.(t.abbr)} data-testid={`report-${t.abbr}`}>
           <span className="muted tr-rank">{i + 1}</span>
           <img src={teamLogo(t.abbr)} alt="" width={24} height={24} />
@@ -736,7 +737,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
     api.get(`/leagues/${leagueId}/season/news`).then((n) => { setNews(n); setError(""); }).catch((e) => setError(e.message));
   }, [leagueId, refreshKey, watchKey]);
   if (error) return <div className="panel error">{error}</div>;
-  if (!news) return <div className="panel muted">Loading news…</div>;
+  if (!news) return <Skeleton kind="news" label="Loading news" />;
   const words = q.toLowerCase().trim();
   const keep = (n) => (!nba || n.team === nba) && (!inj || n.injury)
     && (!words || [n.name, n.team, n.user, n.headline, n.story].join(" ").toLowerCase().includes(words));
@@ -790,7 +791,7 @@ function BestGames({ leagueId, week, openPid, openGame }) {
   return (
     <div className="panel" data-testid="best-games">
       <h3>Best games</h3>
-      {!games ? <div className="muted small">Loading…</div> : !games.length ? <div className="muted small">No games played yet.</div> : (
+      {!games ? <Skeleton kind="best" /> : !games.length ? <div className="muted small">No games played yet.</div> : (
         <div className="best-games">{games.map((b, i) => {
           const g = b.game, sides = [[b.team, g.score], [g.opp, g.opp_score]], [away, home] = g.home ? [sides[1], sides[0]] : sides;
           const status = g.state === "in" ? quarters(g.detail) : g.state === "post" ? "Final" : "";
@@ -932,8 +933,6 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
   }, [leagueId, data.week, data.now?.slice(0, 16), over]);
   return (
     <>
-      <WeekReport data={data} leagueId={leagueId} />
-      <TopFreeAgents data={data} leagueId={leagueId} openPid={openPid} />
       <AiBrief leagueId={leagueId} />
       <div className="panel">
         <h3>Matchups</h3>
@@ -972,6 +971,8 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
               <td className="num">{fp(t.fpts)}</td><td className="num">{data.waiver ? `$${(data.faab_budget ?? 100) - (t.faab_used || 0)}` : "?"}</td></tr>))}</tbody>
         </table>
       </div>}
+      <WeekReport data={data} leagueId={leagueId} />
+      <TopFreeAgents data={data} leagueId={leagueId} openPid={openPid} />
     </>
   );
 }
@@ -980,7 +981,7 @@ export function WaiversView({ leagueId, onSelect }) {
   const [w, setW] = useState(null);
   const [sort, setSort] = useState(null);
   useEffect(() => { api.get(`/leagues/${leagueId}/season/waivers`).then(setW).catch(() => setW(null)); }, [leagueId]);
-  if (!w) return <div className="panel waivers">Loading free agents…</div>;
+  if (!w) return <div className="panel waivers"><Skeleton kind="waivers" label="Loading free agents" /></div>;
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
   const faab = w.type === "FAAB";
   const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["gp", "GP"]];

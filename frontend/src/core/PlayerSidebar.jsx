@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Skeleton from "./Skeleton.jsx";
 import { PosList, PosTag, posClass, tierHue } from "./Pos.jsx";
 import { api, qs } from "../api.js";
 import { CallBadge, Term, TERMS } from "./Terms.jsx";
@@ -48,7 +49,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
   useEffect(() => { load(); }, [load, refreshKey]);
 
   if (!playerId) return season ? null : <div className="panel muted">Select a player to see his profile, his Fit for your team, his Worth and his Max.</div>;
-  if (!data) return <div className="panel">{error || "Loading…"}</div>;
+  if (!data) return <div className={`panel ${season ? "scroll" : ""}`}>{error || <Skeleton kind={season ? "player" : "form"} />}</div>;
 
   const rec_ = data.record;
   const shownId = rec_.player_id;
@@ -137,7 +138,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
         <nav className="profile-tabs" data-testid="profile-tabs">
           {TABS.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`profile-${id}`}>{label}</button>)}
         </nav>
-        {!ready ? <div className="small muted loading">Loading…</div>
+        {!ready ? <Skeleton kind={tab === "log" ? "log" : "summary"} />
           : tab === "summary" ? <SeasonSummary sea={sea} onOpenGame={onOpenGame} onOpenMatchup={onOpenMatchup} />
           : tab === "log" ? <SeasonLog key={sea.player_id} sea={sea} leagueId={leagueId} onOpenGame={onOpenGame} view={view} onView={onView} />
           : tab === "team" ? (teamCard || <div className="small muted">No NBA team.</div>)

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Skeleton from "../core/Skeleton.jsx";
 import { api, qs } from "../api.js";
 import HomePage from "../core/HomePage.jsx";
 import AdminPage from "../core/AdminPage.jsx";
@@ -147,7 +148,15 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
   }, [focusRid, myRid, week, leagueId, s.data?.now]);
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
   if (s.error && !s.data) return <div className="panel error">{s.error}</div>;
-  if (!s.data || !s.plan) return <div className="panel">Loading your week…</div>;
+  if (!s.data || !s.plan) return (
+    <div className={`ap-page ap-view-${view}`}>
+      <div className="ap-top"><h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1></div>
+      {view === "week" && <Skeleton kind="week" label="Loading your week" />}
+      {view === "news" && <div className="ap-fill"><Skeleton kind="news" /></div>}
+      {view === "league" && <div className="ap-scroll"><Skeleton kind="league" /></div>}
+      {view === "waivers" && <div className="ap-scroll"><div className="panel waivers"><Skeleton kind="waivers" /></div></div>}
+    </div>
+  );
   const { data, plan } = s;
   const away = focusRid != null && focusRid !== plan.roster_id;
   const shown = away ? other : plan;
@@ -216,7 +225,7 @@ function Widgets({ data, plan, shown, open }) {
           <circle cx="40" cy="40" r={R} className="trk" />
           <circle cx="40" cy="40" r={R} className="val" strokeDasharray={`${wait ? 0 : C * p.win_chance} ${C}`} transform="rotate(-90 40 40)" />
         </svg>
-        <div><span className="ap-label">Win chance</span><strong className="ap-num">{wait ? "…" : pct(p.win_chance)}</strong></div>
+        <div><span className="ap-label">Win chance</span><strong className="ap-num">{wait ? <Skeleton kind="inline" /> : pct(p.win_chance)}</strong></div>
       </div>
       <div className="ap-widget">
         <span className="ap-label">Next check-in</span>
@@ -225,7 +234,7 @@ function Widgets({ data, plan, shown, open }) {
       </div>
       <div className="ap-widget ap-lock-widget" data-testid="lockable">
         <span className="ap-label">Lockable games</span>
-        {wait ? <span className="ap-foot">loading</span> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
+        {wait ? <Skeleton kind="inline" /> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
           <div className="ap-locks">
             {lockable.slice(0, 6).map((r) => {
               const e = lockEdge(r), best = r.lock_at?.[0];
@@ -264,7 +273,7 @@ function Calls({ data, plan }) {
   return (
     <section className="panel ap-group" data-testid="calls">
       <h3>Calls</h3>
-      {!plan && <div className="ap-row ap-empty">Loading…</div>}
+      {!plan && <div className="ap-row"><Skeleton kind="inline" /></div>}
       {plan && !calls.length && <div className="ap-row ap-empty ap-mascot-row"><pre className="ap-mascot" role="img" aria-label="Nothing to do right now">{MASCOT}</pre></div>}
       {calls.map((c) => (
         <div key={c.key} className={`ap-row ap-call ${c.tone}`} data-testid="watch-line">

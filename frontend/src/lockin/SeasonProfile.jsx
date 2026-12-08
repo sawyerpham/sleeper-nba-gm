@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Skeleton from "../core/Skeleton.jsx";
 import { api, qs } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
 import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
@@ -50,9 +51,10 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
             ))}
           </div>
           <div className="sp-last-row">
-            <div className="small muted best-line">{[["PTS", g.pts], ["REB", g.reb], ["AST", g.ast], ["STL", g.stl], ["BLK", g.blk], ["TO", g.to]].map(([k, v]) => <span key={k}><strong>{v}</strong> {k}</span>)}
-              {g.fga != null && <><span>{g.fgm}/{g.fga} FG</span><span>{g.ftm}/{g.fta} FT</span></>}<span>{g.min} MIN</span></div>
             <div className="sp-fp"><span>{f2(g.fp)}</span><small>FP</small></div>
+            <div className="sp-line">{[["PTS", g.pts], ["REB", g.reb], ["AST", g.ast], ["STL", g.stl], ["BLK", g.blk], ["TO", g.to],
+              ...(g.fga != null ? [["FG", `${g.fgm}/${g.fga}`], ["FT", `${g.ftm}/${g.fta}`]] : []), ["MIN", g.min]]
+              .map(([k, v]) => <span key={k}><strong>{v}</strong><small>{k}</small></span>)}</div>
           </div>
         </div>
       )}
@@ -151,7 +153,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
           {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       )}
-      {!rows ? <div className="small muted loading">{past?.error || "Loading…"}</div> : (
+      {!rows ? past?.error ? <div className="small muted loading">{past.error}</div> : <Skeleton kind="log" /> : (
         <table className="sp-log" data-testid="season-log">
           <thead><tr><th>WK</th><th>OPP</th><th>DATE</th>{LOG_COLS.map(([h]) => <th key={h} className="log-cell">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (

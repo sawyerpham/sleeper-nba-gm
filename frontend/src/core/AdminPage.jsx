@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import DataPage from "./DataPage.jsx";
 
@@ -30,7 +31,7 @@ function BotSettings() {
   return (
     <section className="panel" data-testid="admin-bot">
       <h3>Telegram bot</h3>
-      <p>{!bot ? "Loading…" : bot.configured
+      <p>{!bot ? <Skeleton kind="inline" /> : bot.configured
         ? <>Alerts go out from <strong>@{bot.bot || "?"}</strong> <span className="small muted">({bot.linked} chats linked)</span></>
         : "No bot set: Telegram alerts are off for everyone."}</p>
       <form className="ap-admin-bot" onSubmit={(e) => { e.preventDefault(); save(token.trim()); }}>
@@ -230,7 +231,7 @@ export default function AdminPage({ onPoolChanged }) {
   const peak = st ? Math.max(1, ...st.signups_by_day.map((d) => d.n)) : 1;
   return (
     <div className="ap-page ap-view-admin" data-testid="admin">
-      <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.players} players in the pool` : "Loading…"}</span></h1></div>
+      <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>
       {error && <div className="panel error">{error}</div>}
       <div className="ap-scroll ap-admin">
         <div className="ap-admin-tiles">
