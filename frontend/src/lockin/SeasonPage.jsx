@@ -426,8 +426,11 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
   const flashed = React.useRef(null);
   useEffect(() => {
     if (!focus || flashed.current === focus || !shown || shown.roster_id !== leftRid || !gridRef.current) return;
+    if (idxOf(focus.rid) !== idx || (thin && leftRid !== focus.rid)) return;   // still showing the matchup before the jump
     flashed.current = focus;
     const side = focus.rid === leftRid ? "left" : "right", panel = gridRef.current.closest(".matchup");
+    const one = focus.sid && panel.querySelector(`[data-testid="mu-${focus.sid}"]`);
+    if (one) { one.scrollIntoView({ behavior: "smooth", block: "center" }); flashEl(one); return; }
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
     [...panel.querySelectorAll(`.mu-card.${side}`), panel.querySelector(side === "left" ? ".mu-head > .mu-team:not(.right)" : ".mu-head > .mu-team.right")].forEach((el) => el && flashEl(el));
   });
@@ -828,7 +831,7 @@ const reportWeek = (data) => (data.dates?.length > 0 && data.today > data.dates[
 
 /** The report on the week shown once it's over, else the week before: best and worst team, league awards, and every
  *  manager's efficiency (points locked out of their best possible lineup). */
-function WeekReport({ data, leagueId }) {
+function WeekReport({ data, leagueId, onPick }) {
   const week = reportWeek(data);
   const [r, setR] = useState(null);
   useEffect(() => {
@@ -841,7 +844,7 @@ function WeekReport({ data, leagueId }) {
   const ofMax = (t) => `${fp(t.points)} of ${fp(t.perfect)} FP`;
   const tile = (label, t, line) => t && (
     <div className="wr-tile"><span className="ap-label">{label}</span>{line && <span className="small muted">{line}</span>}
-      <div className="wr-team"><TeamName t={t} size={28} /><strong>{fp(t.points)}</strong></div></div>
+      <div className="wr-team clickable" onClick={() => onPick(t.roster_id)}><TeamName t={t} size={28} /><strong>{fp(t.points)}</strong></div></div>
   );
   const most = rep.teams[0], least = rep.teams[rep.teams.length - 1];
   return (
@@ -862,7 +865,7 @@ function WeekReport({ data, leagueId }) {
       <div className="panel" data-testid="peak-performance">
         <h3>Peak performance</h3>
         {rep.teams.map((t, i) => (
-          <div key={t.roster_id} className="pp-row">
+          <div key={t.roster_id} className="pp-row clickable" onClick={() => onPick(t.roster_id)}>
             <b className="pp-rank">{i + 1}</b>
             <TeamName t={t} size={28} record={false} />
             <span className="small muted pp-pts">{ofMax(t)}</span>
@@ -974,7 +977,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
               <td className="num">{fp(t.fpts)}</td><td className="num">{data.waiver ? `$${(data.faab_budget ?? 100) - (t.faab_used || 0)}` : "?"}</td></tr>))}</tbody>
         </table>
       </div>}
-      <WeekReport data={data} leagueId={leagueId} />
+      <WeekReport data={data} leagueId={leagueId} onPick={show} />
       <TopFreeAgents data={data} leagueId={leagueId} openPid={openPid} />
     </>
   );

@@ -78,7 +78,7 @@ export default function useSeason(leagueId, onWeek) {
   const openPid = (pid) => (pid ? go({ pid }) : close());
   const open = (sid) => { const pid = data?.players[sid]?.player_id; if (pid) go({ pid }); };
 
-  const openMatchup = (rid) => { setWeek(null); setMatchup({ rid }); close(); onWeek?.(); };
+  const openMatchup = (rid, sid) => { setWeek(null); setMatchup({ rid, sid }); close(); onWeek?.(); };   // sid: highlight that player, else the whole side
 
   return {
     week, setWeek, data, plan, error, tick, syncing, sync, setLock, matchup, openMatchup, clearMatchup: () => setMatchup(null),

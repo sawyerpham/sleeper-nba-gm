@@ -118,7 +118,7 @@ export default function App({ user }) {
             <button className="small" onClick={signOut} data-testid="demo-exit">Exit demo</button>
           </div>
         ) : <SiteBanner />}
-        <ErrorBoundary key={tab}>
+        <ErrorBoundary at={tab}>
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
@@ -198,7 +198,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
         <div className="ap-sheet-wrap" {...backdrop}>
           <Dialog className="ap-sheet" label="Card" data-testid="card-sheet">
             <CardNav s={s} />
-            <ErrorBoundary key={JSON.stringify([s.cur.pid, s.cur.team, s.cur.game?.game.event])}><CurrentCard s={s} leagueId={leagueId} /></ErrorBoundary>
+            <ErrorBoundary at={JSON.stringify([s.cur.pid, s.cur.team, s.cur.game?.game.event])}><CurrentCard s={s} leagueId={leagueId} /></ErrorBoundary>
           </Dialog>
         </div>
       )}

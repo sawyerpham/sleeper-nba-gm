@@ -90,7 +90,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
           <div className="sp-stat"><span>Owner</span>{sea.owner
             ? <strong className={`${sea.owner.is_user ? "sp-good" : ""} ${onOpenMatchup ? "clickable" : ""}`} data-testid="owner"
               {...(onOpenMatchup && { role: "button", tabIndex: 0, "data-tip": "Show this week's matchup",
-                onClick: () => onOpenMatchup(sea.owner.roster_id), onKeyDown: (e) => e.key === "Enter" && onOpenMatchup(sea.owner.roster_id) })}>
+                onClick: () => onOpenMatchup(sea.owner.roster_id, sea.sleeper_id), onKeyDown: (e) => e.key === "Enter" && onOpenMatchup(sea.owner.roster_id, sea.sleeper_id) })}>
               {sea.owner.is_user ? "You" : sea.owner.name}</strong>
             : <strong>Free agent</strong>}</div>
           {sea.owner && <div className="sp-stat"><span>Slot</span><strong><PosTag text={sea.owner.slot} /></strong></div>}
