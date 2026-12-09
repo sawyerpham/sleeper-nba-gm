@@ -35,7 +35,6 @@ from .service import (
     team_ranks,
     team_schedule,
     team_stat_rows,
-    top_free_agents,
     trending,
     waivers,
     week_view,
@@ -101,16 +100,6 @@ def report(league_id: str, week: int = Query(..., ge=1), state: AppState = Depen
     session = _session(state, league_id)
     try:
         return {"report": weekly_report(week_view(session, _fetch(state), week))}
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-
-
-@router.get("/top-free")
-def top_free(league_id: str, week: int = Query(..., ge=1), state: AppState = Depends(get_state)) -> dict:
-    """The League tab's Top free agents: the best one at each position in that week."""
-    session, fetch = _session(state, league_id), _fetch(state)
-    try:
-        return {"players": top_free_agents(session, fetch, week_view(session, fetch, None), week)}
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -286,11 +275,18 @@ def set_watch(league_id: str, body: Watch, state: AppState = Depends(get_state))
 
 
 @router.get("/waivers")
-def waiver_claims(league_id: str, state: AppState = Depends(get_state)) -> dict:
-    """Waiver claims: free agents ranked by upgrade over your weakest player, with guide bids and the next waiver run."""
+def waiver_claims(league_id: str, request: Request, state: AppState = Depends(get_state)) -> dict:
+    """Waiver claims: free agents ranked by upgrade over your weakest player, with guide bids and the next waiver run. A
+    premium account also gets DeepSeek's saved reason under each free agent to watch."""
+    from ..ai import why_notes
     session = _session(state, league_id)
     try:
         fetch = _fetch(state)
-        return waivers(session, fetch, week_view(session, fetch))
+        out = waivers(session, fetch, week_view(session, fetch))
+        if request.state.user["telegram"]:
+            notes = why_notes(state.store)
+            for p in out.get("watch", []):
+                p["why"] = notes.get(p["sleeper_id"])
+        return out
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc

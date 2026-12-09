@@ -1526,11 +1526,21 @@ def on_the_rise(now: dict[str, dict], free: set[str], mine: list[str]) -> dict:
     return {"rising": sorted(up, key=lambda x: -x[1]["fp"])[:5], "weakest": low}
 
 
+def free_to_watch(top: list[dict], rising: list[tuple[str, dict]], now: dict[str, dict], who) -> list[dict]:
+    """The Waivers tab's Free agents to watch: the best at each position last week (top_free_agents), then the others on
+    the rise, as one list; a player in both appears once. `now` is `form`, `who` makes a player's card."""
+    out = {p["sleeper_id"]: {**who(p["sleeper_id"], now.get(p["sleeper_id"]) or {}), "best": p["slot"], "week_fp": p["fp"], "rising": False}
+           for p in top}
+    for sid, f in rising:
+        out.setdefault(sid, {**who(sid, f), "best": None, "week_fp": None})["rising"] = True
+    return list(out.values())
+
+
 def waivers(session, fetch: Fetch, view: dict) -> dict:
     """The best free agents in this league by how many Sleeper leagues roster them (Sleeper's research data, the
     "% rostered" its app shows; undocumented, on api.sleeper.com), with % started,
     his season averages and the games he plays once a claim lands (the next waiver run: this week after it and next); and
-    the free agents on the rise (on_the_rise)."""
+    the free agents to watch (free_to_watch)."""
     waiver = view.get("waiver")
     if waiver is None:
         return {"error": "Couldn't receive Sleeper waiver and FAAB data.", "claims": []}
@@ -1564,7 +1574,8 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
     by_sid = {r.sleeper_id: (pid, r) for pid, r in session.players.items() if r.sleeper_id}
     tags = view.get("injury_tags", {})
     pickable = {sid for sid, (_, r) in by_sid.items() if sid not in rostered and r.team_abbr and tags.get(sid) not in ("Out", "IR")}
-    rise = on_the_rise(form(stat_rows, done, lg.scoring, date.fromisoformat(view["today"])), pickable,
+    now = form(stat_rows, done, lg.scoring, date.fromisoformat(view["today"]))
+    rise = on_the_rise(now, pickable,
                        [sid for sid in me["players"] if sid not in (me.get("reserve") or [])])
     who = lambda sid, f: {"player_id": by_sid[sid][0], "sleeper_id": sid, "name": by_sid[sid][1].full_name, "team": by_sid[sid][1].team_abbr,
                           "pos": getattr(session.overrides.get(by_sid[sid][0]), "eligibility", []), "injury_tag": tags.get(sid), **f}
@@ -1579,7 +1590,11 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
                         "injury_tag": view.get("injury_tags", {}).get(r.sleeper_id), "season": avg.get(r.sleeper_id),
                         "games_left": after.get((r.team_abbr, week), 0), "games_next": after.get((r.team_abbr, week + 1), 0)})
     budget = view.get("faab_budget", FAAB_TOTAL)
+    over = view.get("dates") and view["today"] > view["dates"][-1]
+    last = week if over else week - 1   # the newest finished week
     faab = waiver["type"] == "FAAB"
     return {"faab_left": budget - (me.get("faab_used") or 0), "claims": out, "budget": budget if faab else None,
             "type": waiver["type"], "next_run": run.isoformat(), "runs": [DAY_NAMES[d] for d in lg.waiver_days],
-            "run_hour": lg.waiver_hour, **{k: [who(sid, f) for sid, f in v if sid in by_sid] for k, v in rise.items()}}
+            "run_hour": lg.waiver_hour, "weakest": [who(sid, f) for sid, f in rise["weakest"] if sid in by_sid],
+            "watch": free_to_watch(top_free_agents(session, fetch, view, last) if last else [],
+                                   [(sid, f) for sid, f in rise["rising"] if sid in by_sid], now, who)}

@@ -878,30 +878,6 @@ function WeekReport({ data, leagueId, onPick }) {
   );
 }
 
-/** The best free agent at each position by their average in the report's week. */
-function TopFreeAgents({ data, leagueId, openPid }) {
-  const week = reportWeek(data);
-  const [players, setPlayers] = useState([]);
-  useEffect(() => {
-    setPlayers([]);
-    if (week >= 1) api.get(`/leagues/${leagueId}/season/top-free` + qs({ week })).then((x) => setPlayers(x.players)).catch(() => setPlayers([]));
-  }, [leagueId, week]);
-  if (!players.length) return null;
-  return (
-    <div className="panel" data-testid="top-free-agents">
-      <h3>Top free agents</h3>
-      <div className="fa-grid">{players.map((p) => (
-        <button type="button" key={p.slot} className="wr-tile fa-card" onClick={() => openPid?.(p.player_id)}>
-          <PosTag text={p.slot} />
-          <TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} size={56} />
-          <strong>{p.name}<InjuryTag tag={p.injury_tag} /></strong>
-          <span className="small muted"><PosList list={p.pos} /></span>
-          <span className="fa-fp">{fp(p.fp)}<small className="muted"> avg FP</small></span>
-        </button>))}</div>
-    </div>
-  );
-}
-
 /** A premium account's daily AI sections: Your team (things only research would turn up) and Around the NBA. */
 function AiBrief({ leagueId }) {
   const [b, setB] = useState(null);
@@ -978,8 +954,32 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
         </table>
       </div>}
       <WeekReport data={data} leagueId={leagueId} onPick={show} />
-      <TopFreeAgents data={data} leagueId={leagueId} openPid={openPid} />
     </>
+  );
+}
+
+/** The best free agent at each position last week and the others whose minutes and points grew, each with a premium
+ *  account's reason why. Numbers: the 3 weeks before -> the last 7 days. */
+function FreeToWatch({ players, weakest, onSelect }) {
+  const change = (label, was, now) => now != null && <span className="fw-stat"><small>{label}</small>{was != null && <span className="muted">{was} →</span>}<strong>{now}</strong></span>;
+  return (
+    <div className="panel waivers" data-testid="free-to-watch">
+      <h3>Free agents to watch</h3>
+      <div className="fw-grid">{players.map((p) => (
+        <button type="button" key={p.sleeper_id} className="wr-tile fw-card" onClick={() => onSelect(p.player_id)}>
+          <span className="fw-head">
+            <TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} size={48} />
+            <span className="fw-who"><strong>{p.name}<InjuryTag tag={p.injury_tag} /></strong><span className="small muted">{p.team} <PosList list={p.pos} /></span></span>
+          </span>
+          <span className="fw-tags">
+            {p.best && <span className="fact">Best <PosTag text={p.best} /> last week: {fp(p.week_fp)}</span>}
+            {p.rising && <span className="fact">On the rise</span>}
+          </span>
+          <span className="fw-stats">{change("MIN", p.was?.min, p.min)}{change("FP/G", p.was?.fp?.toFixed(1), p.fp?.toFixed(1))}</span>
+          {p.why && <span className="fw-why">{p.why}</span>}
+        </button>))}</div>
+      {weakest?.length > 0 && <div className="small muted wv-weak">Your lowest in the last 7 days: {weakest.map((c) => `${c.name} ${c.fp.toFixed(1)}`).join(", ")}</div>}
+    </div>
   );
 }
 
@@ -1004,21 +1004,7 @@ export function WaiversView({ leagueId, onSelect }) {
   const hour = `${w.run_hour % 12 || 12} ${w.run_hour < 12 ? "AM" : "PM"}`;
   return (
     <>
-    {w.rising?.length > 0 && (
-      <div className="panel waivers" data-testid="rising">
-        <h3>On the rise</h3>
-        <table className="wv-table rising">
-          <thead><tr><th>Player</th><th className="num">Minutes</th><th className="num">FP/G</th></tr></thead>
-          <tbody>{w.rising.map((c) => (
-            <tr key={c.player_id} className="clickable" onClick={() => onSelect(c.player_id)}>
-              <td><div className="wv-player"><Headshot sleeperId={c.sleeper_id} name={c.name} size={44} />
-                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><TeamLink abbr={c.team} /> <PosList list={c.pos} /></div></div></div></td>
-              <td className="num wv-rise"><span className="muted">{c.was.min} →</span> <strong>{c.min}</strong></td>
-              <td className="num wv-rise"><span className="muted">{c.was.fp.toFixed(1)} →</span> <strong>{c.fp.toFixed(1)}</strong></td></tr>))}</tbody>
-        </table>
-        {w.weakest?.length > 0 && <div className="small muted wv-weak">Your lowest in the last 7 days: {w.weakest.map((c) => `${c.name} ${c.fp.toFixed(1)}`).join(", ")}</div>}
-      </div>
-    )}
+    {w.watch?.length > 0 && <FreeToWatch players={w.watch} weakest={w.weakest} onSelect={onSelect} />}
     <div className="panel waivers" data-testid="waivers">
       <div className="wv-head">
         <h3>Best available</h3>
