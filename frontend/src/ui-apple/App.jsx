@@ -357,7 +357,7 @@ function Slate({ data, s, rid }) {
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
-              <span key={t} className={`ap-team${g.state === "post" && sc < opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && <b>{sc ?? ""}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{sc > opp ? "◂" : ""}</i>}</span>
+              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && <b>{sc ?? ""}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
             ))}
             {g.state === "pre" && <b className="ap-vs">-</b>}
           </span>
