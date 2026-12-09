@@ -3,7 +3,8 @@ import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { createPortal } from "react-dom";
-import { api, qs } from "../api.js";
+import { api, getKeep, peek, qs } from "../api.js";
+import useGet from "../core/useGet.js";
 import Headshot from "../core/Headshot.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import PlayerSidebar, { DepthGrid, RosterStatus, TeamRanks, TeamSummary } from "../core/PlayerSidebar.jsx";
@@ -63,11 +64,12 @@ const TEAM_TABS = [["roster", "Roster"], ["schedule", "Schedule"], ["stats", "St
 export const teamLogo = (abbr) => `https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`;
 const shortName = (n) => { const [first, ...rest] = (n || "").split(" "); return rest.length ? `${first[0]}. ${rest.join(" ")}` : n; };
 export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
-  const [t, setT] = useState(null);
+  const teamUrl = `/leagues/${leagueId}/season/team` + qs({ abbr });
+  const [t, setT] = useState(() => peek(teamUrl));
   const [error, setError] = useState("");
   const [tab, setTab] = useState("roster");
   const [news, setNews] = useState(null);
-  useEffect(() => { api.get(`/leagues/${leagueId}/season/team` + qs({ abbr })).then(setT).catch((e) => setError(e.message)); }, [leagueId, abbr]);
+  useEffect(() => { getKeep(teamUrl).then(setT).catch((e) => setError(e.message)); }, [leagueId, abbr]);
   useEffect(() => {
     if (tab === "news" && !news) api.get(`/leagues/${leagueId}/season/team/news` + qs({ abbr })).then((x) => setNews(x.news)).catch(() => setNews([]));
   }, [tab, news, leagueId, abbr]);
@@ -129,14 +131,16 @@ const GpHead = ({ src, size }) => src
   ? <img className="gp-head" src={src} alt="" width={size} height={size} style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
   : <span className="gp-head" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} />;
 export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
-  const [g, setG] = useState(null);
+  const { event, date, team, opp, state } = sel.game;
+  const [g, setG] = useState(() => peek(`/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp })));
   const [error, setError] = useState("");
   const { list: matches } = useNBAMatches();
-  const { event, date, team, opp, state } = sel.game;
   const beat = event || state !== "post" ? data.now : null; // reloads with the week; a finished game from a game log: never
+  const gameUrl = `/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp });
   useEffect(() => {
-    api.get(`/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp })).then((x) => { setG(x); setError(""); }).catch((e) => setError(e.message));
-  }, [leagueId, event, date, team, opp, beat]);
+    if (peek(gameUrl)) setG(peek(gameUrl));
+    getKeep(gameUrl).then((x) => { setG(x); setError(""); }).catch((e) => setError(e.message));
+  }, [gameUrl, beat]);
   const owner = {};
   for (const t of data.teams) for (const sid of t.players) {
     const n = data.players[sid]?.name;
@@ -678,10 +682,9 @@ function NewsNote({ n, open, owner }) {
 const LEAGUE_NEWS = 80;
 
 function TeamsReport({ leagueId, open, refreshKey }) {
-  const [r, setR] = useState(null);
+  const r = useGet(`/leagues/${leagueId}/season/injuries`, { refresh: refreshKey, fallback: { teams: [], names: {} } });
   const openTeam = useContext(TeamLinkContext);
   const order = (ps) => [...ps].sort((a, b) => !!b.starter - !!a.starter || (a.role?.rank ?? 99) - (b.role?.rank ?? 99));
-  useEffect(() => { api.get(`/leagues/${leagueId}/season/injuries`).then(setR).catch(() => setR({ teams: [], names: {} })); }, [leagueId, refreshKey]);
   return (
     <div className="panel news-teams" data-testid="teams-report">
       <h3>Teams Report</h3>
@@ -731,7 +734,8 @@ function TeamPick({ value, onChange, teams }) {
 }
 
 export function NewsView({ leagueId, open, refreshKey }) {
-  const [news, setNews] = useState(null);
+  const newsUrl = `/leagues/${leagueId}/season/news`;
+  const [news, setNews] = useState(() => peek(newsUrl));
   const [error, setError] = useState("");
   const [q, setQ] = useState(""), [nba, setNba] = useState(""), [mgr, setMgr] = useState(""), [inj, setInj] = useState(false), [tab, setTab] = useState("mine");
   const [watched] = useWatch(leagueId);
@@ -740,7 +744,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
   const backdrop = useBackdrop(() => setTeamsOpen(false));
   useBackClose(teamsOpen, () => setTeamsOpen(false));
   useEffect(() => {
-    api.get(`/leagues/${leagueId}/season/news`).then((n) => { setNews(n); setError(""); }).catch((e) => setError(e.message));
+    getKeep(newsUrl).then((n) => { setNews(n); setError(""); }).catch((e) => setError(e.message));
   }, [leagueId, refreshKey, watchKey]);
   if (error) return <div className="panel error">{error}</div>;
   if (!news) return <Skeleton kind="news" label="Loading news" />;
@@ -792,8 +796,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
 }
 
 function BestGames({ leagueId, week, openPid, openGame }) {
-  const [games, setGames] = useState(null);
-  useEffect(() => { api.get(`/leagues/${leagueId}/season/best` + qs({ week })).then((x) => setGames(x.games)).catch(() => setGames([])); }, [leagueId, week]);
+  const games = useGet(`/leagues/${leagueId}/season/best` + qs({ week }), { fallback: { games: [] } })?.games;
   return (
     <div className="panel" data-testid="best-games">
       <h3>Best games</h3>
@@ -833,11 +836,7 @@ const reportWeek = (data) => (data.dates?.length > 0 && data.today > data.dates[
  *  manager's efficiency (points locked out of their best possible lineup). */
 function WeekReport({ data, leagueId, onPick }) {
   const week = reportWeek(data);
-  const [r, setR] = useState(null);
-  useEffect(() => {
-    setR(null);
-    if (week >= 1) api.get(`/leagues/${leagueId}/season/report` + qs({ week })).then(setR).catch(() => setR(null));
-  }, [leagueId, week]);
+  const r = useGet(week >= 1 ? `/leagues/${leagueId}/season/report` + qs({ week }) : null);
   const rep = r?.report;
   if (!rep) return null;
   const percent = (t) => `${Math.round(t.share * 100)}%`;
@@ -880,8 +879,7 @@ function WeekReport({ data, leagueId, onPick }) {
 
 /** A premium account's daily AI sections: Your team (things only research would turn up) and Around the NBA. */
 function AiBrief({ leagueId }) {
-  const [b, setB] = useState(null);
-  useEffect(() => { api.get(`/leagues/${leagueId}/season/brief`).then(setB).catch(() => setB(null)); }, [leagueId]);
+  const b = useGet(`/leagues/${leagueId}/season/brief`);
   if (!b?.team && !b?.nba) return null;
   return (
     <div className="panel" data-testid="ai-brief">
@@ -984,9 +982,8 @@ function FreeToWatch({ players, weakest, onSelect }) {
 }
 
 export function WaiversView({ leagueId, onSelect }) {
-  const [w, setW] = useState(null);
+  const w = useGet(`/leagues/${leagueId}/season/waivers`);
   const [sort, setSort] = useState(null);
-  useEffect(() => { api.get(`/leagues/${leagueId}/season/waivers`).then(setW).catch(() => setW(null)); }, [leagueId]);
   if (!w) return <div className="panel waivers"><Skeleton kind="waivers" label="Loading free agents" /></div>;
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
   const faab = w.type === "FAAB";

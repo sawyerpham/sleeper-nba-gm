@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -31,6 +32,7 @@ from .core.services.app_state import AppState, PullAlreadyRunning
 from .core.services.league_repository import LeagueNotFound
 from .draft import api as draft
 from .lockin import api as season
+from .lockin import service
 
 log = logging.getLogger(__name__)
 
@@ -40,8 +42,8 @@ DEFAULT_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", "http://loc
 # framing (clickjacking), no Referer (the sign-in link carries its token in the URL). Images, fonts and stream lookups
 # come from other sites (Sleeper / ESPN / CDNs, Google Fonts), so those stay open to https.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                               "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https:; "
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                               "font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https:; "
                                "media-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -69,7 +71,7 @@ class AppFiles(StaticFiles):
 
     async def get_response(self, path: str, scope):
         """The file at `path`, or the app page for a tab path. Browsers keep the built assets (a new build renames them)
-        and check everything else with the server each time, so a deploy shows on the next load."""
+        and the fonts (their names never change) and check everything else with the server each time, so a deploy shows on the next load."""
         name = path.replace(os.sep, "/").strip("/")   # Starlette joins with the OS separator
         try:
             response = await super().get_response(path, scope)
@@ -77,7 +79,7 @@ class AppFiles(StaticFiles):
             if exc.status_code != 404 or name not in TAB_PATHS:
                 raise
             response = await super().get_response("index.html", scope)
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if name.startswith("assets/") else "no-cache"
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if name.startswith(("assets/", "fonts/")) else "no-cache"
         return response
 
 
@@ -108,16 +110,26 @@ def create_app(state: AppState | None = None) -> FastAPI:
         browser must come from this site: its Origin must be this host, APP_URL or a local dev server, so another site
         can't make a signed-in visitor's browser act for them (CSRF; the SameSite=Lax cookie already blocks most of it).
         Clients that send no Origin (curl, tests) aren't browsers and pass. (2) Security headers on every response
-        (SECURITY_HEADERS); API answers are also never cached."""
+        (SECURITY_HEADERS); API answers are also never cached, and say how long they took (Server-Timing)."""
         origin = request.headers.get("origin")
         if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
             allowed = {request.headers.get("host", ""), urlsplit(auth.app_url()).netloc} | {urlsplit(o).netloc for o in DEFAULT_ORIGINS}
             if urlsplit(origin).netloc not in allowed:
                 return JSONResponse(status_code=403, content={"detail": "Cross-site request refused"})
-        response = await call_next(request)
+        api = request.url.path.startswith("/api/")
+        spent, started = {"calls": 0, "ms": 0.0}, time.monotonic()
+        token = service.TIMING.set(spent)
+        try:
+            response = await call_next(request)
+        finally:
+            service.TIMING.reset(token)
         response.headers.update(SECURITY_HEADERS)
-        if request.url.path.startswith("/api/"):
+        if api:
             response.headers["Cache-Control"] = "no-store"
+            # Shown in the browser's dev tools (Network, Timing): how long the answer took, and how much of that went to waiting on
+            # Sleeper / ESPN (summed over calls that ran side by side, so it can top the total).
+            response.headers["Server-Timing"] = (f'total;dur={(time.monotonic() - started) * 1000:.0f}, '
+                                                 f'outside;dur={spent["ms"]:.0f};desc="{spent["calls"]} data calls"')
         return response
 
     signed_in, admin, telegram = [Depends(auth.current_user)], [Depends(auth.require_admin)], [Depends(auth.require_telegram)]

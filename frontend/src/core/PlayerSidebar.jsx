@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { PosList, PosTag, posClass, tierHue } from "./Pos.jsx";
-import { api, qs } from "../api.js";
+import { api, getKeep, peek, qs } from "../api.js";
 import { CallBadge, Term, TERMS } from "./Terms.jsx";
 import Headshot from "./Headshot.jsx";
 import DragScroll from "./DragScroll.jsx";
@@ -17,12 +17,15 @@ const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retir
 const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["history", "History"]];
 export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, plan, onClose, onOpenGame, onOpenMatchup, view, onView }) {
   const [watched, toggleWatch] = useWatch(leagueId);
-  const [data, setData] = useState(null);
+  const playerUrl = `/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null });
+  const seasonUrl = `/leagues/${leagueId}/season/player/${playerId}`;
+  // On the season screens, the last time this card was open (under 15 minutes ago) shows at once while a fresh one loads.
+  const [data, setData] = useState(() => (season && playerId ? peek(playerUrl) : null));
   const [rec, setRec] = useState(null);
   const [spend, setSpend] = useState(null);
   const [fit, setFit] = useState(null);
   const [error, setError] = useState("");
-  const [sea, setSea] = useState(null);
+  const [sea, setSea] = useState(() => (season && playerId ? peek(seasonUrl) : null));
   // The tab lives in the card's history entry (view / onView) too, so Back from a game returns to the same tab.
   const [tab, setTabState] = useState(view?.tab || "summary");
   const setTab = (t) => { setTabState(t); onView?.({ tab: t }); };
@@ -34,12 +37,13 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
     if (!playerId) return;
     const ticket = ++latest.current;
     const opt = (p) => p.catch(() => null);
+    if (season && peek(playerUrl) && peek(seasonUrl)) { setData(peek(playerUrl)); setSea(peek(seasonUrl)); }
     Promise.all([
-      api.get(`/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null })), // the season card doesn't show it, and it can mean a slow NBA.com call
+      season ? getKeep(playerUrl) : api.get(playerUrl), // the season card doesn't show his history, and it can mean a slow NBA.com call
       season ? null : opt(api.get(`/leagues/${leagueId}/fit/${playerId}`)),
       live && !season ? opt(api.get(`/leagues/${leagueId}/recommend/${playerId}`)) : null,
       live && !season ? opt(api.get(`/leagues/${leagueId}/spending` + qs({ player_id: playerId })).then((g) => g.focus)) : null,
-      season ? opt(api.get(`/leagues/${leagueId}/season/player/${playerId}`)) : null,
+      season ? opt(getKeep(seasonUrl)) : null,
     ]).then(([d, f, r, sp, se]) => {
       if (ticket !== latest.current) return;
       setData(d); setFit(f); setRec(r); setSpend(sp); setSea(se); setError("");

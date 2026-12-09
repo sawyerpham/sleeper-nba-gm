@@ -487,3 +487,18 @@ def test_tab_addresses_load_the_app_and_unknown_api_paths_stay_404(tmp_path, fix
     assert "immutable" in c.get("/assets/a.js").headers["cache-control"]
     assert c.get("/api/nope").status_code == 404 and c.get("/api/nope").headers["content-type"].startswith("application/json")
     assert c.get("/nope").status_code == 404
+
+
+def test_api_answers_say_how_long_they_took_and_the_font_is_cached(tmp_path, fixtures_dir, monkeypatch):
+    """Every /api/ answer carries Server-Timing (total and the time spent on data sources); /fonts files are kept like assets."""
+    from app import main
+
+    (tmp_path / "dist" / "fonts").mkdir(parents=True)
+    (tmp_path / "dist" / "index.html").write_text("<html>app</html>")
+    (tmp_path / "dist" / "fonts" / "f.woff2").write_text("font")
+    monkeypatch.setattr(main, "STATIC_DIR", tmp_path / "dist")
+    c = TestClient(create_app(AppState(JsonStore(tmp_path / "data"), FixtureStatsProvider(fixtures_dir), FixturePlatformProvider(fixtures_dir))))
+    timing = c.get("/api/health").headers["server-timing"]
+    assert timing.startswith("total;dur=") and 'outside;dur=0;desc="0 data calls"' in timing
+    assert "immutable" in c.get("/fonts/f.woff2").headers["cache-control"]
+    assert "fonts.googleapis.com" not in c.get("/").headers["content-security-policy"]

@@ -25,3 +25,21 @@ def test_reasons_stay_under_50_words_and_are_asked_once_a_day(tmp_path, monkeypa
     assert ai.why_due(store, "2026-12-09", players) == players
     now = ai.datetime(2026, 12, 9, tzinfo=ai.timezone.utc)
     assert ai.why_notes(store, now) == {"a": "Teammate hurt."}
+
+
+def test_waiting_on_a_data_source_counts_for_the_request_even_in_a_worker_thread():
+    from app.lockin.service import TIMING, ContextPool, waiting_on_source
+
+    spent = {"calls": 0, "ms": 0.0}
+    token = TIMING.set(spent)
+    try:
+        with ContextPool(2) as pool:
+            def wait(_):
+                with waiting_on_source():
+                    pass
+            list(pool.map(wait, range(3)))
+    finally:
+        TIMING.reset(token)
+    assert spent["calls"] == 3
+    with waiting_on_source():   # outside any request: harmless
+        pass

@@ -15,15 +15,18 @@ export const SEASON_VIEWS = { season: "week", news: "news", standings: "league",
 const PATHS = { home: "/home", season: "/today", standings: "/league", news: "/news", waivers: "/waivers", draft: "/draft", admin: "/admin" };
 const tabAt = (path) => Object.keys(PATHS).find((t) => PATHS[t] === path.replace(/\/+$/, ""));
 
+/** The tab the page opens on: the one in the address, else the last one used. */
+export function startingTab() {
+  const at = tabAt(window.location.pathname);
+  if (at) return at;
+  const t = localStorage.getItem("da.tab");
+  const connected = !!localStorage.getItem("da.league");
+  if (!t || t === "home") return connected ? "standings" : "home";
+  return ["settings", "data", "league"].includes(t) ? "home" : t;
+}
+
 export function useAppState() {
-  const [tab, setTab] = useState(() => {
-    const at = tabAt(window.location.pathname);
-    if (at) return at;
-    const t = localStorage.getItem("da.tab");
-    const connected = !!localStorage.getItem("da.league");
-    if (!t || t === "home") return connected ? "standings" : "home";
-    return ["settings", "data", "league"].includes(t) ? "home" : t;
-  });
+  const [tab, setTab] = useState(startingTab);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const goTab = (t) => (t === "settings" ? setSettingsOpen(true) : setTab(t));
   useEffect(() => {

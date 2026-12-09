@@ -3,6 +3,13 @@ import { createRoot } from "react-dom/client";
 import App from "./ui-apple/App.jsx";
 import AuthGate from "./core/Auth.jsx";
 import "./ui-apple/apple.css";
+import { startEarly } from "./api.js";
+import { SEASON_VIEWS, startingTab } from "./core/Shell.jsx";
+
+// Today's lineup is asked for while the sign-in check is still on its way, when this page opens on a season tab (a refusal just
+// means the check fails too, and the sign-in form shows).
+const league = localStorage.getItem("da.league");
+if (league && SEASON_VIEWS[startingTab()]) ["week", "plan"].forEach((p) => startEarly(`/leagues/${league}/season/${p}`));
 
 document.addEventListener("focusin", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === "number") e.target.select();

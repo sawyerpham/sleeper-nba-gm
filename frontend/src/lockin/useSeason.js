@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, qs } from "../api.js";
+import { api, getKeep, peek, qs } from "../api.js";
 import { markLock } from "./markLock.js";
 import { setZone } from "./tz.js";
 
 const REFRESH_MS = 60000, FIRST_PULSE_MS = 5000;
 
+const weekUrl = (id, week) => `/leagues/${id}/season/week` + qs({ week });
+const planUrl = (id, week) => `/leagues/${id}/season/plan` + qs({ week });
+
 export default function useSeason(leagueId, onWeek) {
   const [week, setWeek] = useState(null);
   const [matchup, setMatchup] = useState(null);
-  const [data, setData] = useState(null);
-  const [plan, setPlan] = useState(null);
+  // The last week and lineup of this visit show at once while fresh ones load; or the ones asked for before the app was up.
+  const [data, setData] = useState(() => { const d = leagueId && peek(weekUrl(leagueId, null)); if (d) setZone(d.tz); return d || null; });
+  const [plan, setPlan] = useState(() => (leagueId && peek(planUrl(leagueId, null))) || null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -19,11 +23,13 @@ export default function useSeason(leagueId, onWeek) {
   // a refresh already under way can't flip a padlock back.
   const asked = useRef(0), saving = useRef(0), queue = useRef(Promise.resolve()), loadedAt = useRef(0);
 
+  const first = useRef(true);
   const load = useCallback(() => {
     if (!leagueId) return undefined;
     loadedAt.current = Date.now();
-    const n = ++asked.current, stale = () => n !== asked.current || saving.current > 0;
-    return Promise.all([api.get(`/leagues/${leagueId}/season/week` + qs({ week })), api.get(`/leagues/${leagueId}/season/plan` + qs({ week }))])
+    const n = ++asked.current, stale = () => n !== asked.current || saving.current > 0, early = first.current && week === null;
+    first.current = false;
+    return Promise.all([getKeep(weekUrl(leagueId, week), early), getKeep(planUrl(leagueId, week), early)])
       .then(([w, p]) => { if (stale()) return; setZone(w.tz); setData(w); setPlan(p); setError(""); })
       .catch((e) => { if (!stale()) setError(e.message); });
   }, [leagueId, week]);

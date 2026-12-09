@@ -15,6 +15,9 @@ import logging
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -108,7 +111,7 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
         if hit and time.monotonic() - hit[0] < fresh:
             return hit[1]
         asked = time.monotonic()
-        with _fetching.setdefault((url, background), threading.Lock()):
+        with waiting_on_source(), _fetching.setdefault((url, background), threading.Lock()):
             hit = _cache.get(url)
             if hit and time.monotonic() - hit[0] < fresh:
                 return hit[1]
@@ -149,20 +152,39 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
 def live_version(session, fetch: Fetch) -> str:
     """A stamp that changes when this week's lineups, rosters or box scores on Sleeper do: an open page asks for it every
     live_ttl and reloads the week only when it moved. A string: the number is past what JavaScript holds exactly."""
-    from concurrent.futures import ThreadPoolExecutor
-
     lg = session.league
     if not lg.sleeper_league_id:
         raise ValueError("This league isn't linked to Sleeper: import it on the Home tab")
     year, base = lg.roster_season.split("-")[0], f"{LEAGUE_URL}{lg.sleeper_league_id}"
     week = current_week(week_dates(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []), today_ct(league_tz(lg)))
     urls = [f"{base}/rosters", f"{base}/matchups/{week}", f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular"]
-    with ThreadPoolExecutor(len(urls)) as pool:
+    with ContextPool(len(urls)) as pool:
         list(pool.map(lambda u: fetch(u, LIVE_TTL), urls))
     return str(max(_changed.get(u, 0) for u in urls))
 
 
 _final: dict[str, Any] = {}
+TIMING: ContextVar[dict | None] = ContextVar("timing", default=None)   # the running request's {"calls", "ms"} spent waiting on data sources
+
+
+class ContextPool(ThreadPoolExecutor):
+    """A thread pool whose tasks see the caller's context, so their waiting on data sources counts for the request (TIMING)."""
+
+    def submit(self, fn, /, *args, **kwargs):
+        """Run `fn` in a worker with a copy of this thread's context."""
+        return super().submit(copy_context().run, fn, *args, **kwargs)
+
+
+@contextmanager
+def waiting_on_source():
+    """Counts the time spent inside the block against the running request (TIMING)."""
+    spent, start = TIMING.get(), time.monotonic()
+    try:
+        yield
+    finally:
+        if spent is not None:
+            spent["calls"] += 1
+            spent["ms"] += (time.monotonic() - start) * 1000
 STATS_SETTLE_DAYS = 2   # the NBA's stat corrections land within a couple of days of a game
 
 
@@ -341,8 +363,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
             plays[(g["date"], g["home"]["team"])] = g["away"]["team"]
             plays[(g["date"], g["away"]["team"])] = g["home"]["team"]
     lid = lg.sleeper_league_id
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(16) as pool:
+    with ContextPool(16) as pool:
         days = {d: pool.submit(espn_day_safe, fetch, d, today) for d in dates}
         for url, ttl in ((f"{SLEEPER}/projections/nba/{year}/{week}?season_type=regular", INJURY_TTL),
                          (f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular", LIVE_TTL),
@@ -1083,11 +1104,9 @@ def team_player_stats(session, rows: list[dict], done: set[str], abbr: str) -> l
 def team_news(session, fetch: Fetch, abbr: str) -> list[dict]:
     """The Team card's News tab: the News tab's notes (player_news, RotoWire via Sleeper) on every player of this
     team, newest first. One request per player, in parallel, cached NEWS_TTL."""
-    from concurrent.futures import ThreadPoolExecutor
-
     hurt = sleeper_injuries(fetch)
     roster = [(pid, r) for pid, r in session.players.items() if r.team_abbr == abbr and r.sleeper_id]
-    with ThreadPoolExecutor(8) as pool:
+    with ContextPool(8) as pool:
         notes = list(pool.map(lambda x: player_news(fetch, x[1].sleeper_id), roster))
     out = [{**n, "sid": r.sleeper_id, "player_id": pid, "name": r.full_name, "team": abbr,
             "injury_tag": (hurt.get(r.sleeper_id) or {}).get("status"), "injury_note": (hurt.get(r.sleeper_id) or {}).get("body")}
@@ -1206,8 +1225,6 @@ def season_news(view: dict, fetch: Fetch, free: list[str] = (), watch: list[str]
     request per player, in parallel and cached NEWS_TTL: only the first load after a Sync pays for it. `free`: free
     agents to cover too (Sleeper's trending adds / drops; the view must hold them, week_view(extra=...)). `watch`: watched
     free agents, covered too; their notes carry trending=False so the Free agents tab can leave them out."""
-    from concurrent.futures import ThreadPoolExecutor
-
     players = view["players"]
     owner = {sid: t for t in view["teams"] for sid in t["players"]}
     trend = set(free)
@@ -1221,7 +1238,7 @@ def season_news(view: dict, fetch: Fetch, free: list[str] = (), watch: list[str]
                  "user": (t.get("user") or t["name"]) if t else None, "trending": sid in trend or sid in owner}
                 for n in player_news(fetch, sid)]
     sids = [s for s in [*owner, *free] if s in players and s not in RETIRED]
-    with ThreadPoolExecutor(16) as ex:
+    with ContextPool(16) as ex:
         every = [n for ns in ex.map(notes, sids) for n in ns]
     every.sort(key=lambda n: n.get("published") or "", reverse=True)
     side = lambda n: "free" if n["sid"] not in owner else "mine" if owner[n["sid"]]["is_user"] else "league"
