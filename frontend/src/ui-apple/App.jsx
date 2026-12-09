@@ -89,6 +89,8 @@ export default function App({ user }) {
   const app = useAppState();
   const { tab, setTab, leagueId, health } = app;
   const side = user.admin ? [...SIDE, ["admin", "shield", "Admin", "#5856d6"]] : SIDE;
+  const label = side.find(([id]) => id === tab)?.[2] || "Home";
+  useEffect(() => { document.title = [label, app.leagueName].filter(Boolean).join(" · ") || "NBA Fantasy Tool"; }, [label, app.leagueName]);
   return (
     <div className="ap">
       <aside className="ap-side">

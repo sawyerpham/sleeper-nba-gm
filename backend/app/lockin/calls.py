@@ -41,7 +41,7 @@ def words(w: dict, tag: str | None = None) -> dict:
                 "line": ["Start ", backup, " ", at, " now"] if w.get("backup") else ["Nobody on the bench tonight fits ", at]}
     if kind == "lock":
         odds = w.get("win_lock") is not None and w.get("win_wait") is not None
-        return {"title": ["Lock ", name, " ", at, f" for {_n(w['x'])} FP"], "line": None,
+        return {"title": ["Lock ", name, " at " if w.get("slot") else "", at, f" for {_n(w['x'])} FP"], "line": None,
                 "sub": [[f"{_pct(w['win_lock'])} WP now vs {_pct(w['win_wait'])} WP waiting" if odds else f"Beats the ~{_n(w['wait'])} FP still to come"]]}
     if decision == "SWAP":
         return {"title": ["Start ", backup, " for ", name, " ", at], "line": None,

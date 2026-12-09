@@ -1311,3 +1311,15 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 .fw-stats { display: flex; gap: 18px; } .fw-stat { display: flex; align-items: baseline; gap: 5px; }
 .fw-stat small { color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; } .fw-stat strong { font: 800 var(--fs-lg) var(--font-num); }
 .fw-why { font-size: var(--fs-xs); font-weight: 400; line-height: 1.45; padding-top: 8px; border-top: 1px solid var(--border-inner); }
+
+/* Phones and tablets (a finger, not a mouse): everything pressable is at least ~40 px tall; small text links get an invisible
+   bigger hit area (padding cancelled by the negative margin, so the layout doesn't move). */
+@media (pointer: coarse) {
+  button, select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 40px; }
+  button.ap-brand-icon { min-width: 40px; }
+  button.small, button.small.settings-close { min-width: 40px; }
+  .clickable:is(div, tr, li) { min-height: 40px; }
+  .lm-row.clickable, .wr-team.clickable { display: flex; align-items: center; }
+  strong.clickable, .team-link { padding: 10px 6px; margin: -10px -6px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+}

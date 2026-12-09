@@ -299,3 +299,9 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 @media (min-width: 1280px) and (max-width: 1699px) { .ap .ap-game { --mine-w: 88px; grid-template-columns: minmax(max-content, 1fr) minmax(0, 103px) auto; } }
 /* Narrow window (the app's 1279px "narrow"): NBA Games drops the my-players photo column and its divider; the win-chance ring goes. */
 @media (max-width: 1279px) { .ap-ring { display: none; } .ap .ap-game { grid-template-columns: minmax(max-content, 1fr) auto; } .ap-game .ap-mine { display: none; } }
+
+/* Finger-sized hit areas for the buttons that reset themselves with `all: unset` (the touch rules in styles.css lose to them). */
+@media (pointer: coarse) {
+  .ap button.ap-st-team, .ap .ap-st-head button { min-height: 40px; min-width: 40px; }
+  .ap button.ap-st-team { display: flex; align-items: center; }
+}

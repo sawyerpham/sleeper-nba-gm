@@ -5,6 +5,7 @@ import AuthGate from "./core/Auth.jsx";
 import "./ui-apple/apple.css";
 import { startEarly } from "./api.js";
 import { SEASON_VIEWS, startingTab } from "./core/Shell.jsx";
+import keyboardClicks from "./core/keyboardClicks.js";
 
 // Today's lineup is asked for while the sign-in check is still on its way, when this page opens on a season tab (a refusal just
 // means the check fails too, and the sign-in form shows).
@@ -26,6 +27,7 @@ document.addEventListener("scroll", (e) => {
   stopTimers.set(el, setTimeout(() => delete el.dataset.scrolling, 700));
 }, { capture: true, passive: true });
 
+keyboardClicks();
 document.documentElement.dataset.theme = "apple";   // before the sign-in gate, so the login page has the app's theme too
 
 createRoot(document.getElementById("root")).render(<AuthGate>{(user) => <App user={user} />}</AuthGate>);
