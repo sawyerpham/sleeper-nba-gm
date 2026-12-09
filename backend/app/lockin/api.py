@@ -3,6 +3,9 @@ plan (lock / pass / today's lineup), your lock answers, any player's season page
 
 from __future__ import annotations
 
+import hashlib
+import json
+import time
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -35,7 +38,6 @@ from .service import (
     team_ranks,
     team_schedule,
     team_stat_rows,
-    trending,
     waivers,
     week_view,
     weekly_report,
@@ -74,6 +76,25 @@ def pulse(league_id: str, state: AppState = Depends(get_state)) -> dict:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
+PLAN_TTL_S = 5 * 60   # a plan also moves with the clock (a swap's check-in), so unchanged data is recomputed this often
+_plans: dict[tuple, tuple[str, float, dict]] = {}
+
+
+def cached_plan(who: tuple, view: dict, manual: dict, compute) -> dict:
+    """compute()'s plan, kept for PLAN_TTL_S while the week view (its clock aside) and the lock answers are unchanged,
+    so reloading the page doesn't work it out again."""
+    stamp = hashlib.sha1(json.dumps([{**view, "now": None}, manual], sort_keys=True, default=str).encode()).hexdigest()
+    key = (*who, view.get("week"))
+    hit = _plans.get(key)
+    if hit and hit[0] == stamp and time.monotonic() - hit[1] < PLAN_TTL_S:
+        return hit[2]
+    if len(_plans) >= 200:   # ponytail: drop everything when full, an LRU if there are ever this many teams being viewed
+        _plans.clear()
+    plan = compute()
+    _plans[key] = (stamp, time.monotonic(), plan)
+    return plan
+
+
 @router.get("/plan")
 def plan(league_id: str, request: Request, week: int | None = Query(None, ge=1), roster_id: int | None = Query(None),
          today: date | None = Query(None, description="preview another day's lineup (testing)"),
@@ -89,7 +110,7 @@ def plan(league_id: str, request: Request, week: int | None = Query(None, ge=1),
         if roster_id is None and request.state.user["telegram"]:
             view = adjust(view, state.store)
         manual = read_locks(state.store, league_id, view["week"])
-        return team_plan(session, view, roster_id, manual, fetch)
+        return cached_plan((league_id, roster_id), view, manual, lambda: team_plan(session, view, roster_id, manual, fetch))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -237,9 +258,8 @@ def news(league_id: str, request: Request, state: AppState = Depends(get_state))
     session = _session(state, league_id)
     fetch = _fetch(state)
     try:
-        free = trending(fetch)
         sids = [session.players[p].sleeper_id for p in read_watch(state.store, league_id) if p in session.players and session.players[p].sleeper_id]
-        out = season_news(week_view(session, fetch, extra=(*free, *sids)), fetch, free, sids)
+        out = season_news(week_view(session, fetch, extra=tuple(sids)), fetch, sids)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     rosters ={t: sorted(r, reverse=True) for t, r in team_rosters(session)[0].items()}

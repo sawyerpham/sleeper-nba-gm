@@ -3,7 +3,7 @@ import Dialog from "../core/Dialog.jsx";
 import ErrorBoundary from "../core/ErrorBoundary.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
-import { api, qs } from "../api.js";
+import { api, getKeep, qs } from "../api.js";
 import HomePage from "../core/HomePage.jsx";
 import AdminPage from "../core/AdminPage.jsx";
 import DraftPage from "../draft/DraftPage.jsx";
@@ -89,6 +89,12 @@ export default function App({ user }) {
   const app = useAppState();
   const { tab, setTab, leagueId, health } = app;
   const side = user.admin ? [...SIDE, ["admin", "shield", "Admin", "#5856d6"]] : SIDE;
+  // Fetched ahead once the first screen is up, so these tabs open with their data already there (useGet / peek).
+  useEffect(() => {
+    if (!leagueId) return undefined;
+    const t = setTimeout(() => ["news", "injuries", "waivers"].forEach((p) => getKeep(`/leagues/${leagueId}/season/${p}`).catch(() => {})), 1500);
+    return () => clearTimeout(t);
+  }, [leagueId]);
   const label = side.find(([id]) => id === tab)?.[2] || "Home";
   useEffect(() => { document.title = [label, app.leagueName].filter(Boolean).join(" · ") || "NBA Fantasy Tool"; }, [label, app.leagueName]);
   return (

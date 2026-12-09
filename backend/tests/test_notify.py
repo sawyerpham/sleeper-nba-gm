@@ -42,14 +42,13 @@ def test_calls_read_the_same_on_telegram_as_on_the_today_page():
         """The message for watch line w."""
         return body({**w, "words": words(w, tag), **extra}, tz)
     assert msg({"kind": "gtd", "name": "Jaime Jaquez Jr.", "slot": "PF", "backup": "Domantas Sabonis"}, "GTD", note="Ankle, day to day") == (
-        "Jaime Jaquez Jr. PF is GTD\nIf OUT, start Domantas Sabonis PF\nAnkle, day to day")
+        "Jaime Jaquez Jr. PF is GTD\nAnkle, day to day")
     assert msg({"kind": "out", "name": "A", "slot": "SF", "backup": None}, "Out") == "A SF is OUT\nNobody on the bench tonight fits SF"
     assert msg({"kind": "lock", "name": "Onyeka Okongwu", "slot": "C", "x": 11.9, "wait": 9.0, "win_lock": 0.351, "win_wait": 0.326}) == (
         "Lock Onyeka Okongwu at C for 11.9 FP\n35% WP now vs 33% WP waiting")
     pending = {"kind": "swap", "decision": "PENDING", "name": "A", "slot": "PF", "backup": "Domantas Sabonis", "alarm": "2026-12-03T01:55Z",
                "options": [{"name": "Walker Kessler", "slot": "C", "keep_if": 11.5}, {"name": "Jaime Jaquez Jr.", "slot": "PF", "keep_if": 10.3}]}
-    assert msg(pending) == ("Check Domantas Sabonis @ 7:55 PM\nStart him for the lowest expected FP if\n"
-                            "Jaime Jaquez Jr. PF is expected <10.3 FP\nWalker Kessler C is expected <11.5 FP")
+    assert msg(pending) == ("Check Domantas Sabonis @ 7:55 PM")
     swap = {"kind": "swap", "decision": "SWAP", "name": "A", "slot": "PF", "backup": "B", "est": 6.2, "swap": 10.5, "win_swap": 0.41, "win_keep": 0.35}
     assert msg(swap) == "Start B for A PF\nA is expected to finish ~6.2 FP, B ~10.5 FP\n41% WP swapping vs 35% WP keeping"
     assert body({"kind": "status", "text": "B is now Out"}, tz) == "B is now Out"
@@ -490,3 +489,14 @@ def test_a_player_nobody_can_replace_gets_no_dtd_push_advice_or_swap(monkeypatch
 
     me["replaceable"], plan["today"], sent, tags = True, {"date": "2026-12-08", "watch": [], "moves": []}, set(), {}
     assert poll(None) == [] and poll("DTD") == ["Coward is now DTD\nWait for confirmation before starting him."]
+
+
+def test_plan_is_reused_until_the_week_changes():
+    from app.lockin.api import cached_plan
+
+    calls = []
+    def plan(view, manual):
+        return cached_plan(("cache-test", None), view, manual, lambda: calls.append(1) or {"n": len(calls)})
+    assert plan({"week": 1, "now": "a"}, {}) == plan({"week": 1, "now": "b"}, {}) == {"n": 1}   # the clock alone changes nothing
+    assert plan({"week": 1, "now": "b", "x": 2}, {}) == {"n": 2}
+    assert plan({"week": 1, "now": "b", "x": 2}, {"p": ""}) == {"n": 3}

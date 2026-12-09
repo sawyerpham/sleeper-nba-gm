@@ -98,6 +98,11 @@ def priority(background: bool):
 class LimitedSession(requests.Session):
     """A requests session whose calls to a Sleeper host go through LIMITER (other hosts, e.g. ESPN, are not counted)."""
 
+    def __init__(self) -> None:
+        """Keep up to 32 connections per host open: news is asked 16 at once, requests' default keeps only 10."""
+        super().__init__()
+        self.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=32))
+
     def request(self, method, url, *args, **kwargs):
         """Wait for the Sleeper budget, then send the request."""
         if (urlsplit(str(url)).hostname or "") in SLEEPER_HOSTS:

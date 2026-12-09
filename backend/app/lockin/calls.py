@@ -1,6 +1,7 @@
 """A call's short wording (a Today watch line: OUT, GTD, lock, swap check), built once here: the Today page draws it
 with colours, Telegram sends it as text. words() gives {"title": segs, "line": segs | None, "sub": [segs, ...]}: the
-title (and a second white line) say what to do; the grey `sub` lines only add the numbers, assuming the title was read.
+title (and a second white line) say what to do, never an "if": a check or a GTD tag stays one line, and
+the swap or start gets its own words once it is the call; the grey `sub` lines only add the numbers, assuming the title was read.
 A seg is a plain string or {"name": ...}, {"pos": ...}, {"status": word, "out": bool} or {"time": iso} (the reader
 formats it in the league's time zone).
 
@@ -35,7 +36,7 @@ def words(w: dict, tag: str | None = None) -> dict:
     name, backup, at = {"name": w["name"]}, {"name": w.get("backup")}, {"pos": w.get("slot")}
     kind, decision = w["kind"], w.get("decision")
     if kind == "gtd":
-        return {"title": [name, " ", at, " is ", _status(tag, "GTD")], "line": ["If ", _status(None, "OUT"), ", start ", backup, " ", at], "sub": []}
+        return {"title": [name, " ", at, " is ", _status(tag, "GTD")], "line": None, "sub": []}
     if kind == "out":
         return {"title": [name, " ", at, " is ", _status(tag, "OUT")], "sub": [],
                 "line": ["Start ", backup, " ", at, " now"] if w.get("backup") else ["Nobody on the bench tonight fits ", at]}
@@ -52,10 +53,7 @@ def words(w: dict, tag: str | None = None) -> dict:
             return {"title": ["Keep ", name, " ", at, " over ", backup], "line": None,
                     "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"]]}
         return {"title": ["No swap for ", backup], "line": None, "sub": [["No starter he could replace is expected to finish low enough"]]}
-    opts = sorted(w.get("options") or [], key=lambda o: o["keep_if"])
-    return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None,
-            "sub": [["Start him for the lowest expected FP if"]]
-            + [[{"name": o["name"]}, " ", {"pos": o["slot"]}, f" is expected <{_n(o['keep_if'])} FP"] for o in opts]}
+    return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None, "sub": []}
 
 
 def plain(segs: list, tz) -> str:

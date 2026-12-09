@@ -1219,23 +1219,21 @@ def merge_sources(items: list[dict]) -> list[dict]:
     return sorted(kept, key=when, reverse=True)
 
 
-def season_news(view: dict, fetch: Fetch, free: list[str] = (), watch: list[str] = ()) -> dict:
+def season_news(view: dict, fetch: Fetch, watch: list[str] = ()) -> dict:
     """The News tab: fantasy notes (RotoWire, via Sleeper) on every player of yours, then on every player the other teams
     roster, newest first. Sleeper's notes feed only works one player at a time (no league-wide feed), so this is one
-    request per player, in parallel and cached NEWS_TTL: only the first load after a Sync pays for it. `free`: free
-    agents to cover too (Sleeper's trending adds / drops; the view must hold them, week_view(extra=...)). `watch`: watched
-    free agents, covered too; their notes carry trending=False so the Free agents tab can leave them out."""
+    request per player, in parallel and cached NEWS_TTL (warm.py keeps it filled). `watch`: watched free agents, covered
+    too, under "free" (the view must hold them, week_view(extra=...))."""
     players = view["players"]
     owner = {sid: t for t in view["teams"] for sid in t["players"]}
-    trend = set(free)
-    free = [s for s in dict.fromkeys([*free, *watch]) if s not in owner and (players.get(s) or {}).get("player_id")]
+    free = [s for s in dict.fromkeys(watch) if s not in owner and (players.get(s) or {}).get("player_id")]
 
     def notes(sid: str) -> list[dict]:
         """A player's news notes with his identity, injury tag and owner."""
         p, t = players[sid], owner.get(sid)
         return [{**n, "sid": sid, "player_id": p["player_id"], "name": p["name"], "team": p.get("team"), "pos": p.get("pos") or [],
                  "injury_tag": p.get("injury_tag"), "injury_note": p.get("injury_note"), "owner": t["name"] if t else None,
-                 "user": (t.get("user") or t["name"]) if t else None, "trending": sid in trend or sid in owner}
+                 "user": (t.get("user") or t["name"]) if t else None}
                 for n in player_news(fetch, sid)]
     sids = [s for s in [*owner, *free] if s in players and s not in RETIRED]
     with ContextPool(16) as ex:
@@ -1243,20 +1241,6 @@ def season_news(view: dict, fetch: Fetch, free: list[str] = (), watch: list[str]
     every.sort(key=lambda n: n.get("published") or "", reverse=True)
     side = lambda n: "free" if n["sid"] not in owner else "mine" if owner[n["sid"]]["is_user"] else "league"
     return {k: [n for n in every if side(n) == k] for k in ("mine", "league", "free")}
-
-
-SLEEPER_TRENDING = SLEEPER + "/v1/players/nba/trending/{}?lookback_hours=24&limit=25"
-
-
-def trending(fetch: Fetch) -> list[str]:
-    """Sleeper ids most dropped then most added across Sleeper in the last day: the free agents whose news matters."""
-    out = []
-    for kind in ("drop", "add"):
-        try:
-            out += [str(t["player_id"]) for t in fetch(SLEEPER_TRENDING.format(kind), WEEK_TTL) or []]
-        except Exception:
-            pass
-    return out
 
 
 def draft_picks(fetch: Fetch, draft_id: str) -> tuple[dict, list[dict]]:

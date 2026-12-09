@@ -24,7 +24,7 @@ from nba_fantasy_shared.providers.nba_api_provider import NbaApiProvider
 from nba_fantasy_shared.providers.sleeper_provider import SleeperProvider
 from nba_fantasy_shared.storage import JsonStore
 
-from . import ai, auth, calculations, config, notify
+from . import ai, auth, calculations, config, notify, warm
 from .core.api import data, leagues, players
 from .core.api.leagues import upgrade_leagues
 from .core.engine.draft_state import DraftError
@@ -95,6 +95,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
             log.info("AppState initialised from %s", app.state.app_state.store.root)
             notify.start_watcher(app.state.app_state)
             ai.start(app.state.app_state)
+            warm.start(app.state.app_state)
             threading.Thread(target=upgrade_leagues, args=(app.state.app_state,), name="upgrade-leagues", daemon=True).start()
         yield
 

@@ -756,7 +756,6 @@ export function NewsView({ leagueId, open, refreshKey }) {
     mine: news.mine,
     watched: all.filter((n) => watched.includes(n.player_id)).sort((a, b) => (b.published || "").localeCompare(a.published || "")),
     league: news.league.filter((n) => !mgr || n.user === mgr),
-    free: news.free.filter((n) => n.trending !== false),
   };
   const shown = lists[tab].filter(keep);
   const nbaTeams = [...new Set(all.map((n) => n.team).filter(Boolean))].sort();
@@ -781,7 +780,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
         <label className="inline"><input type="checkbox" checked={inj} onChange={(e) => setInj(e.target.checked)} data-testid="news-injuries" /> Injuries only</label>
       </div>
       <div className="profile-tabs news-tabs" role="tablist">
-        {[["mine", "My team"], ["watched", "Watched"], ["league", "League-wide"], ["free", "Free agents"]].map(([id, label]) => (
+        {[["mine", "My team"], ["watched", "Watched"], ["league", "League-wide"]].map(([id, label]) => (
           <button key={id} role="tab" className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`news-tab-${id}`}>{label}</button>))}
       </div>
       <div className="news-list">

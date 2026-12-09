@@ -198,7 +198,7 @@ def test_news_merges_my_players_newest_first_and_flags_injuries():
                       {"is_user": False, "name": "rival", "user": "rivaluser", "players": ["c"]}],
             "players": {"a": {"name": "Al Pha", "player_id": 1}, "b": {"name": "Bo Ta", "player_id": 2}, "c": {"name": "Cy Ga", "player_id": 3},
                         "f": {"name": "Ben Simmons", "player_id": 4, "team": "SAC"}}}
-    n = season_news(view, fetch, free=["f", "c", "zz"])
+    n = season_news(view, fetch, watch=["f", "c", "zz"])
     assert [(x["headline"], x["injury"]) for x in n["mine"]] == [("Bo Ta - Resting Monday", False), ("Al Pha - Questionable", True)]
     assert [(x["headline"], x["injury"], x["user"]) for x in n["league"]] == [("Cy Ga - Suffers torn Achilles", True, "rivaluser")]
     assert [(x["name"], x["team"], x["owner"]) for x in n["free"]] == [("Ben Simmons", "SAC", None)]
