@@ -87,7 +87,8 @@ export default function useSeason(leagueId, onWeek) {
   const openMatchup = (rid, sid) => { setWeek(null); setMatchup({ rid, sid }); close(); onWeek?.(); };   // sid: highlight that player, else the whole side
 
   return {
-    week, setWeek, data, plan, error, tick, syncing, sync, setLock, matchup, openMatchup, clearMatchup: () => setMatchup(null),
+    // Another week forgets a jump to a manager's matchup, or that week's Today flashes their side again.
+    week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, tick, syncing, sync, setLock, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,

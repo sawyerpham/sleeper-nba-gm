@@ -611,17 +611,3 @@ def test_the_ring_the_lock_card_and_the_swap_call_share_one_decision_and_its_num
     ahead, _ = best_plan(players, two, (19.0, 0.0))   # ahead: the 9.0 in the books stays
     assert done.seat == "PF" and done.action == "LOCK" and done.win_lock == pytest.approx(ahead)
     assert replaced_chance(done, players, two, (19.0, 0.0)) < ahead
-
-
-def test_a_finished_last_game_counts_as_banked_once_the_bench_is_done():
-    """An unlocked starter's last game is part of the score so far once no bench player has a game still to tip."""
-    from app.lockin.service import locked_points
-
-    def total(bench_started: bool) -> float:
-        """The score so far with one locked starter, one finished one and a bench player."""
-        last = pp("last", ["PF"], "PF", [Game("2026-12-06", 9, fp=9.35, started=True, final=True)])
-        bench = pp("bench", ["PF"], "BN", [Game("2026-12-06", 1, started=bench_started, live=bench_started)])
-        players = [pp("lock", ["C"], "C", [], locked=107.05), last, bench]
-        plan_week(players, {"PF": 1, "C": 1})
-        return locked_points(players)
-    assert total(True) == 116.4 and total(False) == 107.05

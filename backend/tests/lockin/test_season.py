@@ -124,8 +124,15 @@ def test_lock_detection_and_your_answers():
     assert detect_lock(18.5, games, None) == ("locked", "2026-10-20")
     assert detect_lock(11.0, games, None) == ("maybe", "2026-10-22")
     assert detect_lock(0, games, None) == ("no", None)
-    assert detect_lock(11.0, games, "2026-10-20") == ("locked", "2026-10-20")
-    assert detect_lock(18.5, games, "") == ("no", None)
+    # Your answer settles only what Sleeper can't tell: whether his latest game is locked.
+    assert detect_lock(11.0, games, "2026-10-22") == ("locked", "2026-10-22")
+    assert detect_lock(11.0, games, "") == ("no", None)
+    assert detect_lock(0, games, "2026-10-20") == ("locked", "2026-10-20")   # nothing counted to check it against
+    # Sleeper wins where it contradicts the answer: still counting the earlier game means it is locked, and counting the
+    # latest means the earlier one isn't.
+    assert detect_lock(18.5, games, "") == ("locked", "2026-10-20")
+    assert detect_lock(18.5, games, "2026-10-22") == ("locked", "2026-10-20")
+    assert detect_lock(11.0, games, "2026-10-20") == ("maybe", "2026-10-22")
 
 
 def test_lock_answers_are_saved_per_league_and_week(tmp_path):
@@ -167,19 +174,41 @@ def test_a_counted_latest_game_is_guessed_locked_when_locking_beats_waiting(fixt
     pl = lambda sid, games: {"player_id": None, "name": sid, "team": "DEN", "pos": ["PG"], "injury": "healthy",
                              "injury_note": "", "retired": False, "games": games}
     view = {"today": "2026-10-21", "dates": [], "roster_positions": ["PG", "PG"], "reserve_slots": 0,
-            "matchups": [[{"roster_id": 1, "players_points": {"hot": 18.6, "cold": 4.0}}]],
+            "matchups": [[{"roster_id": 1, "points": 22.6, "players_points": {"hot": 18.6, "cold": 4.0}}]],
             "players": {"hot": pl("hot", [g("2026-10-20", 18.6, st="post"), g("2026-10-23")]),
                         "cold": pl("cold", [g("2026-10-20", 4.0, st="post"), g("2026-10-23")])},
             "teams": [{"roster_id": 1, "name": "rival", "is_user": False, "players": ["hot", "cold"], "starters": ["hot", "cold"], "reserve": []}]}
     out = {p["sid"]: p for p in team_plan(s, view, roster_id=1)["players"]}
     assert out["hot"]["lock_status"] == "guess" and out["hot"]["locked"] == 18.6
     assert out["cold"]["lock_status"] == "maybe" and out["cold"]["locked"] is None
-    assert team_plan(s, view, roster_id=1)["points"] == 18.6
+    assert team_plan(s, view, roster_id=1)["points"] == 22.6   # the score is Sleeper's, never one built from guessed locks
     view["players"]["hot"]["games"][0]["state"] = "in"
     assert {p["sid"]: p["lock_status"] for p in team_plan(s, view, roster_id=1)["players"]}["hot"] == "maybe"
     view["players"]["hot"]["games"][0]["state"] = "post"
     view["teams"][0]["is_user"] = True
-    assert team_plan(s, view)["points"] == 0
+    assert team_plan(s, view)["points"] == 22.6
+
+
+def test_a_team_with_no_games_left_is_scored_by_sleeper_not_by_lock_answers(fixture_world):
+    """Once every game is final (here on the week's last day, before the week is over), the score, each starter's
+    points and who won come from Sleeper's matchup: an answer saying he locked his 30 doesn't count when Sleeper
+    counted the 5 he played after it (week 7: a team shown winning on its locks lost on Sleeper)."""
+    from app.lockin.service import team_plan
+
+    s = make_session(fixture_world)
+    g = lambda d, fp: {"date": d, "proj": 10.0, "fp": fp, "state": "post", "tip": None, "min": None}
+    pl = lambda sid, games: {"player_id": None, "name": sid, "team": "DEN", "pos": ["PG"], "injury": "healthy",
+                             "injury_note": "", "retired": False, "games": games}
+    side = lambda rid, sid, pts: {"roster_id": rid, "points": pts, "starters": [sid], "players": [sid], "players_points": {sid: pts}}
+    team = lambda rid, sid: {"roster_id": rid, "name": sid, "is_user": rid == 2, "players": [sid], "starters": [sid], "reserve": []}
+    view = {"today": "2026-10-22", "dates": ["2026-10-20", "2026-10-22"], "roster_positions": ["PG"], "reserve_slots": 0,
+            "matchups": [[side(1, "hot", 5.0), side(2, "x", 20.0)]],
+            "players": {"hot": pl("hot", [g("2026-10-20", 30.0), g("2026-10-22", 5.0)]), "x": pl("x", [g("2026-10-20", 20.0)])},
+            "teams": [team(1, "hot"), team(2, "x")]}
+    plan = team_plan(s, view, roster_id=1, manual={"hot": "2026-10-20"})
+    assert plan["points"] == 5.0 and plan["opponent"]["points"] == 20.0
+    assert plan["players"][0]["locked"] == 5.0 and plan["win_chance"] == 0.0
+    assert team_plan(s, view, manual={"hot": "2026-10-20"})["win_chance"] == 1.0   # the other side of it
 
 
 def test_news_merges_my_players_newest_first_and_flags_injuries():
@@ -673,3 +702,40 @@ def test_settled_weeks_and_finished_drafts_are_read_once_and_kept(monkeypatch):
     service.draft_picks(fetch, "D")
     service.draft_picks(fetch, "D")
     assert sum(u.endswith("/draft/D") for u in calls) == 2
+
+
+def test_players_tab_lists_who_has_whom_with_season_averages(fixture_world):
+    """Rostered players and anyone who has played show up, a free agent with no owner; a player with neither is left out."""
+    from app.lockin.service import league_players
+
+    s = make_session(fixture_world)
+    other = next(pid for pid in s.players if pid != JOKIC)
+    s.players[JOKIC] = s.players[JOKIC].model_copy(update={"sleeper_id": "999", "team_abbr": "DEN"})
+    s.players[other] = s.players[other].model_copy(update={"sleeper_id": "888", "team_abbr": "LAL"})
+    box = {"pts": 20, "reb": 10, "sp": 1800}
+    canned = {"schedule/nba/regular/2026": [{"game_id": "g1", "week": 1, "status": "complete"}],
+              "stats/nba/2026/1": [{"player_id": "888", "game_id": "g1", "stats": box}]}
+    fetch = lambda url, ttl: next((v for k, v in canned.items() if k in url), None)
+    view = {"week": 1, "teams": [{"roster_id": 4, "players": ["999"]}], "injury_tags": {"999": "Out"}, "players": {}}
+    got = {p["sleeper_id"]: p for p in league_players(s, fetch, view)["players"]}
+    assert set(got) == {"999", "888"}
+    assert got["999"]["owner"] == 4 and got["999"]["season"] is None and got["999"]["injury_tag"] == "Out"
+    assert got["888"]["owner"] is None and got["888"]["season"]["min"] == 30.0 and got["888"]["season"]["pts"] == 20.0
+
+
+def test_nba_team_table_counts_finished_games_from_both_sides(fixture_world):
+    """A team's own box score and fantasy points, what its opponent scored against it, and W-L from the schedule."""
+    from app.lockin.service import nba_team_stats
+
+    scoring = make_session(fixture_world).league.scoring
+    line = {"pts": 20, "reb": 10, "sp": 1800}
+    rows = [{"player_id": "TEAM_DEN", "team": "DEN", "opponent": "LAL", "game_id": "g1", "stats": {"pts": 110, "reb": 40}},
+            {"player_id": "TEAM_LAL", "team": "LAL", "opponent": "DEN", "game_id": "g1", "stats": {"pts": 100, "reb": 45}},
+            {"player_id": "1", "team": "DEN", "opponent": "LAL", "game_id": "g1", "stats": line},
+            {"player_id": "TEAM_DEN", "team": "DEN", "opponent": "UTA", "game_id": "live", "stats": {"pts": 50}}]
+    schedule = [{"game_id": "g1", "status": "complete", "home": {"team": "DEN", "points": 110}, "away": {"team": "LAL", "points": 100}}]
+    got = {t["abbr"]: t for t in nba_team_stats(rows, schedule, {"g1"}, scoring, {"DEN": 3})}
+    den, lal = got["DEN"], got["LAL"]
+    assert (den["wins"], den["losses"], den["gp"], den["pts"], den["pts_allowed"], den["diff"]) == (1, 0, 1, 110.0, 100.0, 10.0)
+    assert den["fp"] == lal["fp_allowed"] == round(actual_fp(line, scoring), 1) and den["games_week"] == 3
+    assert (lal["wins"], lal["losses"], lal["reb"]) == (0, 1, 45.0)

@@ -26,6 +26,7 @@ from .service import (
     game_detail,
     http_fetch,
     injury_report,
+    league_players,
     live_version,
     read_locks,
     read_watch,
@@ -308,5 +309,16 @@ def waiver_claims(league_id: str, request: Request, state: AppState = Depends(ge
             for p in out.get("watch", []):
                 p["why"] = notes.get(p["sleeper_id"])
         return out
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.get("/players")
+def players(league_id: str, state: AppState = Depends(get_state)) -> dict:
+    """The Research tab: every player who has played this season or is rostered, who has him and his season averages."""
+    session = _session(state, league_id)
+    try:
+        fetch = _fetch(state)
+        return league_players(session, fetch, week_view(session, fetch))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc

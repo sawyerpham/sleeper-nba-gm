@@ -10,9 +10,9 @@ import { setUiPref, useUiPref } from "./uiPrefs.js";
 import useBackdrop from "./useBackdrop.js";
 
 
-export const SEASON_VIEWS = { season: "week", news: "news", standings: "league", waivers: "waivers" };
+export const SEASON_VIEWS = { season: "week", news: "news", standings: "league", waivers: "waivers", players: "players" };
 /** Each tab's address (the server serves the app at these: backend app/main.py TAB_PATHS). Settings is a popup, no address. */
-const PATHS = { home: "/home", season: "/today", standings: "/league", news: "/news", waivers: "/waivers", draft: "/draft", admin: "/admin" };
+const PATHS = { home: "/home", season: "/today", standings: "/league", news: "/news", waivers: "/waivers", draft: "/draft", players: "/research", admin: "/admin" };
 const tabAt = (path) => Object.keys(PATHS).find((t) => PATHS[t] === path.replace(/\/+$/, ""));
 
 /** The tab the page opens on: the one in the address, else the last one used. */

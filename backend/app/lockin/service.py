@@ -490,6 +490,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     gap = not preview and bool(tips.get(sday)) and all(t["state"] == "post" for t in tips[sday].values())
     day = iso if preview else next((d for d in dates if d > iso or (d == iso and (not tips[d] or any(t["state"] != "post" for t in tips[d].values())))), None)
     return {"week": week, "weeks": sorted(weeks), "dates": dates, "league_name": league.get("name") or lg.name, "today": iso, "day": day,
+            "league_status": league.get("status"),
             "now": None if preview else datetime.now(tz).isoformat(), "tz": tz.key, "roster_positions": positions,
             "sleeper_gap": gap,
             "reserve_slots": reserve_slots, "ir_rules": ir_rules,
@@ -657,20 +658,21 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
 
 
 def detect_lock(counted: float | None, games: list[dict], manual: str | None) -> tuple[str, str | None]:
-    """("locked" | "maybe" | "no", locked game date). Your answer wins; otherwise from Sleeper's counted points:
-    equal to an earlier game than his latest -> locked; equal to his latest with nothing later yet -> maybe."""
+    """("locked" | "maybe" | "no", locked game date). Sleeper's counted points decide wherever they can: equal to an
+    earlier game than his latest -> locked on it, whatever was answered. Equal to his latest, Sleeper can't tell a lock
+    from a game that just hasn't been replaced yet: your answer settles that ("" = not locked), else "maybe". An answer
+    naming an earlier game is wrong there (that game would still be counted), so it is ignored. Your answer is used
+    alone only while Sleeper has nothing counted to check it against."""
     played = [g for g in games if g["fp"] is not None]
-    if manual is not None:
-        return ("locked", manual) if manual else ("no", None)
-    if not counted or not played:
-        return "no", None
-    same = [g for g in played if abs(g["fp"] - counted) < 0.06]
+    same = [g for g in played if abs(g["fp"] - counted) < 0.06] if counted and played else []
     if not same:
-        return "no", None
+        return ("locked", manual) if manual else ("no", None)
     g = same[-1]
     if g is not played[-1]:
         return "locked", g["date"]
-    return "maybe", g["date"]
+    if manual == g["date"]:
+        return "locked", g["date"]
+    return ("no", None) if manual == "" else ("maybe", g["date"])
 
 
 def read_locks(store, league_id: str, week: int) -> dict[str, str]:
@@ -743,7 +745,11 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
 
     positions = view["roster_positions"]
     side = next((m for pair in view["matchups"] for m in pair if m["roster_id"] == team["roster_id"]), {}) or {}
-    over = bool(view["dates"]) and view["today"] > view["dates"][-1] and bool(side.get("players"))
+    # Over for this team: the week has ended, or none of its players has a game left, so nothing can change any more.
+    # Then Sleeper's matchup says who started and what each counted, and no lock answer or guess is used.
+    week_games = [g for sid in team["players"] if sid not in (team["reserve"] or []) for g in (view["players"].get(sid) or {}).get("games", [])]
+    done = bool(week_games) and all(g["state"] == "post" for g in week_games)
+    over = (done or (bool(view["dates"]) and view["today"] > view["dates"][-1])) and bool(side.get("players"))
     starters, roster_ids, reserve = (side["starters"] or [], side["players"], []) if over else (team["starters"], team["players"], team["reserve"])
     slot_of = {sid: positions[i] for i, sid in enumerate(starters) if i < len(positions) and sid and sid != "0"}
     counted = side.get("players_points") or {}
@@ -778,7 +784,7 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
         locks[sid] = (status, when)
         out.append(PlanPlayer(sid=sid, name=p["name"], eligibility=p["pos"], games=games, slot=slot, locked=locked,
                               swing=swing, injury=p["injury"]))
-    return out, locks, side
+    return out, locks, {**side, "over": over}
 
 
 LOCK_REMINDER_MIN = 30
@@ -850,14 +856,9 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
     return {"start": start.isoformat(), "end": end.isoformat(), "segments": segments}
 
 
-def locked_points(players) -> float:
-    """The team's score so far: the games that can't change any more. Locked ones, plus, once nobody on the bench has a
-    game still to tip, each starter's finished last game (it counts without a lock: nothing can replace it). Sleeper's own
-    total also counts each starter's latest game while a later one can still replace it."""
-    left = {id(p): any(not g.started for g in p.games) for p in players}
-    settled = not any(left[id(p)] for p in players if p.slot == "BN" and p.locked is None)
-    return round(sum(p.locked if p.locked is not None else p.x for p in players
-                     if p.locked is not None or (settled and p.x is not None and p.x_final and not left[id(p)])), 2)
+def _sleeper_points(side: dict) -> float:
+    """A team's score this week as Sleeper has it (its matchup's points), never one rebuilt from lock answers."""
+    return round(side.get("points") or 0.0, 2)
 
 
 def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[str, str] | None = None, fetch: Fetch | None = None) -> dict:
@@ -879,7 +880,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
     chance, theirs, outlook = None, None, None
     if other:
         oteam = next(t for t in view["teams"] if t["roster_id"] == other["roster_id"])
-        oplayers, olocks, _ = _plan_players(session, view, oteam, manual or {})
+        oplayers, olocks, oside = _plan_players(session, view, oteam, manual or {})
         oplan = plan_week(oplayers, counts)
         for _ in range(3):
             mine_t, theirs = team_total(players), team_total(oplayers)
@@ -897,9 +898,13 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                 q.win_wait = replaced_chance(q, players, counts, theirs)
         outlook = {"safe": round(win_chance(scenario_total(players, True), theirs), 3),
                    "risky": round(win_chance(scenario_total(players, False), theirs), 3)}
+        if side["over"] and oside["over"]:   # both done: Sleeper's final scores say who won
+            us, them = _sleeper_points(side), _sleeper_points(oside)
+            chance = 1.0 if us > them else 0.0 if us < them else 0.5
+            outlook = {"safe": chance, "risky": chance}
         opp = {**_team_tag(oteam),
                "expected": oplan.expected,
-               "points": locked_points(oplayers), "locked": sum(1 for v in olocks.values() if v[0] in ("locked", "guess")),
+               "points": _sleeper_points(oside), "locked": sum(1 for v in olocks.values() if v[0] in ("locked", "guess")),
                "games_left": sum(1 for q in oplayers if q.slot != "IR" for g in q.games if not g.started),
                "players": [_player_out(q, olocks) for q in sorted(oplan.players, key=lambda q: (q.seat is None, -q.value))]}
 
@@ -969,7 +974,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                     "ir_candidates": [q.name for q in active if ir_allowed(tag(q), view.get("ir_rules") or {}) and long_out(q)] if ir_open else []}
     return {**_team_tag(team),
             "expected": plan.expected, "slots": counts,
-            "points": locked_points(players), "win_chance": round(chance, 3) if chance is not None else None,
+            "points": _sleeper_points(side), "win_chance": round(chance, 3) if chance is not None else None,
             "outlook": outlook,
             "games_left": sum(1 for q in players if q.slot != "IR" for g in q.games if not g.started),
             "players": [{**_player_out(q, locks), "replaceable": q.slot == "IR" or replaceable(q, players, counts)}
@@ -1461,13 +1466,79 @@ def season_averages(rows: list[dict], sids: set[str], done: set[str], scoring) -
     for e in rows:
         sid, st = str(e.get("player_id")), e.get("stats") or {}
         if sid in sids and st.get("sp") and e.get("game_id") in done:
-            s = sums.setdefault(sid, dict.fromkeys(("gp", "fp") + AVG_STATS, 0.0))
+            s = sums.setdefault(sid, dict.fromkeys(("gp", "fp", "min") + AVG_STATS, 0.0))
             s["gp"] += 1
             s["fp"] += actual_fp(st, scoring)
+            s["min"] += float(st.get("sp") or 0) / 60
             for k in AVG_STATS:
                 s[k] += float(st.get(k) or 0)
-    return {sid: {"gp": int(s["gp"]), "fp": round(s["fp"] / s["gp"], 2), **{k: round(s[k] / s["gp"], 1) for k in AVG_STATS}}
+    return {sid: {"gp": int(s["gp"]), "fp": round(s["fp"] / s["gp"], 2), **{k: round(s[k] / s["gp"], 1) for k in ("min",) + AVG_STATS}}
             for sid, s in sums.items()}
+
+
+def league_players(session, fetch: Fetch, view: dict) -> dict:
+    """The Research tab: every player who has played this season or is on a roster, with who has him (roster id, None for a
+    free agent), his age and his season per-game averages (season_averages) from Sleeper's box scores."""
+    year, week = session.league.roster_season.split("-")[0], view["week"]
+    schedule = fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
+    done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
+    rows = [e for w in range(1, week + 1) for e in week_stats(fetch, year, w, w == week)]
+    owner = {sid: t["roster_id"] for t in view["teams"] for sid in t["players"]}
+    by_sid = {r.sleeper_id: (pid, r) for pid, r in session.players.items() if r.sleeper_id}
+    avg = season_averages(rows, set(by_sid) | set(owner), done, session.league.scoring)
+    tags, seen = view.get("injury_tags", {}), view.get("players", {})
+    out = []
+    for sid in set(avg) | set(owner):
+        pid, r = by_sid.get(sid, (None, None))
+        p = seen.get(sid) or {}
+        if r is None and not p:
+            continue
+        out.append({"player_id": pid or p.get("player_id"), "sleeper_id": sid, "name": r.full_name if r else p["name"],
+                    "team": r.team_abbr if r else p.get("team"),
+                    "pos": p.get("pos") or list(getattr(session.overrides.get(pid), "eligibility", None) or []),
+                    "age": r.bio.age if r else None, "owner": owner.get(sid), "injury_tag": tags.get(sid), "season": avg.get(sid)})
+    return {"players": out, "nba_teams": nba_team_stats(rows, schedule, done, session.league.scoring, view.get("team_games", {}))}
+
+
+NBA_TEAM_STATS = ("pts", "reb", "ast", "stl", "blk", "tpm", "to")
+
+
+def nba_team_stats(rows: list[dict], schedule: list[dict], done: set[str], scoring, team_games: dict) -> list[dict]:
+    """Every NBA team's season so far, finished games only: W-L (schedule), its box score per game and the points it
+    allows (Sleeper's TEAM_ rows), the fantasy points per game its players score and its opponents' players score against
+    it (player rows, league scoring), and its games this fantasy week."""
+    box: dict[str, dict] = {}
+    for e in rows:
+        sid, st, g = str(e.get("player_id", "")), e.get("stats") or {}, e.get("game_id")
+        if g not in done or not e.get("team") or not e.get("opponent"):
+            continue
+        mine = box.setdefault(e["team"], {"games": set(), "fp": 0.0, "fp_allowed": 0.0, "pts_allowed": 0.0, **dict.fromkeys(NBA_TEAM_STATS, 0.0)})
+        them = box.setdefault(e["opponent"], {"games": set(), "fp": 0.0, "fp_allowed": 0.0, "pts_allowed": 0.0, **dict.fromkeys(NBA_TEAM_STATS, 0.0)})
+        if sid.startswith("TEAM_"):
+            mine["games"].add(g)
+            for k in NBA_TEAM_STATS:
+                mine[k] += float(st.get(k) or 0)
+            them["pts_allowed"] += float(st.get("pts") or 0)
+        elif st.get("sp"):
+            fp = actual_fp(st, scoring)
+            mine["fp"] += fp
+            them["fp_allowed"] += fp
+    record: dict[str, list[int]] = {}
+    for g in schedule:
+        h, a = g.get("home") or {}, g.get("away") or {}
+        if g.get("status") == "complete" and h.get("points") is not None and a.get("points") is not None:
+            for us, them in ((h, a), (a, h)):
+                record.setdefault(us["team"], [0, 0])[0 if us["points"] > them["points"] else 1] += 1
+    out = []
+    for team, b in box.items():
+        n = len(b["games"])
+        if not n:
+            continue
+        won, lost = record.get(team, [0, 0])
+        per = {k: round(b[k] / n, 1) for k in ("fp", "fp_allowed", "pts_allowed") + NBA_TEAM_STATS}
+        out.append({"abbr": team, "gp": n, "wins": won, "losses": lost, **per, "diff": round(per["pts"] - per["pts_allowed"], 1),
+                    "games_week": team_games.get(team, 0)})
+    return out
 
 
 TOP_FREE_GP = 2   # games in the week before a free agent's average counts for Top free agents

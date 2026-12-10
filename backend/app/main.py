@@ -62,7 +62,7 @@ def build_default_state(data_dir=None) -> AppState:
     return AppState(store, stats, platform)
 
 
-TAB_PATHS = {"home", "today", "league", "news", "waivers", "draft", "admin"}   # frontend core/Shell.jsx PATHS
+TAB_PATHS = {"home", "today", "league", "news", "waivers", "draft", "research", "admin"}   # frontend core/Shell.jsx PATHS
 
 
 class AppFiles(StaticFiles):

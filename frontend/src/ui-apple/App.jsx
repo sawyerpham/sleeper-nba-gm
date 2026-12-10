@@ -3,10 +3,11 @@ import Dialog from "../core/Dialog.jsx";
 import ErrorBoundary from "../core/ErrorBoundary.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
-import { api, getKeep, qs } from "../api.js";
+import { api, getKeep, peek, qs } from "../api.js";
 import HomePage from "../core/HomePage.jsx";
 import AdminPage from "../core/AdminPage.jsx";
 import DraftPage from "../draft/DraftPage.jsx";
+import PlayersView from "../lockin/PlayersView.jsx";
 import Headshot from "../core/Headshot.jsx";
 import Icon from "../core/Icon.jsx";
 import { TipLayer } from "../core/Terms.jsx";
@@ -23,7 +24,26 @@ import { fmt, timeOf } from "../lockin/tz.js";
 
 
 const SIDE = [["season", "calendar", "Today", "#007aff"], ["standings", "trophy", "League", "#ff9500"], ["news", "news", "News", "#ff3b30"], ["waivers", "user-plus", "Waivers", "#34c759"], ["draft", "gavel", "Draft", "#af52de"]];
-const TITLES = { week: "Today", league: "League", news: "News", waivers: "Waivers" };
+const TITLES = { week: "Today", league: "League", news: "News", waivers: "Waivers", players: "Research" };
+const PLAYERS_TAB = ["players", "users", "Research", "#af52de"];
+
+/** Whether the league's Sleeper draft is over (Sleeper's league status), remembered per league so the menu doesn't flicker. */
+function useDrafted(leagueId) {
+  const key = `da.drafted.${leagueId}`;
+  const [done, setDone] = useState(() => localStorage.getItem(key) === "1");
+  useEffect(() => {
+    setDone(localStorage.getItem(key) === "1");
+    if (!leagueId) return undefined;
+    const path = `/leagues/${leagueId}/season/week`;
+    const t = setTimeout(() => (peek(path) ? Promise.resolve(peek(path)) : getKeep(path)).then((w) => {
+      const d = !!w.league_status && !["pre_draft", "drafting"].includes(w.league_status);
+      try { localStorage.setItem(key, d ? "1" : "0"); } catch { /* storage blocked */ }
+      setDone(d);
+    }).catch(() => {}), 1500);
+    return () => clearTimeout(t);
+  }, [leagueId]);
+  return done;
+}
 const CALL_ICON = { swap: "swap", gtd: "alert", out: "alert", lock: "lock", alert: "alert" };
 
 /** An admin's banner (Admin > Site banner) across the top until this user dismisses it; checked every 5 minutes. */
@@ -88,7 +108,11 @@ function LeagueSwitch({ app }) {
 export default function App({ user }) {
   const app = useAppState();
   const { tab, setTab, leagueId, health } = app;
-  const side = user.admin ? [...SIDE, ["admin", "shield", "Admin", "#5856d6"]] : SIDE;
+  // Once the draft is over the Draft tab becomes Research (players and NBA teams, PlayersView).
+  const drafted = useDrafted(leagueId);
+  useEffect(() => { if (drafted && tab === "draft") setTab("players"); }, [drafted, tab]);
+  const tabs = drafted ? SIDE.map((e) => (e[0] === "draft" ? PLAYERS_TAB : e)) : SIDE;
+  const side = user.admin ? [...tabs, ["admin", "shield", "Admin", "#5856d6"]] : tabs;
   // Fetched ahead once the first screen is up, so these tabs open with their data already there (useGet / peek).
   useEffect(() => {
     if (!leagueId) return undefined;
@@ -168,7 +192,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
       {view === "week" && <Skeleton kind="week" label="Loading your week" />}
       {view === "news" && <div className="ap-fill"><Skeleton kind="news" /></div>}
       {view === "league" && <div className="ap-scroll"><Skeleton kind="league" /></div>}
-      {view === "waivers" && <div className="ap-scroll"><div className="panel waivers"><Skeleton kind="waivers" /></div></div>}
+      {(view === "waivers" || view === "players") && <div className="ap-scroll"><div className="panel waivers"><Skeleton kind="waivers" /></div></div>}
     </div>
   );
   const { data, plan } = s;
@@ -201,6 +225,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
         {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={s.tick} /></div>}
         {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} open={s.open} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
         {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} /></div>}
+        {view === "players" && <div className="ap-scroll"><PlayersView leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
       </div>
       {s.cur && (
         <div className="ap-sheet-wrap" {...backdrop}>
