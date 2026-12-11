@@ -235,6 +235,8 @@ def lock_slots(p: PlanPlayer, players: list[PlanPlayer], slot_counts: dict[str, 
     """Where to lock him (a lock freezes him in that slot for the week): for every starting slot he can play, the value
     the rest of the lineup can still reach with him locked there (everyone else seated around him by value, sliding
     multi-position players: seat_players), and how many other players could use that slot. Best first.
+    Each unlocked slot counts as open_slot values it: its own player's games plus the bench games that fit it on other
+    days. So a PG/SG locks at SG when a PG-only bench player (Saturday) can share the open PG slot with the SGA in it (Sunday).
     [{slot, team: value of the other slots, others: other unlocked players who can play it, open: free slots left}]"""
     saved = {id(q): (q.seat, q.slot) for q in players}
     locked = [q for q in players if q.locked is not None and q.slot in slot_counts]
@@ -246,7 +248,8 @@ def lock_slots(p: PlanPlayer, players: list[PlanPlayer], slot_counts: dict[str, 
             continue
         p.slot = s
         seats = seat_players(others, slot_counts, locked + [p])
-        out.append({"slot": s, "team": round(sum(q.value for ss in seats.values() for q in ss if q in others), 2),
+        seated = [q for ss in seats.values() for q in ss if q in others]
+        out.append({"slot": s, "team": round(sum(max(q.value, open_slot(q, players)[0]) for q in seated), 2),
                     "others": sum(1 for q in others if s in roster.candidate_slots(q.eligibility)),
                     "open": slot_counts[s] - 1 - sum(q.slot == s for q in locked)})
         p.slot = saved[id(p)][1]

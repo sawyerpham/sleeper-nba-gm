@@ -446,6 +446,26 @@ def test_lock_a_pf_c_player_at_pf_when_the_centers_need_the_c_slots():
     assert sab.slot == "PF" and c2.slot == "BN"
 
 
+def test_pg_sgs_locking_the_same_night_leave_a_pg_slot_for_the_pg_only_bench_player():
+    """Thursday 2026-12-10: Reaves and Porter (PG/SG) lock at SG, so the open PG slot gets Harden's (PG only) Saturday
+    game and then SGA's Sunday one. Each call alone tied PG and SG and kept both at PG, shutting Harden out."""
+    from app.lockin.weekplan import lock_slots, open_slot
+
+    thu = lambda fp, proj: Game("2026-12-10", proj, fp=fp, started=True)
+    ps = [pp("reaves", ["PG", "SG"], "PG", [thu(14.9, 13.72)]),
+          pp("porter", ["PG", "SG"], "PG", [thu(12.75, 4.5), Game("2026-12-12", 4.78)]),
+          pp("sga", ["PG", "SG"], "SG", [thu(11.4, 14.64), Game("2026-12-13", 14.45)]),
+          pp("jenkins", ["PG", "SG"], "SG", [thu(10.15, 8.63), Game("2026-12-13", 7.29)]),
+          pp("harden", ["PG"], "BN", [Game("2026-12-10", 11.08, fp=9.3, started=True), Game("2026-12-12", 10.9)])]
+    plan_week(ps, SLOTS)
+    for q in sorted((q for q in ps if q.action == "LOCK"), key=lambda q: -q.x):   # as team_plan decides them
+        q.locked, q.slot = q.x, lock_slots(q, ps, SLOTS)[0]["slot"]
+    assert {q.sid: q.slot for q in ps if q.locked is not None} == {"reaves": "SG", "porter": "SG", "jenkins": "PG"}
+    plan_week(ps, SLOTS)
+    sga = ps[2]
+    assert sga.seat == "PG" and open_slot(sga, ps)[0] > sga.w + 0.5
+
+
 def test_a_game_still_in_progress_gets_no_lock_call():
     """A game still in progress gets no lock call."""
     live = pp("a", ["PG"], "PG", [Game("2026-10-23", 10.0, fp=25.0, started=True, live=True, period=3, clock=300),

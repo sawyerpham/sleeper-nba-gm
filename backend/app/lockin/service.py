@@ -908,13 +908,20 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                "games_left": sum(1 for q in oplayers if q.slot != "IR" for g in q.games if not g.started),
                "players": [_player_out(q, olocks) for q in sorted(oplan.players, key=lambda q: (q.seat is None, -q.value))]}
 
-    for q in players:
-        if q.seat and q.x is not None and q.x_final and q.locked is None:
-            q.lock_at = lock_slots(q, players, counts)
-            if theirs and q.win_lock is not None and q.lock_at:
-                mean, var = team_total(players, skip=q)
-                for o in q.lock_at:
-                    o["win"] = round(win_chance((mean + q.x - (q.lock_at[0]["team"] - o["team"]), var), theirs), 3)
+    # same-night locks are decided one at a time, best game first: each later call sees the earlier LOCKs locked in
+    # their slot, or two PG/SGs each lock at PG counting on the other to slide to SG
+    lockers = sorted((q for q in players if q.seat and q.x is not None and q.x_final and q.locked is None), key=lambda q: -q.x)
+    held = [(q, q.slot) for q in lockers]
+    for q in lockers:
+        q.lock_at = lock_slots(q, players, counts)
+        if theirs and q.win_lock is not None and q.lock_at:
+            mean, var = team_total(players, skip=q)
+            for o in q.lock_at:
+                o["win"] = round(win_chance((mean + q.x - (q.lock_at[0]["team"] - o["team"]), var), theirs), 3)
+        if q.action == "LOCK" and q.lock_at:
+            q.locked, q.slot = q.x, q.lock_at[0]["slot"]
+    for q, slot in held:
+        q.locked, q.slot = None, slot
     today = view.get("day", view["today"])
     seated = {q.sid for q in players if q.seat}   # the week plan's seats: plan_today moves .seat while it works
 
