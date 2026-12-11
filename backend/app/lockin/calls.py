@@ -31,6 +31,12 @@ def _n(x: float) -> str:
     return f"{x:g}"
 
 
+def decided(*chances: float) -> bool:
+    """Whether the week is won or lost either way (every chance under 0.5% from the same end): win % then says 100% vs
+    100%, so the call gives FP instead."""
+    return all(c >= 0.995 for c in chances) or all(c <= 0.005 for c in chances)
+
+
 def words(w: dict, tag: str | None = None) -> dict:
     """The call for one watch line; `tag` is the starter's Sleeper injury tag (GTD / Out ...)."""
     name, backup, at = {"name": w["name"]}, {"name": w.get("backup")}, {"pos": w.get("slot")}
@@ -41,17 +47,19 @@ def words(w: dict, tag: str | None = None) -> dict:
         return {"title": [name, " ", at, " is ", _status(tag, "OUT")], "sub": [],
                 "line": ["Start ", backup, " ", at, " now"] if w.get("backup") else ["Nobody on the bench tonight fits ", at]}
     if kind == "lock":
-        odds = w.get("win_lock") is not None and w.get("win_wait") is not None
+        odds = w.get("win_lock") is not None and w.get("win_wait") is not None and not decided(w["win_lock"], w["win_wait"])
         return {"title": ["Lock ", name, " at " if w.get("slot") else "", at, f" for {_n(w['x'])} FP"], "line": None,
-                "sub": [[f"{_pct(w['win_lock'])} WP now vs {_pct(w['win_wait'])} WP waiting" if odds else f"Beats the ~{_n(w['wait'])} FP still to come"]]}
+                "sub": [[f"{_pct(w['win_lock'])} WP now vs {_pct(w['win_wait'])} WP waiting" if odds else f"+{_n(round(w['x'] - w['wait'], 1))} FP over the ~{_n(w['wait'])} FP still to come"]]}
+    odds = w.get("win_swap") is not None and w.get("win_keep") is not None and not decided(w["win_swap"], w["win_keep"])
     if decision == "SWAP":
         return {"title": ["Start ", backup, " for ", name, " ", at], "line": None,
                 "sub": [[name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"]]
-                + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if w.get("win_swap") is not None else [])}
+                + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if odds else [])}
     if decision == "KEEP":
         if w.get("win_keep") is not None:
             return {"title": ["Keep ", name, " ", at, " over ", backup], "line": None,
-                    "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"]]}
+                    "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"] if odds else
+                            [name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"]]}
         return {"title": ["No swap for ", backup], "line": None, "sub": [["No starter he could replace is expected to finish low enough"]]}
     return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None, "sub": []}
 

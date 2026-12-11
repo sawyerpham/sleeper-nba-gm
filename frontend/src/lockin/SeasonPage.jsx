@@ -225,8 +225,15 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
 }
 
 export const lockEdge = (r) => (r.win_lock ?? 0) - (r.win_wait ?? 0);
-export const lockableOf = (p) => p.players.filter((r) => r.x != null && r.x_final && r.lock_status !== "locked" && r.lock_status !== "guess" && lockEdge(r) >= -0.05)
-  .sort((a, b) => lockEdge(b) - lockEdge(a));
+/** FP a lock gains over waiting: his locked score minus what his games still to come are worth (in the slot he'd wait in). */
+export const lockFp = (r) => (r.x ?? 0) - (r.slot_w ?? r.w ?? 0);
+/** Whether the week is already won or lost (under 0.5% either way): win chances are all 0% or 100% then, so FP ranks the locks. */
+export const decided = (p) => p.win_chance != null && (p.win_chance >= 0.995 || p.win_chance <= 0.005);
+export const lockableOf = (p) => {
+  const fpOnly = decided(p), edge = fpOnly ? lockFp : lockEdge;
+  return p.players.filter((r) => r.x != null && r.x_final && r.lock_status !== "locked" && r.lock_status !== "guess" && (fpOnly || lockEdge(r) >= -0.05))
+    .sort((a, b) => edge(b) - edge(a));
+};
 export const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 
 function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, lane, cols, team, onOpen, onLock }) {

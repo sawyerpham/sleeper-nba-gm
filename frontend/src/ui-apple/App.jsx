@@ -19,7 +19,7 @@ import { signOut } from "../core/Auth.jsx";
 import { useNBAMatches, findMatch, watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
-import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, fp, lockEdge, lockableOf, pct, quarters, teamLogo, untilText } from "../lockin/SeasonPage.jsx";
+import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, teamLogo, untilText } from "../lockin/SeasonPage.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
 
 
@@ -272,18 +272,20 @@ function Widgets({ data, plan, shown, open }) {
         {next && <span className="ap-foot">in {untilText(Math.ceil((next - nowMs) / 60000))}</span>}
       </div>
       <div className="ap-widget ap-lock-widget" data-testid="lockable">
-        <span className="ap-label">Lockable games</span>
+        <span className="ap-label">Lockable games{!wait && decided(p) && <span className="ap-label-note">Week is decided, sorted by points gained</span>}</span>
         {wait ? <Skeleton kind="inline" /> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
           <div className="ap-locks">
             {lockable.slice(0, 6).map((r) => {
-              const e = lockEdge(r), best = r.lock_at?.[0];
+              const e = lockEdge(r), best = r.lock_at?.[0], fpOnly = decided(p), g = lockFp(r);
               return (
                 <button key={r.sid} className="ap-lock" onClick={() => open(r.sid)}>
                   <Headshot sleeperId={r.sid} name={r.name} size={30} />
                   <span className="ap-lock-main"><strong>{r.name}</strong>
                     <span>Lock {best ? `${best.slot} ` : ""}for {fp(r.x)} FP</span>
-                    {r.win_lock != null && <span>{pct(r.win_lock)} locked, {pct(r.win_wait)} open</span>}</span>
-                  {r.win_lock != null && <span className={`hub-edge ${Math.abs(e) < 0.015 ? "even" : e > 0 ? "up" : "down"}`} data-tip="Win probability added: win % locked minus win % open">{`${e >= 0 ? "+" : "−"}${Math.abs(e * 100).toFixed(1)}%`}</span>}
+                    {fpOnly ? <span>{fp(r.slot_w ?? r.w)} FP expected if you wait</span>
+                      : r.win_lock != null && <span>{pct(r.win_lock)} locked, {pct(r.win_wait)} open</span>}</span>
+                  {fpOnly ? <span className={`hub-edge ${Math.abs(g) < 0.5 ? "even" : g > 0 ? "up" : "down"}`}>{`${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} FP`}</span>
+                    : r.win_lock != null && <span className={`hub-edge ${Math.abs(e) < 0.015 ? "even" : e > 0 ? "up" : "down"}`} data-tip="Win probability added: win % locked minus win % open">{`${e >= 0 ? "+" : "−"}${Math.abs(e * 100).toFixed(1)}%`}</span>}
                 </button>
               );
             })}

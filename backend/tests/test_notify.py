@@ -46,6 +46,11 @@ def test_calls_read_the_same_on_telegram_as_on_the_today_page():
     assert msg({"kind": "out", "name": "A", "slot": "SF", "backup": None}, "Out") == "A SF is OUT\nNobody on the bench tonight fits SF"
     assert msg({"kind": "lock", "name": "Onyeka Okongwu", "slot": "C", "x": 11.9, "wait": 9.0, "win_lock": 0.351, "win_wait": 0.326}) == (
         "Lock Onyeka Okongwu at C for 11.9 FP\n35% WP now vs 33% WP waiting")
+    assert msg({"kind": "lock", "name": "Jaime Jaquez Jr.", "slot": "PF", "x": 11.6, "wait": 9.2, "win_lock": 1.0, "win_wait": 0.998}) == (
+        "Lock Jaime Jaquez Jr. at PF for 11.6 FP\n+2.4 FP over the ~9.2 FP still to come")
+    won = {"kind": "swap", "name": "A", "slot": "PF", "backup": "B", "est": 6.2, "swap": 10.5, "win_swap": 1.0, "win_keep": 0.999}
+    assert msg({**won, "decision": "SWAP"}) == "Start B for A PF\nA is expected to finish ~6.2 FP, B ~10.5 FP"
+    assert msg({**won, "decision": "KEEP", "est": 12.0}) == "Keep A PF over B\nA is expected to finish ~12 FP, B ~10.5 FP"
     pending = {"kind": "swap", "decision": "PENDING", "name": "A", "slot": "PF", "backup": "Domantas Sabonis", "alarm": "2026-12-03T01:55Z",
                "options": [{"name": "Walker Kessler", "slot": "C", "keep_if": 11.5}, {"name": "Jaime Jaquez Jr.", "slot": "PF", "keep_if": 10.3}]}
     assert msg(pending) == ("Check Domantas Sabonis @ 7:55 PM")
