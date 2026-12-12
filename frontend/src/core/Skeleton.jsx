@@ -37,7 +37,7 @@ const score = () => (
   </div>
 );
 const summary = () => (<>
-  <div className="sp-game">{score()}<div className="sp-grid sp-ten sp-last-row">{many(10, () => <div className="sp-stat"><B w={24} h={8} /><B w={32} h={18} /></div>)}</div></div>
+  <div className="sp-game">{score()}<div className="sp-grid sp-fourteen sp-last-row">{many(14, () => <div className="sp-stat"><B w={24} h={8} /><B w={32} h={18} /></div>)}</div></div>
   <div className="sp-game">{score()}</div>
   <div className="sec">{boxes(7)}</div>
 </>);

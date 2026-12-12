@@ -337,7 +337,7 @@ def sleeper_day(schedule: list[dict], day: str) -> dict[str, dict]:
     return out
 
 
-BOX_KEYS = ("pts", "reb", "ast", "blk", "fgm", "fga", "ftm", "fta", "to", "pf")
+BOX_KEYS = ("pts", "reb", "ast", "stl", "blk", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "to", "pf")
 SLEEPER_FLIP_HOUR = 4
 
 
@@ -514,12 +514,13 @@ def _num(s) -> float:
         return 0.0
 
 
-LEAD_STATS = (("PTS", "pts"), ("REB", "reb"), ("AST", "ast"), ("STL", "stl"), ("BLK", "blk"), ("3PM", "tpm"))
+LEAD_STATS = (("PTS", "pts"), ("REB", "reb"), ("AST", "ast"), ("STL", "stl"), ("BLK", "blk"))
 
 
 def lead_stats(stats: dict, scoring) -> list[list]:
     """A player's headline stat line (the game card's top performers, like Sleeper's): points always, then up to 4
-    more, any he has (not 0), the ones worth the most fantasy points in the league's scoring first."""
+    more, any he has (not 0), the ones worth the most fantasy points in the league's scoring first. Shooting (threes
+    included) is shown next to it as made / attempted."""
     worth = {k: actual_fp({k: stats.get(k, 0)}, scoring) for _, k in LEAD_STATS[1:]}
     rest = sorted((x for x in LEAD_STATS[1:] if stats.get(x[1])), key=lambda x: -worth[x[1]])[:4]
     return [[label, int(stats.get(k, 0))] for label, k in [LEAD_STATS[0], *rest]]
@@ -652,6 +653,7 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
                     "pos": pl.get("fantasy_positions") or [], "team": team, "fp": round(f, 2),
                     "min": round(float(st.get("sp") or 0) / 60), "lead": lead_stats(st, lg.scoring),
                     "fg": [int(st.get("fgm") or 0), int(st.get("fga") or 0)], "ft": [int(st.get("ftm") or 0), int(st.get("fta") or 0)],
+                    "tp": [int(st.get("tpm") or 0), int(st.get("tpa") or 0)],
                     "game": {"date": e["date"], "opp": e.get("opponent") or g.get("opp"),
                              **{k: g.get(k) for k in ("event", "tip", "state", "detail", "home", "score", "opp_score")}}})
     return out
@@ -865,7 +867,21 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
     """The week plan (engine/weekplan.py) for one team of a week_view (default: yours), with lock status, the
     opponent's outlook, every lock / pass / swap decided by the chance to win the week, and today's lineup."""
     from .calls import words
-    from .weekplan import _minus_minutes, bench_lock_chance, best_plan, lock_slots, plan_today, plan_week, replaceable, replaced_chance, scenario_total, swap_win_chance, team_total, win_chance
+    from .weekplan import (
+        _minus_minutes,
+        bench_lock_chance,
+        best_plan,
+        lineup_odds,
+        lock_slots,
+        plan_today,
+        plan_week,
+        replaceable,
+        replaced_chance,
+        scenario_total,
+        swap_win_chance,
+        team_total,
+        win_chance,
+    )
 
     team = next((t for t in view["teams"] if (t["roster_id"] == roster_id if roster_id else t["is_user"])), None)
     if team is None:
@@ -986,7 +1002,8 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
             "games_left": sum(1 for q in players if q.slot != "IR" for g in q.games if not g.started),
             "players": [{**_player_out(q, locks), "replaceable": q.slot == "IR" or replaceable(q, players, counts)}
                         for q in sorted(plan.players, key=lambda q: (q.seat is None, -q.value))],
-            "today": {"date": today, "seats": t.seats, "moves": t.moves, "watch": worded(reminders + t.watch)} if t else
+            "today": {"date": today, "seats": t.seats, "moves": t.moves, "watch": worded(reminders + t.watch),
+                      "odds": lineup_odds(players, counts, today)} if t else
                      ({"date": today, "seats": {}, "moves": [], "watch": worded(reminders)} if reminders else None),
             "roster": roster_state, "timeline": timeline,
             "opponent": opp}
@@ -1107,7 +1124,7 @@ def team_player_stats(session, rows: list[dict], done: set[str], abbr: str) -> l
         if s:
             g = s["gp"]
             pct = lambda m, a: round(100 * s[m] / s[a], 1) if s[a] else None
-            row.update({"min": round(s["sp"] / 60 / g, 1), **{k: round(s[k] / g, 1) for k in ("pts", "reb", "ast", "stl", "blk", "to", "pf")},
+            row.update({"min": round(s["sp"] / 60 / g, 1), **{k: round(s[k] / g, 1) for k in ("pts", "reb", "ast", "stl", "blk", "to", "pf", "tpm", "tpa")},
                         "fg_pct": pct("fgm", "fga"), "ft_pct": pct("ftm", "fta"), "tp_pct": pct("tpm", "tpa")})
         out.append(row)
     return sorted(out, key=lambda x: (-(x.get("min") or 0), x["name"]))
@@ -1316,7 +1333,7 @@ def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
     return out
 
 
-TEAM_STATS = ("pts", "reb", "ast", "blk", "stl", "tpm", "fga", "to")
+TEAM_STATS = ("pts", "reb", "ast", "blk", "stl", "tpm", "tpa", "fga", "to")
 
 
 def team_ranks(rows: list[dict], team: str, done: set[str]) -> dict | None:
@@ -1404,14 +1421,14 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
                "team_pts": g[side].get("points"), "opp_pts": other.get("points")}
         if st:
             row.update({"fp": round(actual_fp(st, session.league.scoring), 2), "min": round(float(st.get("sp") or 0) / 60, 1),
-                        **{k: int(st.get(k) or 0) for k in ("pts", "reb", "ast", "stl", "blk", "to", "pf", "fgm", "fga", "ftm", "fta")},
+                        **{k: int(st.get(k) or 0) for k in ("pts", "reb", "ast", "stl", "blk", "to", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta")},
                         "pm": int(st.get("plus_minus") or 0)})
         season_log.append(row)
     games_played = [r for r in season_log if "fp" in r]
     done = [r for r in games_played if r["status"] == "complete"]
-    averages = {k: round(sum(r[k] for r in done) / len(done), 2 if k == "fp" else 1) for k in ("min", "pts", "reb", "ast", "stl", "blk", "to", "fp")} \
+    averages = {k: round(sum(r[k] for r in done) / len(done), 2 if k == "fp" else 1) for k in ("min", "pts", "reb", "ast", "stl", "blk", "to", "pf", "tpm", "tpa", "fp")} \
         if done else None
-    for made, tried in (("fgm", "fga"), ("ftm", "fta")) if done else ():
+    for made, tried in (("fgm", "fga"), ("tpm", "tpa"), ("ftm", "fta")) if done else ():
         shots = sum(r[tried] for r in done)
         averages[f"{made[:2]}_pct"] = round(100 * sum(r[made] for r in done) / shots) if shots else None
     last = games_played[-1] if games_played else None
@@ -1454,7 +1471,7 @@ SLEEPER_RESEARCH = "https://api.sleeper.com/players/nba/research/regular/{year}/
 
 
 DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-AVG_STATS = ("pts", "reb", "ast", "stl", "blk", "tpm", "to")
+AVG_STATS = ("pts", "reb", "ast", "stl", "blk", "tpm", "tpa", "to")
 
 
 def next_waiver_run(now: datetime, days: list[int], hour: int) -> datetime:
@@ -1507,7 +1524,7 @@ def league_players(session, fetch: Fetch, view: dict) -> dict:
     return {"players": out, "nba_teams": nba_team_stats(rows, schedule, done, session.league.scoring, view.get("team_games", {}))}
 
 
-NBA_TEAM_STATS = ("pts", "reb", "ast", "stl", "blk", "tpm", "to")
+NBA_TEAM_STATS = ("pts", "reb", "ast", "stl", "blk", "tpm", "tpa", "to")
 
 
 def nba_team_stats(rows: list[dict], schedule: list[dict], done: set[str], scoring, team_games: dict) -> list[dict]:

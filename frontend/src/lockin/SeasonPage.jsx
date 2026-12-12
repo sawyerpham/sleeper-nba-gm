@@ -101,12 +101,12 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
         )}
         {tab === "stats" && (
           <DragScroll className="tp-stats-wrap sec" ><table className="tp-stats" data-testid="team-stats">
-            <thead><tr><th>{t.name}</th>{["MIN", "PTS", "REB", "AST", "FG%", "FT%", "3P%", "STL", "BLK", "TO", "PF"].map((h) => <th key={h} className="num">{h}</th>)}</tr></thead>
+            <thead><tr><th>{t.name}</th>{["MIN", "PTS", "REB", "AST", "FG%", "3PM", "3PA", "3P%", "FT%", "STL", "BLK", "TO", "PF"].map((h) => <th key={h} className="num">{h}</th>)}</tr></thead>
             <tbody>{t.stats.map((r) => (
               <tr key={r.sleeper_id} className="clickable" onClick={() => onOpenPid(r.player_id)}>
                 <td><span className="tp-player"><Headshot sleeperId={r.sleeper_id} name={r.name} size={22} /><span>{shortName(r.name)}</span> <PosList list={r.pos} /></span></td>
-                {r.gp ? ["min", "pts", "reb", "ast", "fg_pct", "ft_pct", "tp_pct", "stl", "blk", "to", "pf"].map((k) => <td key={k} className="num">{r[k] ?? "—"}</td>)
-                  : <td className="num muted" colSpan={11}>no games yet</td>}
+                {r.gp ? ["min", "pts", "reb", "ast", "fg_pct", "tpm", "tpa", "tp_pct", "ft_pct", "stl", "blk", "to", "pf"].map((k) => <td key={k} className="num">{r[k] ?? "—"}</td>)
+                  : <td className="num muted" colSpan={13}>no games yet</td>}
               </tr>
             ))}</tbody>
           </table></DragScroll>
@@ -181,7 +181,8 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
                         <div className={`gp-name ${own?.mine ? "gp-mine-name" : ""}`}>{r.name}{r.jersey && <span className="gp-jersey">#{r.jersey}</span>}</div>
                         <div className="gp-line"><span className="gp-fp">{fp(r.fp)} FP</span>
                           {r.min != null && <span><strong>{r.min}</strong> MIN</span>}
-                          {r.lead.map(([k, v]) => <span key={k}><strong>{v}</strong> {k}</span>)}</div>
+                          {r.lead.map(([k, v]) => <span key={k}><strong>{v}</strong> {k}</span>)}
+                          <span><strong>{r.stats.tpm}/{r.stats.tpa}</strong> 3PT</span></div>
                       </div>
                     </div>
                   );
@@ -281,7 +282,7 @@ export const quarters = (detail) => (detail || "").replace(/^(.+) - (\d)(?:st|nd
   .replace(/\b(\d)(?:st|nd|rd|th)\b/g, "Q$1");
 export const shortQuarter = (detail) => quarters(detail).replace("End of ", "End ").replace("Start of ", "Start ").replace("Halftime", "Half") || "—";
 
-const boxLine = (b, min) => `${min != null ? `${Math.round(min)} MIN, ` : ""}${b.pts} PTS, ${b.reb} REB, ${b.ast} AST, ${b.blk} BLK, ${b.fgm}/${b.fga} FG, ${b.ftm}/${b.fta} FT, ${b.to} TO, ${b.pf} PF`;
+const boxLine = (b, min) => `${min != null ? `${Math.round(min)} MIN, ` : ""}${b.pts} PTS, ${b.reb} REB, ${b.ast} AST, ${b.stl} STL, ${b.blk} BLK\n${b.fgm}/${b.fga} FG, ${b.tpm}/${b.tpa} 3PT, ${b.ftm}/${b.fta} FT, ${b.to} TO, ${b.pf} PF`;
 
 export const LockIcon = ({ open }) => (
   <svg className="gch-lock" viewBox="0 0 10 12" aria-hidden="true">
@@ -818,7 +819,7 @@ function BestGames({ leagueId, week, openPid, openGame }) {
                 <div><strong className={b.player_id && openPid ? "clickable" : ""} onClick={b.player_id && openPid ? () => openPid(b.player_id) : undefined}>{b.name}</strong>
                   {" "}<span className="small muted"><PosList list={b.pos} /></span></div>
                 <div className="small muted best-line">{b.lead.map(([k, v]) => <span key={k}><strong>{v}</strong> {k}</span>)}
-                  <span>{b.fg[0]}/{b.fg[1]} FG</span><span>{b.ft[0]}/{b.ft[1]} FT</span><span>{b.min} MIN</span></div>
+                  <span>{b.fg[0]}/{b.fg[1]} FG</span><span>{b.tp[0]}/{b.tp[1]} 3PT</span><span>{b.ft[0]}/{b.ft[1]} FT</span><span>{b.min} MIN</span></div>
               </div>
               <span className="best-fp">{fp(b.fp)}<small>FP</small></span>
               <div className={`best-gamecard ${g.event && openGame ? "clickable" : ""}`}
@@ -931,9 +932,11 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
                 return (
                   <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
                     onClick={() => show(m.roster_id)} data-tip={openMatchup ? "Jump to this team's matchup" : "Show this team's roster and games"}>
-                    <TeamName t={t} size={22} mine={!!t.is_user} />
-                    {!over && <span className="mu-exp-total lm-exp" data-tip="Expected final FP this week (as on Today)">{w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && w.exp}</span>}
-                    <strong>{fp(m.points || 0)}</strong>
+                    <TeamName t={t} size={36} mine={!!t.is_user} />
+                    <span className="lm-score">
+                      {!over && w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)">{fp(w.exp)}</span>}
+                      <strong>{fp(m.points || 0)}</strong>
+                    </span>
                     {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w && `${Math.round(w.win * 100)}%`}</span>}
                   </div>
                 );
@@ -995,7 +998,7 @@ export function WaiversView({ leagueId, onSelect }) {
   if (!w) return <div className="panel waivers"><Skeleton kind="waivers" label="Loading free agents" /></div>;
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
   const faab = w.type === "FAAB";
-  const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["gp", "GP"]];
+  const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];
   const val = (c, k) => (["owned", "started", "games_left", "games_next"].includes(k) ? c[k] : c.season?.[k]);
   const claims = !sort ? w.claims : [...w.claims].sort((a, b) => {
     const x = val(a, sort.k), y = val(b, sort.k);

@@ -260,12 +260,12 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
         <>
           <details><summary className="small">Season history</summary>
           <table className="small">
-            <thead><tr><th>season</th><th>team</th><th>age</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th></tr></thead>
+            <thead><tr><th>season</th><th>team</th><th>age</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>3PM</th><th>3PA</th><th>TOV</th></tr></thead>
             <tbody>
               {data.detail.season_totals.slice().reverse().map((t, i) => (
                 <tr key={i}><td>{t.season}</td><td><TeamTag abbr={t.team_abbr} /></td><td>{t.age ?? ""}</td><td>{t.gp}</td><td>{t.gp ? (t.minutes / t.gp).toFixed(1) : ""}</td>
                   <td>{t.gp ? (t.pts / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.reb / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.ast / t.gp).toFixed(1) : ""}</td>
-                  <td>{t.gp ? (t.stl / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.blk / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.tov / t.gp).toFixed(1) : ""}</td></tr>
+                  <td>{t.gp ? (t.stl / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.blk / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.fg3m / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.fg3a / t.gp).toFixed(1) : ""}</td><td>{t.gp ? (t.tov / t.gp).toFixed(1) : ""}</td></tr>
               ))}
             </tbody>
           </table>
@@ -296,7 +296,7 @@ export function TeamSummary({ t, record, link = true }) {
 }
 
 const RANK_STATS = [["reb", "Rebounds"], ["ast", "Assists"], ["blk", "Blocks"], ["stl", "Steals"],
-  ["tpm", "3-pointers"], ["fga", "FG attempts"], ["to", "Turnovers"]];
+  ["tpm", "3-pointers"], ["tpa", "3PT attempts"], ["fga", "FG attempts"], ["to", "Turnovers"]];
 export function TeamRanks({ r }) {
   const step = (rank) => Math.min(6, Math.floor(((rank - 1) / r.teams) * 7));
   const rank = (x) => <strong style={{ color: `var(--rank-${step(x.rank)})` }}>{ordinal(x.rank)}</strong>;

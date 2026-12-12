@@ -76,11 +76,11 @@ export function callsOf(data, plan) {
   const games = Object.fromEntries(Object.entries(data.players).map(([sid, p]) => [sid, p.games]));
   const name = (sid) => data.players[sid]?.name || sid;
   // A SWAP call the lineup already makes is one line, due now, with its win chances: the plain "Swap A for B" is dropped.
-  const { pairs } = bestLineup(plan, nowMs, data.roster_positions, false, games);
+  const { pairs, rows } = bestLineup(plan, nowMs, data.roster_positions, false, games);
   const made = (w) => w.kind === "swap" && w.decision === "SWAP" && pairs.some((p) => p.in === w.backup_sid || p.out === w.backup_sid);
   const same = (p, w) => made(w) && [w.sid, w.backup_sid].every((x) => x === p.in || x === p.out);
   const swaps = pairs.filter((p) => !(plan.today?.watch || []).some((w) => same(p, w))).map((p) => ({
-    key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sid: p.in, sid2: p.out, tone: "even",
+    key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sub: swapOdds(p, pairs, rows, plan.today?.odds, name), sid: p.in, sid2: p.out, tone: "even",
   }));
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
@@ -93,6 +93,20 @@ export function callsOf(data, plan) {
     ...(r?.ir_candidates.length ? [{ key: "ir", kind: "alert", when: "now", title: `Move ${r.ir_candidates.join(", ")} to IR`, tone: "even" }] : []),
   ];
   return [...swaps, ...watch, ...roster];
+}
+
+/** The grey line under a lineup swap: the chance the player coming in beats the finished score given up, alone and with the
+ *  benched starter's later games. A starter who only changes slots gives up nothing: the steps are followed to who sits. */
+function swapOdds(step, pairs, rows, odds, name) {
+  const sides = (p) => (p.from === "BN" ? [p.in, p.out] : p.to === "BN" ? [p.out, p.in] : []);
+  const sits = new Set(rows.filter((r) => r.slot === "BN").map((r) => r.sid));
+  let [comes, out] = sides(step);
+  if (!comes || sits.has(comes)) return undefined;
+  for (const p of pairs) if (p.n > step.n && !sits.has(out) && sides(p)[0] === out) out = sides(p)[1];
+  const o = sits.has(out) && odds?.[comes]?.[out];
+  if (!o) return undefined;
+  const pc = (x) => `${Math.round(x * 100)}%`;
+  return [`${name(comes)}: ${pc(o.beat)} chance to beat ${name(out)}'s ${o.score} FP${o.beat_later != null ? `, ${pc(o.beat_later)} with his games still to come` : ""}`];
 }
 
 /** A call's words from the backend (lockin/calls.py, the same Telegram sends): names white, slots and injury words coloured. */

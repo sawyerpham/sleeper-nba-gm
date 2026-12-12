@@ -634,6 +634,23 @@ def test_a_decided_week_plays_for_points_not_for_the_last_digit_of_the_win_chanc
     assert close[0].action == "LOCK"   # 6.8 wins it: the safe points still come first
 
 
+def test_swap_odds_count_the_backup_and_the_starters_later_games():
+    """Coward for Bailey's 6.8 (2026-12-12): his own chance, and the chance with Bailey's 8:30 game behind him."""
+    from app.lockin.weekplan import beat_chance, lineup_odds, swap_call
+
+    day = "2026-12-12"
+    late = Game(day, 8.7, tip="2026-12-13T02:30Z")
+    bailey = pp("bailey", ["SF"], "SF", [Game("2026-12-10", 7.95, fp=6.8, started=True, final=True), late])
+    coward = pp("coward", ["SF"], "BN", [Game(day, 11.49, tip="2026-12-12T22:00Z")])
+    plan_week([bailey, coward], {"SF": 1})
+    o = lineup_odds([bailey, coward], {"SF": 1}, day)["coward"]["bailey"]
+    c, b = (beat_chance(6.8, [g], 0.45, "healthy") for g in (coward.games[0], late))
+    assert o["score"] == 6.8 and o["beat"] == pytest.approx(c, abs=1e-3) and o["beat_later"] == pytest.approx(1 - (1 - c) * (1 - b), abs=1e-3)
+    live = pp("live", ["SF"], "SF", [Game(day, 10, fp=4.0, started=True, live=True, min=16, proj_min=32, period=3, clock=720, tip="2026-12-12T20:00Z")])
+    call = swap_call(live, coward, day)
+    assert call["beat_later"] is None and 0.5 < call["beat"] < beat_chance(call["est"], coward.games, 0.45, "healthy")   # his finish isn't certain yet
+
+
 def test_the_ring_the_lock_card_and_the_swap_call_share_one_decision_and_its_numbers():
     """Behind on the last night with three players for two slots (2026-12-06): the plan seats the pair with the best chance to
     win, not the most expected FP, and a swap call counts his slot once (it showed 88 % next to the ring's 46 %)."""

@@ -106,6 +106,7 @@ def player_log(path: Path, player_id: int, season: str, scoring) -> list[dict]:
                     "date": g.game_date.isoformat(), "team": g.team_abbr, "opp": g.opponent_abbr, "home": g.home, "win": g.win,
                     "fp": round(score_game(g, scoring).fpts, 2), "min": round(g.minutes, 1), "pts": g.pts, "reb": g.reb,
                     "ast": g.ast, "stl": g.stl, "blk": g.blk, "to": g.tov, "pf": g.pf, "fgm": g.fgm, "fga": g.fga,
+                    "tpm": g.fg3m, "tpa": g.fg3a,
                     "ftm": g.ftm, "fta": g.fta, "pm": g.plus_minus})
     return out
 

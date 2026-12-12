@@ -643,8 +643,9 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .news-time { margin-left: auto; white-space: nowrap; }
 .news-title { font-weight: 600; } a.news-title { color: var(--text); text-decoration: none; } a.news-title:hover { color: var(--primary); }
 .news-story { color: var(--muted); margin-top: 2px; max-width: 100ch; line-height: 1.45; }
-.league-matchups { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 10px; }
-.lm-card { background: var(--panel-2); border-radius: 4px; padding: 8px 10px; }
+/* Five matchups a row at any width: a narrower screen scrolls the row sideways, so names and records are never squeezed. */
+.league-matchups { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); gap: 8px; overflow-x: auto; }
+.lm-card { background: var(--panel-2); border-radius: 4px; padding: 4px 12px; }
 .best-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr)); gap: 8px; }
 .best-game { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--border-inner, var(--border)); border-radius: 4px; padding: 8px 12px; }
 .best-rank { width: 18px; flex: none; text-align: center; font-weight: 900; color: var(--muted); }
@@ -660,8 +661,10 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .best-gc-status { color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; text-transform: uppercase; }
 .best-fp { flex: none; min-width: 64px; text-align: right; font-size: var(--fs-xl); font-weight: 900; line-height: 1; }
 .best-fp small { margin-left: 2px; font-size: var(--fs-3xs); color: var(--muted); font-weight: 700; }
-.lm-row { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; } .lm-row > strong { flex: none; width: 6ch; text-align: right; align-self: center; font-variant-numeric: tabular-nums; } .lm-row > .team-name-tag { margin-right: auto; } .lm-exp { flex: none; width: 7ch; text-align: right; align-self: center; font-variant-numeric: tabular-nums; } .lm-wp { flex: none; width: 4ch; text-align: right; align-self: center; font-variant-numeric: tabular-nums; }
-.lm-row > strong { color: var(--text); font-weight: 600; } .lm-row.won > strong { font-weight: 800; } .lm-row.lost > strong { color: var(--muted); font-weight: 500; }
+.lm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 8px 0; } .lm-row + .lm-row { border-top: 1px solid var(--border-inner, var(--border)); }
+.lm-row > .team-name-tag { grid-row: 1 / span 2; } .lm-row .team-name-lines { max-width: 26ch; } .lm-score { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; } .lm-wp { text-align: right; font-variant-numeric: tabular-nums; }
+.lm-row > .lm-score:last-child { grid-row: 1 / span 2; }
+.lm-score strong { color: var(--text); font-size: var(--fs-lg); font-weight: 700; } .lm-row.won .lm-score strong { font-weight: 800; } .lm-row.lost .lm-score strong { color: var(--muted); font-weight: 500; }
 .season-block table { width: 100%; }
 .news-item { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .news-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .news-top strong { min-width: 0; } .news-date { flex: none; color: var(--text); white-space: nowrap; }
@@ -898,11 +901,11 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .sp-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
 .sp-stat { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 4px; background: var(--panel-2); }
 .sp-game .gp-score { margin: 0; } .sp-next-proj { text-align: center; margin-top: 6px; }
-.sp-ten { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
-@media (max-width: 699px) { .sp-ten { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* The player card's 14 stats: two full rows of 7 (.sp-grid). */
 .sp-last-row { margin-top: 10px; } .sp-last-row .sp-stat { background: var(--panel-solid); }
-.sp-ten .sp-stat:first-child { background: var(--primary-soft); }
+.sp-fourteen .sp-stat:first-child { background: var(--primary-soft); }
 .sp-grid:not(.sp-grid-3, .sp-grid-2) .sp-stat strong { font-size: var(--fs-xl); }
+@media (max-width: 699px) { .sp-grid.sp-fourteen:not(.sp-grid-3, .sp-grid-2) { gap: 3px; } .sp-grid.sp-fourteen:not(.sp-grid-3, .sp-grid-2) .sp-stat strong { font-size: var(--fs-2xs); } }
 .sp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :is(.sp-grid-3, .sp-grid-2) .sp-stat { padding: 5px 8px; gap: 3px; text-align: center; } .sp-stat small { font-size: var(--fs-2xs); line-height: 1.25; } .sp-good { color: var(--ok); }
 .sp-stat > span:first-child { font-size: var(--fs-3xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -1319,7 +1322,7 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   button.ap-brand-icon { min-width: 40px; }
   button.small, button.small.settings-close { min-width: 40px; }
   .clickable:is(div, tr, li) { min-height: 40px; }
-  .lm-row.clickable, .wr-team.clickable { display: flex; align-items: center; }
+  .wr-team.clickable { display: flex; align-items: center; }
   strong.clickable, .team-link { padding: 10px 6px; margin: -10px -6px; }
   input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
 }

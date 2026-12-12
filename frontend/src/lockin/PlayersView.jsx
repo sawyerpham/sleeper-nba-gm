@@ -8,7 +8,7 @@ import TeamLink from "../core/TeamLink.jsx";
 import { TeamHeadshot, TeamName, teamLogo } from "./SeasonPage.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
 
-const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["to", "TO"]];
+const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
 const POS = ["PG", "SG", "SF", "PF", "C"];
 const KINDS = ["name", "pos", "conf", "div", "owner"];   // tag groups, shown in this order
 const FREE = "free", TAKEN = "taken";
@@ -189,7 +189,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
             <thead><tr><th className="num">#</th>{ts.th("name", "Team")}{ts.th("wins", "W-L")}{ts.th("pts", "PPG", "Points per game")}{ts.th("pts_allowed", "Opp PPG", "Points allowed per game")}
               {ts.th("diff", "Diff", "Point differential per game")}{ts.th("fp", "FP/G", "Fantasy points its players score per game, your league's scoring")}
               {ts.th("fp_allowed", "FP allowed", "Fantasy points its opponents' players score against it per game: high is a good matchup")}
-              {[["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["to", "TO"]].map(([k, l]) => ts.th(k, l, "Per game this season"))}
+              {[["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]].map(([k, l]) => ts.th(k, l, "Per game this season"))}
               {ts.th("games_week", "Games", "Games this fantasy week")}</tr></thead>
             <tbody>{nbaRows.map((r, i) => (
               <tr key={r.abbr}>
@@ -199,7 +199,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
                 <td className="num"><strong>{r.pts.toFixed(1)}</strong></td><td className="num">{r.pts_allowed.toFixed(1)}</td>
                 <td className={`num ${r.diff >= 0 ? "good-text" : "warn-text"}`}>{r.diff >= 0 ? "+" : "−"}{Math.abs(r.diff).toFixed(1)}</td>
                 <td className="num"><strong>{r.fp.toFixed(1)}</strong></td><td className="num">{r.fp_allowed.toFixed(1)}</td>
-                {["reb", "ast", "stl", "blk", "tpm", "to"].map((k) => <td key={k} className="num">{r[k].toFixed(1)}</td>)}
+                {["reb", "ast", "stl", "blk", "tpm", "tpa", "to"].map((k) => <td key={k} className="num">{r[k].toFixed(1)}</td>)}
                 <td className="num">{r.games_week}</td>
               </tr>
             ))}</tbody>

@@ -524,16 +524,33 @@ def _share_left(g: Game) -> float:
     return 1 - elapsed / GAME_SECONDS
 
 
-def beat_chance(score: float, games: list[Game], swing: float, injury: str) -> float:
-    """Chance at least one of his unfinished games beats `score`. Each game ~ Normal(game_dist), played at his
+def beat_chance(score: float, games: list[Game], swing: float, injury: str, spread: float = 0.0) -> float:
+    """Chance at least one of his unfinished games beats `score` (± `spread` when that game isn't over yet). Each game ~ Normal(game_dist), played at his
     play_chance (injury, back-to-backs); a live game centres on his pace, its spread shrinking with the time left.
     ponytail: games taken as independent, so it runs a little high when hot / cold streaks carry over."""
     miss = 1.0
     for i, g in enumerate(games):
         (mu, sd), p = game_dist(g, swing), play_chance(g, injury, i == 0)
+        sd = math.hypot(sd, spread)
         hit = (1.0 if mu > score else 0.0) if sd <= 0 else 1 - _cdf((score - mu) / sd)
         miss *= 1 - p * hit
     return 1 - miss
+
+
+def swap_odds(s: PlanPlayer, b: PlanPlayer, today: str, score: float, later: list[Game], spread: float = 0.0) -> dict:
+    """Swapping b in for starter s, whose game at `score` (± `spread` mid-game) is given up: "beat", the chance b's game
+    today beats it, and "beat_later", the chance b's or one of s's `later` games does (None when s has none)."""
+    b_beats = beat_chance(score, [_today(b, today)], b.swing, b.injury, spread)
+    s_beats = beat_chance(score, later, s.swing, s.injury, spread)
+    return {"score": round(score, 1), "beat": round(b_beats, 3), "beat_later": round(1 - (1 - b_beats) * (1 - s_beats), 3) if later else None}
+
+
+def lineup_odds(players: list[PlanPlayer], slot_counts: dict[str, int], today: str) -> dict[str, dict[str, dict]]:
+    """{bench player still to play today: {starter with a finished, lockable game: swap_odds}}, for the lineup's swaps."""
+    outs = [s for s in players if s.slot in slot_counts and s.locked is None and s.x is not None and s.x_final]
+    return {b.sid: {s.sid: swap_odds(s, b, today, s.x, [g for g in s.games if not g.started]) for s in outs}
+            for b in players if b.slot == "BN" and b.locked is None and b.injury not in OUT
+            and _today(b, today) and not _today(b, today).started}
 
 
 def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
@@ -548,6 +565,7 @@ def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
     (mu_b, sd_b), p_b = game_dist(gb, b.swing), play_chance(gb, b.injury, True)
     swap, swap_m2 = _then(mu_b, sd_b, p_b, bar, bar_m2, last=not later)
     now = replace(gs, live=True) if gs.started and not gs.final and gs.period else gs
+    sd_s = 0.0
     if not gs.started:
         est = None
         keep, keep_m2 = _then(*game_dist(gs, s.swing), play_chance(gs, s.injury, True), bar, bar_m2, last=not later)
@@ -565,7 +583,8 @@ def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
            "gain": round(swap - keep, 2), "swap_var": max(0.0, swap_m2 - swap * swap), "keep_var": max(0.0, keep_m2 - keep * keep)}
     if est is None:
         return {"decision": "PENDING", "est": None, "keep": None, **out}
-    return {"decision": "SWAP" if swap > keep and est <= mu_b else "KEEP", "est": round(est, 1), "keep": round(keep, 1), **out}
+    return {"decision": "SWAP" if swap > keep and est <= mu_b else "KEEP", "est": round(est, 1), "keep": round(keep, 1), **out,
+            **swap_odds(s, b, today, est, later, sd_s)}
 
 
 def _minus_minutes(iso: str | None, minutes: int) -> str | None:

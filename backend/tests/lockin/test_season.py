@@ -322,7 +322,7 @@ def test_lead_stats_points_first_then_what_is_worth_fantasy_points(fixture_world
     s = make_session(fixture_world)
     lead = lead_stats({"pts": 20, "reb": 10, "ast": 1, "stl": 0, "blk": 3, "tpm": 0}, s.league.scoring)
     assert lead[0] == ["PTS", 20] and lead[1:] == [["REB", 10], ["BLK", 3], ["AST", 1]]
-    assert not any(label in ("STL", "3PM") for label, _ in lead)
+    assert not any(label == "STL" for label, _ in lead)
     assert lead_stats({"pts": 7, "reb": 2}, s.league.scoring) == [["PTS", 7], ["REB", 2]]
     many = lead_stats({"pts": 30, "reb": 9, "ast": 8, "stl": 3, "blk": 2, "tpm": 4}, s.league.scoring)
     assert len(many) == 5 and many[0][0] == "PTS"
@@ -454,6 +454,7 @@ def test_team_card_schedule_stats_and_injury_report(fixture_world):
             {"player_id": "TEAM_DEN", "team": "DEN", "game_id": "g1", "stats": line}]
     j = next(r for r in team_player_stats(sess, rows, {"g1", "g2"}, "DEN") if r["sleeper_id"] == "999")
     assert j["gp"] == 2 and j["pts"] == 25.0 and j["min"] == 35.0 and j["fg_pct"] == 50.0 and j["ft_pct"] == 80.0
+    assert (j["tpm"], j["tpa"], j["tp_pct"]) == (2.0, 4.0, 50.0)
 
     hurt = {"1": {"name": "A", "team": "MEM", "group": "out"}, "2": {"name": "B", "team": "MEM", "group": "q"},
             "3": {"name": "C", "team": "BKN", "group": "out", "starter": True}, "4": {"name": "D", "team": "LAL", "group": "q"},

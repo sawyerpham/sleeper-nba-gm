@@ -37,6 +37,14 @@ def decided(*chances: float) -> bool:
     return all(c >= 0.995 for c in chances) or all(c <= 0.005 for c in chances)
 
 
+def odds_line(w: dict) -> list:
+    """The grey line with a swap's chance to pay off (weekplan.swap_odds), as a list of 0 or 1 sub lines."""
+    if w.get("beat") is None:
+        return []
+    later = [f", {_pct(w['beat_later'])} with his games still to come"] if w.get("beat_later") is not None else []
+    return [[{"name": w["backup"]}, f": {_pct(w['beat'])} chance to beat ", {"name": w["name"]}, f"'s ~{_n(w['est'])} FP", *later]]
+
+
 def words(w: dict, tag: str | None = None) -> dict:
     """The call for one watch line; `tag` is the starter's Sleeper injury tag (GTD / Out ...)."""
     name, backup, at = {"name": w["name"]}, {"name": w.get("backup")}, {"pos": w.get("slot")}
@@ -54,12 +62,13 @@ def words(w: dict, tag: str | None = None) -> dict:
     if decision == "SWAP":
         return {"title": ["Start ", backup, " for ", name, " ", at], "line": None,
                 "sub": [[name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"]]
-                + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if odds else [])}
+                + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if odds else [])
+                + odds_line(w)}
     if decision == "KEEP":
         if w.get("win_keep") is not None:
             return {"title": ["Keep ", name, " ", at, " over ", backup], "line": None,
                     "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"] if odds else
-                            [name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"]]}
+                            [name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"], *odds_line(w)]}
         return {"title": ["No swap for ", backup], "line": None, "sub": [["No starter he could replace is expected to finish low enough"]]}
     return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None, "sub": []}
 
