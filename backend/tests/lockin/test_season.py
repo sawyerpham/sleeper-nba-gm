@@ -124,15 +124,15 @@ def test_lock_detection_and_your_answers():
     assert detect_lock(18.5, games, None) == ("locked", "2026-10-20")
     assert detect_lock(11.0, games, None) == ("maybe", "2026-10-22")
     assert detect_lock(0, games, None) == ("no", None)
-    # Your answer settles only what Sleeper can't tell: whether his latest game is locked.
+    # Your answer always wins, even when Sleeper counts another game.
     assert detect_lock(11.0, games, "2026-10-22") == ("locked", "2026-10-22")
     assert detect_lock(11.0, games, "") == ("no", None)
-    assert detect_lock(0, games, "2026-10-20") == ("locked", "2026-10-20")   # nothing counted to check it against
-    # Sleeper wins where it contradicts the answer: still counting the earlier game means it is locked, and counting the
-    # latest means the earlier one isn't.
-    assert detect_lock(18.5, games, "") == ("locked", "2026-10-20")
-    assert detect_lock(18.5, games, "2026-10-22") == ("locked", "2026-10-20")
-    assert detect_lock(11.0, games, "2026-10-20") == ("maybe", "2026-10-22")
+    assert detect_lock(0, games, "2026-10-20") == ("locked", "2026-10-20")
+    assert detect_lock(18.5, games, "") == ("no", None)
+    assert detect_lock(18.5, games, "2026-10-22") == ("locked", "2026-10-22")
+    # Locked on Thursday's 11.60, Sleeper counting Saturday's live 0.60 (2026-12-12): still locked on Thursday.
+    live = [{"date": "2026-12-10", "fp": 11.6}, {"date": "2026-12-12", "fp": 0.6}]
+    assert detect_lock(0.6, live, "2026-12-10") == ("locked", "2026-12-10")
 
 
 def test_lock_answers_are_saved_per_league_and_week(tmp_path):

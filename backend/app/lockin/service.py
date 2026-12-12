@@ -660,21 +660,17 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
 
 
 def detect_lock(counted: float | None, games: list[dict], manual: str | None) -> tuple[str, str | None]:
-    """("locked" | "maybe" | "no", locked game date). Sleeper's counted points decide wherever they can: equal to an
-    earlier game than his latest -> locked on it, whatever was answered. Equal to his latest, Sleeper can't tell a lock
-    from a game that just hasn't been replaced yet: your answer settles that ("" = not locked), else "maybe". An answer
-    naming an earlier game is wrong there (that game would still be counted), so it is ignored. Your answer is used
-    alone only while Sleeper has nothing counted to check it against."""
+    """("locked" | "maybe" | "no", locked game date). Your answer ("" = not locked) always wins: Sleeper's public data
+    can count a player's live game while he is locked on an earlier one (seen 2026-12-12). Without one, Sleeper's
+    counted points decide: equal to an earlier game than his latest -> locked on it, equal to his latest -> maybe."""
+    if manual is not None:
+        return ("locked", manual) if manual else ("no", None)
     played = [g for g in games if g["fp"] is not None]
     same = [g for g in played if abs(g["fp"] - counted) < 0.06] if counted and played else []
     if not same:
-        return ("locked", manual) if manual else ("no", None)
+        return "no", None
     g = same[-1]
-    if g is not played[-1]:
-        return "locked", g["date"]
-    if manual == g["date"]:
-        return "locked", g["date"]
-    return ("no", None) if manual == "" else ("maybe", g["date"])
+    return ("maybe" if g is played[-1] else "locked"), g["date"]
 
 
 def read_locks(store, league_id: str, week: int) -> dict[str, str]:
