@@ -13,9 +13,11 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
+from nba_fantasy_shared.models.draft import KeeperCost, KeeperRecord
 from nba_fantasy_shared.models.league import KeeperEscalation, Manager
 from nba_fantasy_shared.models.players import PlayerRecord
 from nba_fantasy_shared.providers.base import as_int
+from nba_fantasy_shared.providers.sleeper_provider import sleeper_season_to_roster_season
 from nba_fantasy_shared.storage import JsonStore
 
 log = logging.getLogger(__name__)
@@ -48,10 +50,13 @@ def pull_details(platform: Any, store: JsonStore, sleeper_league_id: str) -> dic
             "adp": _draft_adp(platform, league, draft, picks),
         })
         league_id = league.get("previous_league_id")
-    if len(seasons) > 1:
-        seasons[1]["pickups"] = pickup_prices(_season_transactions(platform, seasons[1]["league"]["league_id"]))
-    doc = {"pulled_at": datetime.now(timezone.utc).isoformat(), "seasons": seasons}
     old = load_details(store, sleeper_league_id)
+    # A past season's pickups can't change any more: read once, then taken from the last pull.
+    known = {s["league"]["league_id"]: s["pickups"] for s in (old or {}).get("seasons", [])[1:] if "pickups" in s}
+    for s in seasons[1:]:
+        past_id = s["league"]["league_id"]
+        s["pickups"] = known[past_id] if past_id in known else pickup_prices(_season_transactions(platform, past_id))
+    doc = {"pulled_at": datetime.now(timezone.utc).isoformat(), "seasons": seasons}
     if seasons:
         from .sleeper_changelog import fetch_transactions, update_changelog
 
@@ -315,6 +320,54 @@ def current_keepers(
                 "manager_id": manager.manager_id, "player_id": rec.player_id, "full_name": rec.full_name,
                 "last_price": last, "cost": escalation.price(last) if last is not None else None,
             })
+    return out
+
+
+# The keeper price rules tried on a league's real prices: unchanged, +$n per $step (full steps or rounded up), and a flat
+# +$n (one started step of $1000).
+_RULES = [KeeperEscalation(enabled=False),
+          *(KeeperEscalation(step_dollars=step, increase_per_step=n, round_up=up)
+            for step in (*range(1, 11), 20, 25) for n in range(1, 11) for up in (False, True)),
+          *(KeeperEscalation(step_dollars=1000, increase_per_step=n, round_up=True) for n in range(1, 21))]
+MIN_RULE_KEEPERS = 5
+
+
+def infer_escalation(details: dict | None) -> KeeperEscalation | None:
+    """The league's keeper price rule, worked out from Sleeper: what a season's keepers cost against what each went for
+    at the auction before (the newest two seasons that show it). Players picked up after that auction are left out:
+    leagues differ on what a pickup's price counts from. None unless a rule prices every keeper exactly and no other
+    rule that does would price a $1-$100 player differently."""
+    seasons = (details or {}).get("seasons") or []
+    for now, before in zip(seasons, seasons[1:]):
+        if any((s.get("draft") or {}).get("type") != "auction" for s in (now, before)):
+            continue
+        paid = {p.get("player_id"): _amount(p) for p in before.get("picks") or []}
+        pairs = [(paid[p["player_id"]], _amount(p)) for p in now.get("picks") or []
+                 if p.get("is_keeper") and paid.get(p.get("player_id")) and p["player_id"] not in (before.get("pickups") or {})]
+        if len(pairs) < MIN_RULE_KEEPERS:
+            continue
+        fits = [r for r in _RULES if all(r.price(last) == cost for last, cost in pairs)]
+        prices = {tuple(r.price(x) for x in range(1, 101)) for r in fits}
+        return fits[0] if len(prices) == 1 else None
+    return None
+
+
+def keeper_records(details: dict | None, managers: list[Manager], players: Mapping[int, PlayerRecord]) -> list[KeeperRecord]:
+    """Every keeper Sleeper's auctions show, this season and before, at the price he was kept for. Someone who has left
+    the league, and a player the app doesn't know, are skipped."""
+    by_sleeper = {r.sleeper_id: r for r in players.values() if r.sleeper_id}
+    by_user = {m.sleeper_user_id: m for m in managers if m.sleeper_user_id}
+    out = []
+    for s in (details or {}).get("seasons") or []:
+        if (s.get("draft") or {}).get("type") != "auction":
+            continue
+        season = sleeper_season_to_roster_season(str(s["league"]["season"]))
+        owner = {r["roster_id"]: r.get("owner_id") for r in s.get("rosters") or []}
+        for p in s.get("picks") or []:
+            manager, rec = by_user.get(owner.get(p.get("roster_id"))), by_sleeper.get(str(p.get("player_id")))
+            if p.get("is_keeper") and manager and rec:
+                out.append(KeeperRecord(season=season, manager_id=manager.manager_id, player_id=rec.player_id,
+                                        player_name=rec.full_name, cost=KeeperCost(type="auction", amount=_amount(p))))
     return out
 
 

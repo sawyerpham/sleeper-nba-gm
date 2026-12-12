@@ -112,3 +112,64 @@ def test_top3_share_is_of_what_he_spent_at_the_auction_not_of_the_budget():
                   "picks": [pick("a", x) for x in (40, 30, 20, 30, 30)] + [pick("b", x) for x in (50, 50, 50, 25, 25)]}
     t = tendencies({"seasons": [season_doc]})
     assert t["a"]["top3_share"] == 0.67 and t["b"]["top3_share"] == 0.75
+
+
+def keeper_seasons(pairs, pickups=None):
+    """Two auction seasons of one league: each (last price, kept price) is a player bought, then kept, by owner "a"."""
+    def auction(year, picks):
+        """A finished auction season with the given picks."""
+        return {"league": {"league_id": year, "season": year}, "rosters": [{"roster_id": 3, "owner_id": "a"}],
+                "draft": {"type": "auction", "status": "complete"}, "picks": picks}
+
+    pick = lambda i, amount, kept: {"player_id": str(i), "roster_id": 3, "is_keeper": kept, "metadata": {"amount": str(amount)}}
+    return {"seasons": [auction("2026", [pick(i, kept, True) for i, (_, kept) in enumerate(pairs)] + [pick(99, 5, None)]),
+                        {**auction("2025", [pick(i, last, None) for i, (last, _) in enumerate(pairs)]), "pickups": pickups or {}}]}
+
+
+# (last season's auction price, the price he was kept for) of every keeper in a real league, 2026-12-12.
+REAL_KEEPERS = [(75, 90), (58, 70), (54, 65), (38, 46), (26, 32), (22, 27), (22, 27), (17, 21), (16, 20), (15, 18), (11, 14), (9, 11),
+                (8, 10), (6, 8), (6, 8), (5, 6), (5, 6), (2, 3), (2, 3), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2)]
+
+
+def test_the_keeper_price_rule_is_worked_out_from_real_prices():
+    """One rule must price every keeper: the real league's is +$1 per $5 rounded up. Flat, unchanged and full-step
+    rules are found too; a player re-bought after the auction doesn't count; unclear or too little evidence is None."""
+    from app.core.services.sleeper_league import infer_escalation
+    from nba_fantasy_shared.models.league import KeeperEscalation
+
+    rule = infer_escalation(keeper_seasons(REAL_KEEPERS))
+    assert (rule.step_dollars, rule.increase_per_step, rule.round_up) == (5, 1, True)
+    lasts = [60, 41, 33, 17, 9, 4]
+    for want in (KeeperEscalation(), KeeperEscalation(enabled=False), KeeperEscalation(step_dollars=1000, increase_per_step=5, round_up=True)):
+        got = infer_escalation(keeper_seasons([(x, want.price(x)) for x in lasts]))
+        assert got and [got.price(x) for x in range(1, 101)] == [want.price(x) for x in range(1, 101)]
+    assert infer_escalation(keeper_seasons([*REAL_KEEPERS, (30, 1)])) is None
+    assert infer_escalation(keeper_seasons([*REAL_KEEPERS, (30, 1)], pickups={str(len(REAL_KEEPERS)): 0})) == rule
+    assert infer_escalation(keeper_seasons([(1, 2)] * 8)) is None        # $1 per $5, or +$1 for everyone?
+    assert infer_escalation(keeper_seasons(REAL_KEEPERS[:4])) is None
+    assert infer_escalation({"seasons": keeper_seasons(REAL_KEEPERS)["seasons"][:1]}) is None and infer_escalation(None) is None
+
+
+def test_keepers_and_prices_come_from_sleeper_over_typed_ones():
+    """A sync replaces a season's typed keeper rows with Sleeper's, keeps seasons Sleeper doesn't show, and sets the
+    price rule only while it is still the default."""
+    from types import SimpleNamespace
+
+    from app.core.api.leagues import _learn_keepers
+    from nba_fantasy_shared.models.draft import KeeperCost, KeeperHistory, KeeperRecord
+    from nba_fantasy_shared.models.league import KeeperEscalation, KeeperSettings, Manager
+
+    typed = lambda season, pid, amount: KeeperRecord(season=season, manager_id="m3", player_id=pid, player_name=f"P{pid}",
+                                                     cost=KeeperCost(type="auction", amount=amount))
+    players = {1000 + i: SimpleNamespace(player_id=1000 + i, sleeper_id=str(i), full_name=f"P{1000 + i}") for i in range(len(REAL_KEEPERS))}
+    session = SimpleNamespace(sleeper_details=keeper_seasons(REAL_KEEPERS), players=players, invalidate=lambda: None,
+                              managers=[Manager(manager_id="m3", name="A", sleeper_user_id="a", sleeper_roster_id=3)],
+                              league=SimpleNamespace(keeper=KeeperSettings()),
+                              keeper_history=KeeperHistory(records=[typed("2024-25", 5, 9), typed("2026-27", 1001, 69)]))
+    assert len(_learn_keepers(session)) == 2
+    rows = session.keeper_history.records
+    assert rows[0] == typed("2024-25", 5, 9) and len(rows) == 1 + len(REAL_KEEPERS)
+    assert [r.cost.amount for r in rows if r.player_id == 1001] == [70]
+    assert session.league.keeper.escalation.round_up and _learn_keepers(session) == []
+    session.league.keeper.escalation = mine = KeeperEscalation(step_dollars=10)
+    assert _learn_keepers(session) == [] and session.league.keeper.escalation == mine

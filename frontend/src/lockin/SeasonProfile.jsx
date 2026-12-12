@@ -203,8 +203,9 @@ function PastDepth({ leagueId, playerId, season, team, Grid, onSelectPlayer }) {
 }
 
 /** The Career tab: every season newest first, with his team and averages; a year opens to that team's depth chart (both
- *  teams' after a trade). grid: this season's chart, already on the card. Grid: how a chart is drawn. */
-export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer }) {
+ *  teams' after a trade). grid: this season's chart, already on the card. Grid: how a chart is drawn.
+ *  onOpenLog(season) goes to that year's game log. */
+export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpenLog }) {
   const [past, setPast] = useState(null);
   const [error, setError] = useState("");
   const [opened, setOpened] = useState({});
@@ -223,6 +224,7 @@ export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer }) {
             <span className="career-line">{a ? [["FP", f1(a.fp)], ["PTS", f1(a.pts)], ["REB", f1(a.reb)], ["AST", f1(a.ast)], ["STL", f1(a.stl)], ["BLK", f1(a.blk)], ["3PM", f1(a.tpm)]]
               .map(([k, v]) => <span key={k}><b>{v}</b><small>{k}</small></span>) : <span className="muted small">No games yet</span>}</span>
           </summary>
+          {a && <button className="small career-log" onClick={() => onOpenLog(season)} data-testid={`career-log-${season}`}>Go to {season} game log</button>}
           {opened[season] && teams.map((t) => (
             <div key={t}>
               {teams.length > 1 && <div className="bid-label">{teamName(t)}</div>}
@@ -246,7 +248,10 @@ export function SeasonHistory({ sea }) {
   };
   if (!sea.acquired?.length) return <div className="small muted sec">No transactions this season: he hasn't been drafted, kept or moved.</div>;
   return (
-    <div className="sec"><table className="sp-history" data-testid="season-history">
+    <div className="sec">
+    {sea.next_keeper_price != null && <div className="keep-next" data-testid="keep-next" data-tip="By your league's keeper price rule (Settings), from the last price paid for him">
+      <span className="muted">Keep next year</span> <strong>${sea.next_keeper_price}</strong></div>}
+    <table className="sp-history" data-testid="season-history">
       <tbody>{[...sea.acquired].reverse().map((a, i) => (
         <tr key={i}><td><strong>{KIND[a.kind] || a.kind}</strong></td><td>{what(a)}</td><td className="muted">{a.when ? longDate(a.when) : ""}</td></tr>
       ))}</tbody>

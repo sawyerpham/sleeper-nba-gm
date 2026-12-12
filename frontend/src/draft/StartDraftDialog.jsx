@@ -31,7 +31,7 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
   const [busy, setBusy] = useState(false);
   const timer = useRef(null);
   const esc = keeperSettings?.escalation;
-  const ruleText = esc && esc.enabled ? `+$${esc.increase_per_step} per full $${esc.step_dollars} of last year's price` : "no escalation";
+  const ruleText = esc && esc.enabled ? `+$${esc.increase_per_step} per ${esc.round_up ? "" : "full "}$${esc.step_dollars} of last year's price${esc.round_up ? ", rounded up" : ""}` : "no escalation";
   const entered = rows.filter((r) => r.player_id).length;
 
   const update = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));

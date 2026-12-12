@@ -38,7 +38,7 @@ export const TERMS = {
   tier_cliff: ["Top tier", "Best tier left here, how many remain, and how far the next tier's best drops in fantasy points. Last in a tier = buy now or drop a level."],
   chasing: ["Chasing", "Rivals with an open spot here who can afford the best player left. More chasers = bidding wars."],
   room_trend: ["Room trend", "How the room is spending, over the last sales: + = buyer paid above Worth, − = below."],
-  keeper_outlook: ["Keeper next year", "If you buy him at his Max: next year's keeper price (+$1 per full $5) vs his projected worth next year (healthy, a year older, at draft-start prices). GOOD / EVEN / BAD keep use the keeper menu's thresholds. Never part of Fit."],
+  keeper_outlook: ["Keeper next year", "If you buy him at his Max: next year's keeper price (by your league's price rule, in Settings) vs his projected worth next year (healthy, a year older, at draft-start prices). GOOD / EVEN / BAD keep use the keeper menu's thresholds. Never part of Fit."],
   stash: ["STASH", "Out now, so little help this season, but at this price he'd be a GOOD keep next year. Only with money and a spot to spare."],
   overpaid: ["Overpaid / bargain", "Sale price vs his Worth at that point. Within $2 is about right."],
   live_call: ["Live call", "Where the high bid sits for you. BID: under his Worth, raise. STRETCH: past Worth but under Max and walk-away, only if you need him. STOP: at or past Max or walk-away. CAN'T: you can't bid. LEADING: you hold the bid."],

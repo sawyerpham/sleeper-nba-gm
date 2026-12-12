@@ -1330,6 +1330,25 @@ def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
     return out
 
 
+def next_keeper_price(session, fetch: Fetch, acquired: list[dict]) -> int | None:
+    """What keeping him next season would cost: the league's price rule on his latest price in acquisitions() (the
+    auction, the keeper price or his winning bid; a free-agent add starts from nothing; a trade changes nothing). None
+    outside a Sleeper keeper league (settings.type 1) with an auction, and when nobody has him."""
+    keeper = session.league.keeper
+    league = fetch(f"{SLEEPER}/v1/league/{session.league.sleeper_league_id}", WEEK_TTL) or {}
+    if not keeper.enabled or (league.get("settings") or {}).get("type") != 1 or not league.get("draft_id"):
+        return None
+    if not acquired or acquired[-1]["kind"] == "dropped" or draft_picks(fetch, league["draft_id"])[0].get("type") != "auction":
+        return None
+    last = None
+    for a in acquired:
+        if a["kind"] in ("drafted", "keeper", "claimed"):
+            last = a["price"]
+        elif a["kind"] == "picked up":
+            last = 0
+    return keeper.escalation.price(last) if last is not None else None
+
+
 TEAM_STATS = ("pts", "reb", "ast", "blk", "stl", "tpm", "tpa", "fga", "to")
 
 
@@ -1443,6 +1462,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
     if owner:
         order, at = view["roster_positions"], owner["starters"].index(sid) if sid in owner["starters"] else None
         slot = "IR" if sid in owner["reserve"] else "Bench" if at is None else order[at] if at < len(order) else "Starter"
+    acquired = acquisitions(session, fetch, view, sid)
     return {"player_id": player_id, "sleeper_id": sid, "team": team_abbr, "week": view["week"], "today": view["today"],
             "owner": {"name": owner["name"], "is_user": owner["is_user"], "roster_id": owner["roster_id"], "slot": slot} if owner else None,
             "games": me.get("games", []), "injury": me.get("injury", "healthy"), "injury_tag": me.get("injury_tag"),
@@ -1451,7 +1471,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
             "team_ranks": team_ranks(season_rows, team_abbr, {g.get("game_id") for g in schedule if g.get("status") == "complete"})
             if team_abbr else None,
             "team_record": _record(team_schedule(schedule, team_abbr)) if team_abbr else None,
-            "acquired": acquisitions(session, fetch, view, sid),
+            "acquired": acquired, "next_keeper_price": next_keeper_price(session, fetch, acquired) if owner else None,
             "season_log": season_log, "averages": averages, "games_played": len(done), "last_game": last, "next_game": next_game,
             "owned": research.get("owned"), "started": research.get("started"),
             "news": player_news(fetch, sid)}

@@ -35,21 +35,30 @@ def default_roster_slots() -> list[RosterSlotSpec]:
 
 
 class KeeperEscalation(BaseModel):
-    """Next-year keeper price = last price + increase_per_step × floor(last price / step_dollars).
-
-    League rule (2026-09-03): +$1 per full $5 of last year's price, so $17 -> $20.
+    """Next-year keeper price = last price + increase_per_step for every full step_dollars of the last price, and for a
+    started one too with round_up: +$1 per $5 makes $17 -> $20, or $21 rounded up. A Sleeper import works the rule out
+    from what keepers really cost (sleeper_league.infer_escalation).
     """
 
     enabled: bool = True
     step_dollars: int = Field(default=5, ge=1)
     increase_per_step: int = Field(default=1, ge=0)
+    round_up: bool = False
 
     def price(self, last_price: int) -> int:
         """Next year's keeper price for `last_price` under this escalation rule (never below $1)."""
         if not self.enabled:
             return max(1, int(last_price))
         last = max(0, int(last_price))
-        return max(1, last + self.increase_per_step * (last // self.step_dollars))
+        steps = -(-last // self.step_dollars) if self.round_up else last // self.step_dollars
+        return max(1, last + self.increase_per_step * steps)
+
+    def describe(self) -> str:
+        """The rule in a few words, for the activity log."""
+        if not self.enabled:
+            return "same price as last year"
+        per = f"${self.step_dollars}, rounded up" if self.round_up else f"full ${self.step_dollars}"
+        return f"+${self.increase_per_step} per {per}"
 
 
 class KeeperSettings(BaseModel):

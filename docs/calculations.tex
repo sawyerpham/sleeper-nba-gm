@@ -365,12 +365,13 @@ Projected NBA wins come from a betting win-totals file you edit; they are not ca
 
 \section{Keepers}
 \begin{align}
-\text{keeper price} &= \text{escalation}(\text{last price})\qquad(\$17\to\$20:\ +\$1\ \text{per full }\$5)\\
+\text{keeper price} &= \text{escalation}(\text{last price})\qquad(\$17\to\$21:\ +\$1\ \text{per }\$5\text{, rounded up})\\
 \text{last price} &= \begin{cases}\text{his winning FAAB bid}&\text{claimed on waivers after the auction}\\ 0\ (\text{escalates to the minimum})&\text{added as a free agent}\\ \text{his auction price}&\text{otherwise (a trade does not change it)}\end{cases}\\
 \text{surplus} &= \text{Worth at draft start}-\text{keeper price}\\
 \text{verdict} &= \begin{cases}\text{good}&\text{surplus}\ge\max(2,\ 0.10\,\text{Worth})\\ \text{bad}&\text{surplus}\le-\max(2,\ 0.10\,\text{Worth})\\ \text{even}&\text{otherwise}\end{cases}
 \end{align}
-The escalation rule is the league's own (editable in Settings), so the app prices exactly what the league charges,
+The escalation rule is the league's own: worked out from Sleeper when one rule explains every keeper's price against his
+auction price the season before, and editable in Settings. So the app prices exactly what the league charges,
 steps included. The verdict threshold scales with the player: $\max(\$2,\,10\,\%\text{ of Worth})$. The keeper dialog
 offers one row per keeper slot, so candidates never outnumber the slots.
 \subsection{Next year's outlook}

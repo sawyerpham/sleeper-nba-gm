@@ -154,7 +154,8 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
           : tab === "summary" ? <SeasonSummary sea={sea} onOpenGame={onOpenGame} onOpenMatchup={onOpenMatchup} />
           : tab === "log" ? <SeasonLog key={sea.player_id} sea={sea} leagueId={leagueId} onOpenGame={onOpenGame} view={view} onView={onView} />
           : tab === "team" ? (teamCard || <div className="small muted">No NBA team.</div>)
-          : tab === "career" ? <SeasonCareer key={sea.player_id} sea={sea} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={onSelectPlayer} />
+          : tab === "career" ? <SeasonCareer key={sea.player_id} sea={sea} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={onSelectPlayer}
+              onOpenLog={(season) => { setTabState("log"); onView?.({ tab: "log", season }); }} />
           : <SeasonHistory sea={sea} />}
       </div>
     );

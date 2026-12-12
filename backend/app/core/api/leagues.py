@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
-from nba_fantasy_shared.models.league import LeagueSettings, Manager, RosterSlotSpec
+from nba_fantasy_shared.models.league import KeeperEscalation, LeagueSettings, Manager, RosterSlotSpec
 from nba_fantasy_shared.models.players import SLOT_ACCEPTS
 from nba_fantasy_shared.scoring import map_sleeper_scoring
 
@@ -277,8 +277,9 @@ def _roster_specs(positions: list[str]) -> tuple[list[RosterSlotSpec], list[str]
 
 # Bump when the Sleeper import learns something new: every league linked to Sleeper is brought up to date once at the
 # next server start (upgrade_leagues), so leagues added before the change get it too. 1: missed shots / FTA / 3PA /
-# OREB / DREB / fouls in scoring, the auction budget, the waiver schedule (2026-11-30).
-SLEEPER_IMPORT_VERSION = 1
+# OREB / DREB / fouls in scoring, the auction budget, the waiver schedule (2026-11-30). 2: keeper prices and the keeper
+# price rule (2026-12-12).
+SLEEPER_IMPORT_VERSION = 2
 RESYNC_FIELDS = ["scoring", "budget", "waivers"]
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
@@ -486,6 +487,10 @@ def sleeper_sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
     else:
         changes.append("draft already started: managers and rules were left as they are")
 
+    session.sleeper_details = details
+    if learned := _learn_keepers(session):
+        changes += learned
+        state.save_session(league_id)
     old_name = session.league.name
     if renamed := state.sync_league_name(league_id):
         changes.append(f"league name: {old_name} → {renamed}")
@@ -493,6 +498,27 @@ def sleeper_sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
     new_log = [e for e in load_changelog(state.store, sid) if e["id"] not in log_before]
     return {"changes": changes or ["managers and rules already match Sleeper"], "keepers_set": len(keepers),
             "changelog_new": new_log, "synced_at": details.get("pulled_at")}
+
+
+def _learn_keepers(session) -> list[str]:
+    """Take the league's keepers and their prices from Sleeper (over anything typed in for those seasons), and the keeper
+    price rule they follow unless the rule was already changed by hand. Returns what changed."""
+    from ..services.sleeper_league import infer_escalation, keeper_records
+
+    changes: list[str] = []
+    records = keeper_records(session.sleeper_details, session.managers, session.players)
+    seasons = {r.season for r in records}
+    merged = [r for r in session.keeper_history.records if r.season not in seasons] + records
+    if merged != session.keeper_history.records:
+        session.keeper_history.records = merged
+        changes.append(f"{len(records)} keepers and their prices taken from Sleeper")
+    rule = infer_escalation(session.sleeper_details)
+    if rule and session.league.keeper.escalation == KeeperEscalation() != rule:
+        session.league.keeper.escalation = rule
+        changes.append(f"keeper price rule: {rule.describe()}")
+    if changes:
+        session.invalidate()
+    return changes
 
 
 def upgrade_leagues(state: AppState) -> dict[str, list[str]]:
@@ -515,7 +541,9 @@ def upgrade_leagues(state: AppState) -> dict[str, list[str]]:
                        if d["field"].startswith("scoring") or d["field"] in ("waivers", "budget_per_manager")]
             new = _applied(session, league, sid, RESYNC_FIELDS, budget)
             new.sleeper_import_version = SLEEPER_IMPORT_VERSION
-            state.replace_league_settings(lid, new)
+            session = state.replace_league_settings(lid, new)
+            changes += _learn_keepers(session)
+            state.save_session(lid)
             done[lid] = changes
             log.info("league %s brought up to Sleeper import v%s: %s", lid, SLEEPER_IMPORT_VERSION, "; ".join(changes) or "no changes")
         except Exception:   # one bad league must not stop the others (or the server)

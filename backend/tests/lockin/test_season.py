@@ -258,6 +258,30 @@ def test_acquisitions_draft_price_then_moves_in_order():
         ("drafted", "me", 24), ("dropped", "me", None), ("claimed", "rival", 7)]
 
 
+def test_next_years_keeper_price_follows_his_latest_price():
+    """The rule prices the last thing paid for him: auction, keeper price, bid, or nothing for a free-agent add; a trade
+    keeps it. No price once dropped, in a league that isn't a keeper league, or after a snake draft."""
+    from types import SimpleNamespace
+
+    from app.lockin.service import next_keeper_price
+    from nba_fantasy_shared.models.league import KeeperEscalation, KeeperSettings
+
+    session = SimpleNamespace(league=SimpleNamespace(sleeper_league_id="L", keeper=KeeperSettings(escalation=KeeperEscalation(round_up=True))))
+
+    def price(*moves, kind=1, draft="auction"):
+        """next_keeper_price for (kind, price) moves in a league of that Sleeper type and draft type."""
+        def fetch(url, ttl):
+            """Stub Sleeper: the league, its draft, no picks."""
+            return {"draft_id": "D", "settings": {"type": kind}} if url.endswith("/league/L") else [] if url.endswith("/picks") else {"type": draft}
+        return next_keeper_price(session, fetch, [{"kind": k, "price": p} for k, p in moves])
+
+    cade = [("drafted", 58), ("keeper", 70)]
+    assert price(*cade) == 84 and price(*cade, ("traded to", None)) == 84
+    assert price(*cade, ("dropped", None)) is None and price(*cade, ("dropped", None), ("claimed", 7)) == 9
+    assert price(*cade, ("dropped", None), ("picked up", None)) == 1 and price() is None
+    assert price(*cade, kind=0) is None and price(*cade, draft="snake") is None
+
+
 def test_waivers_say_so_when_sleeper_sent_no_waiver_settings():
     """Waivers say so when sleeper sent no waiver settings."""
     from app.lockin.service import waivers

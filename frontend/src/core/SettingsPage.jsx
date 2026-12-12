@@ -174,9 +174,10 @@ export default function SettingsPage({ leagueId }) {
           <div className="row">
             <span>Keeper price rule: this year's price = last year's price</span>
             <label className="inline">+ $<Num value={s.keeper.escalation?.increase_per_step ?? 1} onChange={(v) => setDeep("keeper", { escalation: { ...s.keeper.escalation, increase_per_step: v ?? 0 } })} step="1" data-testid="esc-increase" /></label>
-            <label className="inline">per full $<Num value={s.keeper.escalation?.step_dollars ?? 5} onChange={(v) => setDeep("keeper", { escalation: { ...s.keeper.escalation, step_dollars: v ?? 1 } })} step="1" data-testid="esc-step" /></label>
+            <label className="inline">{s.keeper.escalation?.round_up ? "per" : "per full"} $<Num value={s.keeper.escalation?.step_dollars ?? 5} onChange={(v) => setDeep("keeper", { escalation: { ...s.keeper.escalation, step_dollars: v ?? 1 } })} step="1" data-testid="esc-step" /></label>
+            <label className="inline"><input type="checkbox" checked={!!s.keeper.escalation?.round_up} onChange={(e) => setDeep("keeper", { escalation: { ...s.keeper.escalation, round_up: e.target.checked } })} data-testid="esc-round-up" /> round up</label>
             <label className="inline"><input type="checkbox" checked={s.keeper.escalation?.enabled ?? true} onChange={(e) => setDeep("keeper", { escalation: { ...s.keeper.escalation, enabled: e.target.checked } })} /> enabled</label>
-            <span className="muted small">(e.g. $17 → ${(s.keeper.escalation?.enabled ?? true) ? 17 + (s.keeper.escalation?.increase_per_step ?? 1) * Math.floor(17 / Math.max(1, s.keeper.escalation?.step_dollars ?? 5)) : 17})</span>
+            <span className="muted small">(e.g. $17 → ${(s.keeper.escalation?.enabled ?? true) ? 17 + (s.keeper.escalation?.increase_per_step ?? 1) * Math[s.keeper.escalation?.round_up ? "ceil" : "floor"](17 / Math.max(1, s.keeper.escalation?.step_dollars ?? 5)) : 17})</span>
           </div>
         </div>
 
