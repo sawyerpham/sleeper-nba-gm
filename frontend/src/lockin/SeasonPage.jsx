@@ -902,8 +902,8 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
   const show = (rid) => (openMatchup ? openMatchup(rid) : api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: rid })).then(setShown).catch(() => setShown(null)));
   const standings = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
   const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // a finished week: winner bold white, loser grey
-  // Each manager's chance to win this week: one plan per matchup (your own without roster_id, so it matches Today's number),
-  // at most once a minute: that is 5 plans for the server.
+  // Each manager's chance to win this week and expected final FP: one plan per matchup (your own without roster_id, so it
+  // matches Today's numbers), at most once a minute: that is 5 plans for the server.
   const [wp, setWp] = useState({});
   useEffect(() => {
     setWp({});
@@ -913,7 +913,8 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
     data.matchups.filter((pair) => pair.length === 2).forEach((pair) => {
       const mine = pair.find((m) => team[m.roster_id]?.is_user), a = mine || pair[0], b = pair.find((m) => m !== a);
       api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: mine ? null : a.roster_id }))
-        .then((p) => p.win_chance != null && setWp((w) => ({ ...w, [a.roster_id]: p.win_chance, [b.roster_id]: 1 - p.win_chance })))
+        .then((p) => p.win_chance != null && setWp((w) => ({ ...w, [a.roster_id]: { win: p.win_chance, exp: p.expected },
+          [b.roster_id]: { win: 1 - p.win_chance, exp: p.opponent?.expected } })))
         .catch(() => {});
     });
   }, [leagueId, data.week, data.now?.slice(0, 16), over]);
@@ -926,13 +927,14 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
           {data.matchups.map((pair, i) => (
             <div key={i} className="lm-card">
               {pair.map((m) => {
-                const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m);
+                const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m), w = wp[m.roster_id];
                 return (
                   <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
                     onClick={() => show(m.roster_id)} data-tip={openMatchup ? "Jump to this team's matchup" : "Show this team's roster and games"}>
                     <TeamName t={t} size={22} mine={!!t.is_user} />
+                    {!over && <span className="mu-exp-total lm-exp" data-tip="Expected final FP this week (as on Today)">{w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && w.exp}</span>}
                     <strong>{fp(m.points || 0)}</strong>
-                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{wp[m.roster_id] != null && `${Math.round(wp[m.roster_id] * 100)}%`}</span>}
+                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w && `${Math.round(w.win * 100)}%`}</span>}
                   </div>
                 );
               })}

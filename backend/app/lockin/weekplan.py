@@ -32,6 +32,7 @@ import math
 from dataclasses import dataclass, field, replace
 
 from ..core.engine import roster
+from .calls import decided
 
 MIN_SWING, MAX_SWING, MIN_GAMES_FOR_SWING = 0.12, 0.6, 15
 PROJ_SCALE = 0.925
@@ -633,9 +634,13 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
             if judge and call["open"]:
                 keep, swap = judge(s, b, call, slot)
                 call["win_keep"], call["win_swap"] = round(keep, 3), round(swap, 3)
-                if abs(swap - keep) > MIN_GAIN:   # a tie (the week is decided either way): expected FP stands
+                if abs(swap - keep) > MIN_GAIN and not decided(keep, swap):   # a tie or a decided week: expected FP stands
                     call["decision"] = "SWAP" if swap > keep else "KEEP"
             candidates.setdefault(b.sid, (b, []))[1].append((s, slot, call))
+
+    def win(call: dict) -> float:
+        """The swap's win chance for ranking starters: none once the week is decided, so expected FP ranks them."""
+        return 0 if "win_swap" not in call or decided(call["win_keep"], call["win_swap"]) else call["win_swap"]
 
     claimed = set()
     for b, opts in sorted(candidates.values(), key=lambda c: (_minutes(_today(c[0], today).tip), -max(o[2]["swap"] for o in c[1]))):
@@ -644,8 +649,8 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
             continue
         tip = _today(b, today).tip
         live = [o for o in opts if o[2]["decision"] != "PENDING"]
-        best = min((o for o in live if o[2]["decision"] == "SWAP"), key=lambda o: (-o[2].get("win_swap", 0), o[2]["est"]), default=None) \
-            or max(live, key=lambda o: (o[2].get("win_swap", 0), o[2]["swap"] - o[2]["keep"]), default=None)
+        best = min((o for o in live if o[2]["decision"] == "SWAP"), key=lambda o: (-win(o[2]), o[2]["est"]), default=None) \
+            or max(live, key=lambda o: (win(o[2]), o[2]["swap"] - o[2]["keep"]), default=None)
         if best and best[2]["decision"] == "SWAP":
             s, slot, call = best
             decision = "SWAP"
@@ -705,7 +710,8 @@ def win_chance(mine: tuple[float, float], theirs: tuple[float, float]) -> float:
 
 
 def decide_by_win_chance(players: list[PlanPlayer], theirs: tuple[float, float]) -> float:
-    """Re-decide every lockable seated player (LOCK vs PASS) by the chance to win, and return the team's chance."""
+    """Re-decide every lockable seated player (LOCK vs PASS) by the chance to win, and return the team's chance. When
+    the week is won or lost either way (decided), by expected FP: 99.9999 % vs 99.9998 % must not cost points."""
     for p in players:
         if p.seat is None or p.locked is not None or p.x is None or not p.x_final:
             continue
@@ -721,7 +727,7 @@ def decide_by_win_chance(players: list[PlanPlayer], theirs: tuple[float, float])
             m = w / (1 - zero)
             v = max(0.0, (w_var + w * w) / (1 - zero) - m * m)
             p.win_wait = zero * win_chance((mean, var), theirs) + (1 - zero) * win_chance((mean + m, var + v), theirs)
-        p.action = "LOCK" if p.win_lock >= p.win_wait else "PASS"
+        p.action = "LOCK" if (p.x >= w if decided(p.win_lock, p.win_wait) else p.win_lock >= p.win_wait) else "PASS"
         p.why = (f"Lock {p.x:.1f}: {p.win_lock:.0%} to win · keep the slot open (~{w:.1f} from games still to come): {p.win_wait:.0%}"
                  + (f" · lock in the {p.seat} slot" if p.action == "LOCK" else ""))
     return win_chance(team_total(players), theirs)
@@ -734,7 +740,7 @@ def best_plan(players: list[PlanPlayer], slot_counts: dict[str, int], theirs: tu
     """(win chance, plan): the week planned by expected FP (plan_week), then, while it raises the chance to win, one
     seated player sits and the next best takes his place, or a benched starter's finished game is held. Behind late in the week, 10 FP ± 5 still to come can beat 10.5
     in the books. Only choices about a game already played or in progress (his or his replacement's): the rest stays by
-    expected FP. The ring, the lock cards and the swap calls all come from here. `sit`: players left out from the start."""
+    expected FP. A week already won or lost (decided) keeps the expected-FP plan. The ring, the lock cards and the swap calls all come from here. `sit`: players left out from the start."""
     def run(sit, hold) -> tuple[float, WeekPlan]:
         """The plan without `sit` and with `hold` seated first, its LOCK / PASS settled by win chance."""
         plan = plan_week(players, slot_counts, sit, hold)
@@ -752,7 +758,7 @@ def best_plan(players: list[PlanPlayer], slot_counts: dict[str, int], theirs: tu
         tries += [(sit, hold | {p.sid}) for p in players if not p.seat and p.x is not None and p.x_final and p.sid not in sit | hold]
         for option in tries:
             c, _ = run(*option)
-            if c > chance + MIN_GAIN and at_stake & (seated ^ {p.sid for p in players if p.seat}):
+            if c > chance + MIN_GAIN and not decided(c, chance) and at_stake & (seated ^ {p.sid for p in players if p.seat}):
                 chance, now = c, option
         chance, plan = run(*now)
         if now == (sit, hold):

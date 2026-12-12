@@ -611,6 +611,29 @@ def test_a_tipped_game_he_isnt_in_counts_for_nothing():
     assert fine.value == pytest.approx(10.0 * PROJ_SCALE)
 
 
+def test_a_decided_week_plays_for_points_not_for_the_last_digit_of_the_win_chance():
+    """Up 40 (2026-12-12): Bailey's 6.8 was locked (99.9999 % vs 99.9998 %) with Coward's better game left on the bench."""
+    from app.lockin.calls import decided
+    from app.lockin.weekplan import best_plan, plan_today
+
+    day, one = "2026-12-12", {"SF": 1}
+    def world():
+        """Bailey (6.8 in hand, plays at 8:30) starting, Coward (4 PM) on the bench."""
+        return [pp("bailey", ["SF"], "SF", [Game("2026-12-10", 7.95, fp=6.8, started=True, final=True), Game(day, 8.7, tip="2026-12-13T02:30Z")]),
+                pp("coward", ["SF"], "BN", [Game(day, 11.49, tip="2026-12-12T22:00Z")])]
+    for theirs in ((-18.0, 0.0), (80.0, 0.0)):   # won, lost
+        ps = world()
+        chance, _ = best_plan(ps, one, theirs)
+        assert decided(chance) and ps[1].seat == "SF" and ps[0].action != "LOCK"
+        assert plan_today(ps, one, day).seats["SF"] == ["coward"]
+    alone = world()[:1]
+    best_plan(alone, one, (-18.0, 0.0))
+    assert alone[0].action == "PASS"   # 6.8 in hand, ~7.8 to come
+    close = world()
+    best_plan(close, one, (6.0, 0.0))
+    assert close[0].action == "LOCK"   # 6.8 wins it: the safe points still come first
+
+
 def test_the_ring_the_lock_card_and_the_swap_call_share_one_decision_and_its_numbers():
     """Behind on the last night with three players for two slots (2026-12-06): the plan seats the pair with the best chance to
     win, not the most expected FP, and a swap call counts his slot once (it showed 88 % next to the ring's 46 %)."""
