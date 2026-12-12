@@ -25,7 +25,7 @@ function TeamSide({ abbr, line, cls, right }) {
   );
 }
 
-const stat = (label, value, tone) => <div className="sp-stat"><span>{label}</span><strong className={tone ? `log-box ${tone}` : undefined}>{value}</strong></div>;
+const stat = (label, value, tone) => <div className="sp-stat"><span>{label}</span><strong className={tone ? `pm-${tone}` : undefined}>{value}</strong></div>;
 
 /** His 14 per-game averages as tiles (the Summary, and over a season's game log). */
 function Averages({ a }) {
