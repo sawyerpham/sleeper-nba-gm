@@ -11,6 +11,10 @@ export const TEAMS = ("ATL Atlanta Hawks,BOS Boston Celtics,BKN Brooklyn Nets,CH
   "POR Portland Trail Blazers,SAC Sacramento Kings,SAS San Antonio Spurs,TOR Toronto Raptors,UTA Utah Jazz,WAS Washington Wizards")
   .split(",").map((t) => ({ abbr: t.slice(0, 3), name: t.slice(4) }));
 
+/** An NBA team's full name, old franchises included (stats.nba.com's codes in past seasons); the code itself when unknown. */
+const PAST_TEAMS = { CHH: "Charlotte Hornets", NJN: "New Jersey Nets", NOH: "New Orleans Hornets", NOK: "New Orleans/Oklahoma City Hornets", SEA: "Seattle SuperSonics", VAN: "Vancouver Grizzlies" };
+export const teamName = (abbr) => PAST_TEAMS[abbr] || TEAMS.find((t) => t.abbr === abbr)?.name || abbr;
+
 const RECENT_KEY = "da.recent", RECENT_MAX = 8;
 const idOf = (r) => (r.roster_id != null ? `m${r.roster_id}` : r.abbr || r.player_id);
 const readRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || {}; } catch { return {}; } };

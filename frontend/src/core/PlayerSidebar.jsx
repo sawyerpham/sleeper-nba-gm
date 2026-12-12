@@ -7,14 +7,14 @@ import Headshot from "./Headshot.jsx";
 import DragScroll from "./DragScroll.jsx";
 import TeamLink, { TeamTag } from "./TeamLink.jsx";
 import { ordinal } from "../draft/SpendingGuide.jsx";
-import { SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile.jsx";
+import { SeasonCareer, SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile.jsx";
 import Facts from "./Facts.jsx";
 import Icon from "./Icon.jsx";
 import InjuryTag from "./InjuryTag.jsx";
 import { useWatch } from "./watch.js";
 
 const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
-const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["history", "History"]];
+const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["career", "Career"], ["history", "History"]];
 export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, plan, onClose, onOpenGame, onOpenMatchup, view, onView }) {
   const [watched, toggleWatch] = useWatch(leagueId);
   const playerUrl = `/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null });
@@ -62,6 +62,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
   const ov = data.overrides || { eligibility: [], eligibility_source: "none", injury_status: "healthy", injury_source: "none" };
   const val = data.valuation;
   const fantasy = rec_.fantasy;
+  const ranks = sea?.player_id === shownId ? sea : null;   // "—" until his season loads
 
 
   const head = (
@@ -90,18 +91,25 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
             </span>
           )}
         </span>
+        {bio.draft_year && <span className="profile-draft">Drafted {bio.draft_year}, round {bio.draft_round}, #{bio.draft_number}</span>}
         {STATUS[rec_.sleeper_status] && <span className="badge">{STATUS[rec_.sleeper_status]}</span>}
         {(rec_.unsigned_per_sleeper || rec_.sleeper_status === "FA") && <span className="badge warn">unsigned</span>}
         {rec_.team_conflict && <span className="badge info" data-tip={`Listed with both ${rec_.team_conflict.sleeper} and ${rec_.team_conflict.nba_api}: he may have just moved.`}>team?</span>}
         {!rec_.has_stats && <span className="badge warn">no stats</span>}
       </h3>
+      <div className="profile-facts">
+      {season && <dl className="profile-bio" data-testid="profile-ranks">
+        {[["Pos rank", ranks?.pos_rank], ["Overall", ranks?.overall_rank && `#${ranks.overall_rank}`],
+          ["Owned", ranks?.owned != null && `${Math.round(ranks.owned)}%`],
+          ["Started", ranks?.started != null && `${Math.round(ranks.started)}%`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "—"}</dd></div>)}
+      </dl>}
       <dl className="profile-bio" data-testid="profile-bio">
         {[["Height", bio.height_in && `${Math.floor(bio.height_in / 12)}'${bio.height_in % 12}"`],
           ["Weight", bio.weight_lbs && `${bio.weight_lbs} lb`],
-          ["Exp", bio.years_exp != null && (bio.years_exp ? `${bio.years_exp} yr${bio.years_exp > 1 ? "s" : ""}` : "Rookie")],
-          ["Draft", bio.draft_year && `${bio.draft_year} R${bio.draft_round} #${bio.draft_number}`],
-          ["Age", bio.age]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          ["Age", bio.age],
+          ["Exp", bio.years_exp != null && (bio.years_exp ? `${bio.years_exp} yr${bio.years_exp > 1 ? "s" : ""}` : "Rookie")]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      </div>
       {season && <button className={`small watch-btn ${watched.includes(shownId) ? "on" : ""}`} onClick={() => toggleWatch(shownId)} data-testid="watch-btn">{watched.includes(shownId) ? "Unwatch" : "Watch"}</button>}
       </div>
       {error && <div className="error">{error}</div>}
@@ -146,6 +154,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
           : tab === "summary" ? <SeasonSummary sea={sea} onOpenGame={onOpenGame} onOpenMatchup={onOpenMatchup} />
           : tab === "log" ? <SeasonLog key={sea.player_id} sea={sea} leagueId={leagueId} onOpenGame={onOpenGame} view={view} onView={onView} />
           : tab === "team" ? (teamCard || <div className="small muted">No NBA team.</div>)
+          : tab === "career" ? <SeasonCareer key={sea.player_id} sea={sea} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={onSelectPlayer} />
           : <SeasonHistory sea={sea} />}
       </div>
     );
@@ -346,8 +355,8 @@ export function DepthGrid({ grid, onSelectPlayer }) {
         <tr key={pos} className="dg-row"><td className="dg-pos"><PosTag text={pos} /></td>
           {Array.from({ length: cols }, (_, i) => {
             const m = grid[pos]?.[i];
-            return <td key={i} className={m ? `dg-cell ${m.is_self ? "self" : "clickable"}` : "muted"} onClick={() => m && !m.is_self && onSelectPlayer?.(m.player_id)}
-              data-tip={m ? [m.injury && `${m.injury}${m.injury_body ? ` (${m.injury_body})` : ""}`, `${m.fpg} FP/G`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n") : ""}>
+            return <td key={i} className={m ? `dg-cell ${m.is_self ? "self" : m.known === false ? "" : "clickable"}` : "muted"} onClick={() => m && !m.is_self && m.known !== false && onSelectPlayer?.(m.player_id)}
+              data-tip={m?.starts != null ? `${m.gp} games, ${m.starts} started\n${m.min} minutes a game` : m ? [m.injury && `${m.injury}${m.injury_body ? ` (${m.injury_body})` : ""}`, `${m.fpg} FP/G`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n") : ""}>
               {m ? <><Headshot sleeperId={m.sleeper_id} name={m.name} size={22} /> <span className={`dg-name ${m.health ? `health-${m.health}` : ""}`}>{m.name.split(" ")[0][0]}. {m.name.split(" ").slice(1).join(" ")}</span></> : "—"}
             </td>;
           })}

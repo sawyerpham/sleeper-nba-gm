@@ -6,6 +6,7 @@ import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
 import { fmt, tipInfo, todayIso } from "./tz.js";
 import DragScroll from "../core/DragScroll.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
+import { teamName } from "../core/PlayerSearch.jsx";
 
 
 const f1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
@@ -24,9 +25,22 @@ function TeamSide({ abbr, line, cls, right }) {
   );
 }
 
+const stat = (label, value, tone) => <div className="sp-stat"><span>{label}</span><strong className={tone ? `log-box ${tone}` : undefined}>{value}</strong></div>;
+
+/** His 14 per-game averages as tiles (the Summary, and over a season's game log). */
+function Averages({ a }) {
+  const pct = (x) => (x != null ? `${x}%` : "—");
+  return <div className="sp-grid sp-fourteen" data-testid="averages">{stat("FP/G", f2(a.fp))}{stat("MPG", f1(a.min))}{stat("PTS", f1(a.pts))}{stat("REB", f1(a.reb))}{stat("AST", f1(a.ast))}
+    {stat("STL", f1(a.stl))}{stat("BLK", f1(a.blk))}{stat("TO", f1(a.to))}{stat("FG%", pct(a.fg_pct))}{stat("3PM", f1(a.tpm))}{stat("3PA", f1(a.tpa))}{stat("3P%", pct(a.tp_pct))}
+    {stat("FT%", pct(a.ft_pct))}{stat("PF", f1(a.pf))}</div>;
+}
+
+/** The team or teams of a season: logo and full name, in the order he played for them. */
+const Teams = ({ list }) => list.map((t) => <span key={t} className="team-tag season-team">
+  <img src={`https://sleepercdn.com/images/team_logos/nba/${t.toLowerCase()}.png`} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />{teamName(t)}</span>);
+
 export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
   const g = sea.last_game, a = sea.averages, live = g?.state === "in";
-  const stat = (label, value) => <div className="sp-stat"><span>{label}</span><strong>{value}</strong></div>;
   const openable = g?.event && onOpenGame;
   const next = sea.next_game;
   const nextOpenable = next?.event && onOpenGame;
@@ -51,8 +65,8 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
             ))}
           </div>
           <div className="sp-grid sp-fourteen sp-last-row">{[["FP", f2(g.fp)], ["MIN", g.min], ["PTS", g.pts], ["REB", g.reb], ["AST", g.ast], ["STL", g.stl], ["BLK", g.blk],
-            ["TO", g.to], ["FG", `${g.fgm}/${g.fga}`], ["3PM", g.tpm], ["3PA", g.tpa], ["FT", `${g.ftm}/${g.fta}`], ["PF", g.pf], ["+/-", g.pm > 0 ? `+${g.pm}` : g.pm]]
-            .map(([k, v]) => <React.Fragment key={k}>{stat(k, v)}</React.Fragment>)}</div>
+            ["TO", g.to], ["FG", `${g.fgm}/${g.fga}`], ["3PM", g.tpm], ["3PA", g.tpa], ["FT", `${g.ftm}/${g.fta}`], ["PF", g.pf], ["+/-", g.pm > 0 ? `+${g.pm}` : g.pm, logTone("pm", g.pm)]]
+            .map(([k, v, tone]) => <React.Fragment key={k}>{stat(k, v, tone)}</React.Fragment>)}</div>
         </div>
       )}
       {next && sea.team && (
@@ -77,14 +91,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
         </div>
       )}
       <div className="sec">
-      {a ? <div className="sp-grid sp-fourteen">{stat("FP/G", f2(a.fp))}{stat("MPG", f1(a.min))}{stat("PTS", f1(a.pts))}{stat("REB", f1(a.reb))}{stat("AST", f1(a.ast))}
-        {stat("STL", f1(a.stl))}{stat("BLK", f1(a.blk))}{stat("TO", f1(a.to))}
-        {stat("FG%", a.fg_pct != null ? `${a.fg_pct}%` : "—")}{stat("3PM", f1(a.tpm))}{stat("3PA", f1(a.tpa))}{stat("3P%", a.tp_pct != null ? `${a.tp_pct}%` : "—")}
-        {stat("FT%", a.ft_pct != null ? `${a.ft_pct}%` : "—")}{stat("PF", f1(a.pf))}</div> : <div className="small muted">No finished games yet.</div>}
-      <div className="sp-grid sp-grid-4">
-        {stat("Pos rank", sea.pos_rank || "—")}{stat("Overall", sea.overall_rank ? `#${sea.overall_rank}` : "—")}
-        {stat("Owned", sea.owned != null ? `${Math.round(sea.owned)}%` : "—")}{stat("Started", sea.started != null ? `${Math.round(sea.started)}%` : "—")}
-      </div>
+      {a ? <Averages a={a} /> : <div className="small muted">No finished games yet.</div>}
       </div>
       <div className="sec sp-meta">
         <div className={`sp-grid sp-grid-${sea.owner ? 3 : 2}`}>
@@ -127,8 +134,8 @@ function logTone(k, v, avg) {
 }
 const STAGE_NAMES = { PO: "Playoffs", PI: "Play-in" };
 /** The game log: this season's schedule (Sleeper) or, picked from the season menu, a past season's games (history.db),
- *  newest first with a blank row between the playoffs, the play-in and the regular season. A played row opens that
- *  game's card; the picked season is kept in the card's history entry (view / onView) so Back returns to it. */
+ *  newest first with a blank row between the playoffs, the play-in and the regular season, and between two teams after
+ *  a trade. Over it, the season's team and regular-season averages. A played row opens that game's card; the picked season is kept in the card's history entry (view / onView) so Back returns to it. */
 export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
   const seasons = sea.seasons?.length ? sea.seasons : [null];
   const [season, setSeasonState] = useState(seasons.includes(view?.season) ? view.season : seasons[0]);
@@ -143,22 +150,28 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
   const rows = current ? sea.season_log : past?.season === season ? [...past.log].reverse() : null;
   const played = (rows || []).filter((r) => r.fp != null);
   const avg = Object.fromEntries(LOG_COLS.map(([, , k]) => [k, played.reduce((t, r) => t + (r[k] || 0), 0) / (played.length || 1)]));
+  const averages = current ? sea.averages : past?.averages, teams = current ? [sea.team].filter(Boolean) : [...new Set((rows || []).map((r) => r.team))].reverse();
+  const part = (r) => [STAGE_NAMES[r.stage] || "Regular season", teams.length > 1 && teamName(r.team)].filter(Boolean).join(" · ");
   const open = (r) => onOpenGame({ game: { date: r.date, team: r.team || sea.team, opp: r.opp, state: !current || r.status === "complete" ? "post" : "in" },
     team: r.team || sea.team, sid: sea.sleeper_id });
   return (
     <>
+      <div className="log-head">
       {seasons.length > 1 && (
         <select className="log-season" value={season} onChange={(e) => setSeason(e.target.value)} data-testid="log-season" aria-label="Season">
           {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       )}
+      {rows && <span className="log-teams" data-testid="log-teams"><Teams list={teams} /></span>}
+      </div>
+      {rows && averages && <div className="sec log-averages"><Averages a={averages} /></div>}
       {!rows ? past?.error ? <div className="small muted loading">{past.error}</div> : <Skeleton kind="log" /> : (
         <table className="sp-log" data-testid="season-log">
           <thead><tr><th>WK</th><th>OPP</th><th>DATE</th>{LOG_COLS.map(([h]) => <th key={h} className="log-cell">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (
             <React.Fragment key={r.date}>
-              {i > 0 && (r.stage || null) !== (rows[i - 1].stage || null) && (
-                <tr className="log-break"><td colSpan={3 + LOG_COLS.length}><div className="log-break-line">{STAGE_NAMES[rows[i - 1].stage] || "Regular season"}</div></td></tr>
+              {i > 0 && part(r) !== part(rows[i - 1]) && (
+                <tr className="log-break"><td colSpan={3 + LOG_COLS.length}><div className="log-break-line">{part(rows[i - 1])}</div></td></tr>
               )}
               <tr className={`${r.date === todayIso() ? "is-today" : ""} ${r.week % 2 ? "wk-alt" : ""} ${r.fp == null ? "muted" : onOpenGame ? "clickable" : ""}`}
                 onClick={r.fp != null && onOpenGame ? () => open(r) : undefined}>
@@ -174,6 +187,53 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
         </table>
       )}
     </>
+  );
+}
+
+/** One team's depth chart in a past season, fetched the first time its year is opened. */
+function PastDepth({ leagueId, playerId, season, team, Grid, onSelectPlayer }) {
+  const [grid, setGrid] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.get(`/leagues/${leagueId}/season/player/${playerId}/depth` + qs({ season, team })).then((d) => setGrid(d.grid)).catch((e) => setError(e.message));
+  }, [leagueId, playerId, season, team]);
+  if (error) return <div className="small muted">{error}</div>;
+  if (!grid) return <Skeleton kind="log" />;
+  return Object.keys(grid).length ? <Grid grid={grid} onSelectPlayer={onSelectPlayer} /> : <div className="small muted">No depth chart for this season.</div>;
+}
+
+/** The Career tab: every season newest first, with his team and averages; a year opens to that team's depth chart (both
+ *  teams' after a trade). grid: this season's chart, already on the card. Grid: how a chart is drawn. */
+export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer }) {
+  const [past, setPast] = useState(null);
+  const [error, setError] = useState("");
+  const [opened, setOpened] = useState({});
+  useEffect(() => {
+    api.get(`/leagues/${leagueId}/season/player/${sea.player_id}/career`).then((d) => setPast(d.seasons)).catch((e) => setError(e.message));
+  }, [leagueId, sea.player_id]);
+  const now = sea.seasons?.[0];
+  const seasons = [...(sea.team && now ? [{ season: now, teams: [sea.team], averages: sea.averages, now: true }] : []), ...(past || []).filter((s) => s.season !== now)];
+  return (
+    <div className="sec career" data-testid="career">
+      {seasons.map(({ season, teams, averages: a, now: current }) => (
+        <details key={season} onToggle={(e) => e.currentTarget.open && setOpened((o) => ({ ...o, [season]: true }))} data-testid={`career-${season}`}>
+          <summary>
+            <strong className="career-year">{season}</strong>
+            <span className="career-teams"><Teams list={teams} /></span>
+            <span className="career-line">{a ? [["FP", f1(a.fp)], ["PTS", f1(a.pts)], ["REB", f1(a.reb)], ["AST", f1(a.ast)], ["STL", f1(a.stl)], ["BLK", f1(a.blk)], ["3PM", f1(a.tpm)]]
+              .map(([k, v]) => <span key={k}><b>{v}</b><small>{k}</small></span>) : <span className="muted small">No games yet</span>}</span>
+          </summary>
+          {opened[season] && teams.map((t) => (
+            <div key={t}>
+              {teams.length > 1 && <div className="bid-label">{teamName(t)}</div>}
+              {!current ? <PastDepth leagueId={leagueId} playerId={sea.player_id} season={season} team={t} Grid={Grid} onSelectPlayer={onSelectPlayer} />
+                : grid ? <Grid grid={grid} onSelectPlayer={onSelectPlayer} /> : <div className="small muted">No depth chart for this season.</div>}
+            </div>
+          ))}
+        </details>
+      ))}
+      {error ? <div className="small muted">{error}</div> : !past && <Skeleton kind="log" />}
+    </div>
   );
 }
 

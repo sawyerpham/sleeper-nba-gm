@@ -71,9 +71,9 @@ const SHAPES = {
   player: () => (<>
     <div className="sec profile-top sk-row between">
       <span className="sk-row"><Dot s={96} /><span className="sk-col"><B w={190} h={20} /><B w={60} /><B w={90} h={22} r={6} /></span></span>
-      <span className="sk-col end">{many(5, () => <B w={140} h={11} />)}</span>
+      <span className="sk-col end">{many(2, () => <B w={280} h={34} />)}</span>
     </div>
-    {tabs(4)}{summary()}
+    {tabs(5)}{summary()}
   </>),
   summary,
   team: () => <>{teamHead()}{tabs(4)}<div className="sec sk-col">{many(8, () => <span className="sk-row"><B w={70} h={10} /><Dot s={22} /><B w={160} /></span>)}</div></>,

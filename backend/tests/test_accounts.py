@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import notify
-from app.accounts import Accounts, RateLimited
+from app.accounts import NEW_UI, Accounts, RateLimited
 from app.core.services.app_state import AppState
 from app.main import create_app
 from nba_fantasy_shared.models.league import LeagueSettings
@@ -291,7 +291,7 @@ def test_owner_promotes_and_demotes_and_nobody_else_can(app):
     assert owner.put("/api/admin/users/999/role", json={"role": "admin"}).status_code == 404
     assert owner.put(f"/api/admin/users/{fan_id}/role", json={"role": "admin"}).json()["role"] == "admin"
     assert fan.get("/api/auth/me").json() == {"id": fan_id, "email": "fan@test.local", "admin": True, "telegram": True, "kind": "admin",
-                                                 "ui": {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}, "demo": False}
+                                                 "ui": NEW_UI, "demo": False}
     assert fan.get("/api/admin/stats").json()["admins"] == 2
     assert fan.put(f"/api/admin/users/{owner_id}/role", json={"role": "user"}).status_code == 400   # admins can't demote the owner
     state.accounts.consume_link(state.accounts.link_token(fan_id), 9, "Fan")
@@ -417,12 +417,13 @@ def test_a_user_deletes_their_account_and_its_data(app):
 
 
 def test_display_settings_are_saved_on_the_account(app):
-    """/auth/ui keeps the Appearance checkboxes on the account: defaults all on, a PUT sticks and comes back with /auth/me."""
+    """/auth/ui keeps the Appearance checkboxes on the account: a new account starts with timeline, table view and
+    nicknames on and swap arrows off; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}
-    assert c.put("/api/auth/ui", json={"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": False}).json() == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": False}
-    assert c.get("/api/auth/me").json()["ui"]["swap_arrows"] is False
+    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": True}
+    assert c.put("/api/auth/ui", json={"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}).json() == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}
+    assert c.get("/api/auth/me").json()["ui"]["swap_arrows"] is True
 
 
 def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):

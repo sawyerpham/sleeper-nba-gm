@@ -15,7 +15,7 @@ from ..auth import limited
 from ..core.api.deps import _session, get_state
 from ..core.api.players import _team_role, team_rosters
 from ..core.services.app_state import AppState
-from ..history import DB_NAME, player_log, player_seasons
+from ..history import DB_NAME, career, depth_chart, log_averages, player_log, player_seasons
 from .service import (
     DAY_TTL,
     LIMITER,
@@ -245,9 +245,28 @@ def player(league_id: str, player_id: int, week: int | None = Query(None, ge=1),
 @router.get("/player/{player_id}/log")
 def player_past_log(league_id: str, player_id: int, season: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
                     state: AppState = Depends(get_state)) -> dict:
-    """A player's game log for one past season (history.db), in the league's scoring."""
+    """A player's game log for one past season (history.db), in the league's scoring, with his regular-season averages."""
     session = _session(state, league_id)
-    return {"season": season, "log": player_log(state.store.root / DB_NAME, player_id, season, session.league.scoring)}
+    log = player_log(state.store.root / DB_NAME, player_id, season, session.league.scoring)
+    return {"season": season, "log": log, "averages": log_averages([r for r in log if not r["stage"]] or log)}
+
+
+@router.get("/player/{player_id}/career")
+def player_career(league_id: str, player_id: int, state: AppState = Depends(get_state)) -> dict:
+    """The Career tab: every past season with his teams and averages (history.db), in the league's scoring."""
+    return {"seasons": career(state.store.root / DB_NAME, player_id, _session(state, league_id).league.scoring)}
+
+
+@router.get("/player/{player_id}/depth")
+def player_past_depth(league_id: str, player_id: int, season: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+                      team: str = Query(..., pattern=r"^[A-Z]{3}$"), state: AppState = Depends(get_state)) -> dict:
+    """A team's depth chart in one past season, shaped like the current one (depth_grid). known: he is still in the
+    app's player list, so his card can be opened."""
+    players = _session(state, league_id).players
+    chart = depth_chart(state.store.root / DB_NAME, season, team, player_id)
+    return {"grid": {pos: [{**p, "known": p["player_id"] in players, "is_self": p["player_id"] == player_id,
+                            "sleeper_id": players[p["player_id"]].sleeper_id if p["player_id"] in players else None} for p in at]
+                     for pos, at in chart.items()}}
 
 
 @router.get("/news")

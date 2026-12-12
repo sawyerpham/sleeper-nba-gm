@@ -33,6 +33,7 @@ from nba_fantasy_shared.scoring.formula import score_game
 from nba_fantasy_shared.storage.json_store import JsonStore
 
 from ..config import DEFAULT_DATA_DIR
+from ..history import log_averages
 
 CT = ZoneInfo("America/Chicago")
 log = logging.getLogger(__name__)
@@ -1422,11 +1423,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
         season_log.append(row)
     games_played = [r for r in season_log if "fp" in r]
     done = [r for r in games_played if r["status"] == "complete"]
-    averages = {k: round(sum(r[k] for r in done) / len(done), 2 if k == "fp" else 1) for k in ("min", "pts", "reb", "ast", "stl", "blk", "to", "pf", "tpm", "tpa", "fp")} \
-        if done else None
-    for made, tried in (("fgm", "fga"), ("tpm", "tpa"), ("ftm", "fta")) if done else ():
-        shots = sum(r[tried] for r in done)
-        averages[f"{made[:2]}_pct"] = round(100 * sum(r[made] for r in done) / shots) if shots else None
+    averages = log_averages(done)
     last = games_played[-1] if games_played else None
     if last:
         wk = next((x for x in me.get("games", []) if x["date"] == last["date"]), None)

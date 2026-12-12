@@ -36,6 +36,7 @@ LIMITS = {
     "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues": 2 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
 UI_DEFAULTS = {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}   # display settings, per account (Settings > Appearance)
+NEW_UI = {**UI_DEFAULTS, "swap_arrows": False, "table_view": True}   # saved on each new account; accounts from before 2026-12-12 that never changed a setting keep UI_DEFAULTS
 EVENT_KEEP_DAYS = 90   # usage events (with their IPs) older than this are deleted by prune(), run with the daily backup
 
 SCHEMA = """
@@ -165,7 +166,7 @@ class Accounts:
         now = time.time()
         new = self._one("SELECT id FROM users WHERE email = ?", email) is None
         if new:
-            self._q("INSERT INTO users (email, created_at, last_seen) VALUES (?, ?, ?)", email, now, now)
+            self._q("INSERT INTO users (email, created_at, last_seen, ui) VALUES (?, ?, ?, ?)", email, now, now, json.dumps(NEW_UI))
         user = self.user_by_email(email)
         session = secrets.token_urlsafe(32)
         self._q("INSERT INTO tokens (hash, kind, user_id, expires) VALUES (?, 'session', ?, ?)", _hash(session), user["id"], now + SESSION_TTL)

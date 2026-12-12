@@ -644,7 +644,7 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .news-title { font-weight: 600; } a.news-title { color: var(--text); text-decoration: none; } a.news-title:hover { color: var(--primary); }
 .news-story { color: var(--muted); margin-top: 2px; max-width: 100ch; line-height: 1.45; }
 /* Five matchups a row at any width: a narrower screen scrolls the row sideways, so names and records are never squeezed. */
-.league-matchups { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); gap: 8px; overflow-x: auto; }
+.league-matchups { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); gap: 8px; overflow: auto hidden; }
 .lm-card { background: var(--panel-2); border-radius: 4px; padding: 4px 12px; }
 .best-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr)); gap: 8px; }
 .best-game { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--border-inner, var(--border)); border-radius: 4px; padding: 8px 12px; }
@@ -674,7 +674,7 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .team-ranks-head { font-weight: 700; font-size: var(--fs-md); padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border); }
 .team-ranks-row { padding: 3px 0; }
 table.depth-grid { width: 100%; margin-top: 8px; }
-.dg-scroll { overflow-x: auto; cursor: grab; user-select: none; scrollbar-width: none; } .dg-scroll::-webkit-scrollbar { display: none; } .dg-scroll.dragging { cursor: grabbing; }
+.dg-scroll { overflow: auto hidden; cursor: grab; user-select: none; scrollbar-width: none; } .dg-scroll::-webkit-scrollbar { display: none; } .dg-scroll.dragging { cursor: grabbing; }
 :root .dg-scroll table.depth-grid { width: max-content; min-width: 100%; } .dg-scroll table.depth-grid td { white-space: nowrap; }
 @media (max-width: 699px) { :root .dg-scroll table.depth-grid { table-layout: fixed; width: calc(100% * var(--cols) / 3); } .dg-scroll table.depth-grid th:first-child { width: 40px; } .dg-scroll table.depth-grid td { overflow: hidden; text-overflow: ellipsis; } }
 .health-q { color: var(--q); } .health-out { color: var(--danger); }
@@ -685,7 +685,7 @@ table.depth-grid { width: 100%; margin-top: 8px; }
 .tp-date { white-space: nowrap; } .tp-at { text-align: center; } .tp-wl { text-align: center; } .tp-w { color: var(--ok); }
 .tp-game.wk-alt, .sp-log tr.wk-alt td { background: color-mix(in srgb, var(--muted) 10%, transparent); }
 .tp-game.is-today, .sp-log tr.is-today td { background: var(--primary-soft); } .tp-result { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700; }
-.tp-stats-wrap { margin-top: 0; overflow-x: auto; cursor: grab; user-select: none; }
+.tp-stats-wrap { margin-top: 0; overflow: auto hidden; cursor: grab; user-select: none; }
 .tp-stats-wrap.dragging { cursor: grabbing; }
 .news-scroll { overflow-y: auto; cursor: grab; user-select: none; }
 .news-scroll.dragging { cursor: grabbing; }
@@ -887,7 +887,7 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .team-rec { flex-shrink: 0; }
 .team-avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--panel-2); }
 .mu-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.profile-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 12px 0 12px; padding: 3px; border-radius: 4px; background: var(--panel-solid); border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35); }
+.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 12px 0 12px; padding: 3px; border-radius: 4px; background: var(--panel-solid); border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35); }
 .profile-tabs button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: none; box-shadow: none; padding: 6px 4px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .profile-tabs button.active { background: var(--primary); color: var(--on-primary); font-weight: 700; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
 .sp-game { padding: 10px 12px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 12px; }
@@ -898,7 +898,6 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .sp-score { font-size: var(--fs-md); } .sp-score strong { margin-right: 2px; }
 .sp-head { display: block; margin: 12px 0 6px; }
 .sp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.sp-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
 .sp-stat { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 4px; background: var(--panel-2); }
 .sp-game .gp-score { margin: 0; } .sp-next-proj { text-align: center; margin-top: 6px; }
 /* The player card's 14 stats: two full rows of 7 (.sp-grid). */
@@ -928,11 +927,14 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .profile-top > h3 { display: flow-root; margin: 0; }
 .profile-top > h3 > :first-child { float: left; margin-right: 14px; }
 .profile-top .profile-tags { display: flex; align-items: flex-start; margin: 4px 0 0; }
-/* Bio facts: a right-aligned spec list, small caps labels beside bold values. */
-.profile-bio { margin: 2px 0 0; display: grid; grid-template-columns: auto auto; gap: 5px 12px; justify-content: end; font-size: var(--fs-sm); }
-.profile-bio > div { display: contents; }
-.profile-bio dt { text-align: right; color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; align-self: center; }
-.profile-bio dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.profile-top .profile-draft { display: block; margin-top: 6px; color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
+/* His ranks over his bio facts: two rows of four, each a small label above its value, split by one line. */
+.profile-facts { display: grid; }
+.profile-bio { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(72px, 1fr)); gap: 8px; padding: 8px 0; text-align: center; }
+.profile-bio:first-child { padding-top: 0; }
+.profile-bio + .profile-bio { border-top: 1px solid var(--border-inner); }
+.profile-bio dt { color: var(--muted); font-size: var(--fs-3xs); font-weight: 600; white-space: nowrap; }
+.profile-bio dd { margin: 1px 0 0; font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .muted strong, .small.muted strong { color: var(--text); }
 .profile-tabs + .sec { margin-top: 0; }
 .sec > .sp-head:first-child { margin-top: 0; }
@@ -941,7 +943,17 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .sp-log th { font-size: var(--fs-3xs); font-weight: 700; color: var(--muted); padding: 4px 3px; border-bottom: 1px solid var(--border); text-align: left; }
 .sp-log td { padding: 4px 3px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); white-space: nowrap; }
 .sp-log .num { text-align: right; }
-.log-season { margin: 0 0 8px; }
+.log-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
+.log-teams, .career-teams { display: flex; flex-wrap: wrap; gap: 2px 12px; font-weight: 700; } .log-averages { margin-bottom: 8px; }
+.career details { border-bottom: 1px solid var(--border-inner); } .career details:last-of-type { border-bottom: none; } .career details[open] { padding-bottom: 10px; }
+.career summary { display: grid; color: var(--text); grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 4px; cursor: pointer; list-style: none; font-size: var(--fs-sm); }
+.career summary::-webkit-details-marker { display: none; }
+.career-year::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); } .career details[open] .career-year::before { content: "▾"; }
+.career-year { white-space: nowrap; }
+.career-line { display: grid; grid-auto-flow: column; grid-auto-columns: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.career-line > span { display: flex; flex-direction: column; line-height: 1.2; } .career-line > .muted { white-space: nowrap; justify-self: end; }
+.career-line small { color: var(--muted); font-size: var(--fs-3xs); }
+@media (max-width: 699px) { .career-line { grid-column: 1 / -1; grid-auto-columns: minmax(0, 1fr); } .career-line > .muted { justify-self: start; } }
 .sp-log tr.log-break td { padding: 10px 0 6px; border-bottom: none; background: none; }
 .log-break-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .log-break-line::before, .log-break-line::after { content: ""; flex: 1; border-top: 2px dotted color-mix(in srgb, var(--muted) 60%, transparent); }
@@ -1153,7 +1165,7 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   .guide-swaps { gap: 5px 6px; }
   .profile-top { margin-top: 7px; }
   .profile-tabs { margin: 8px 0; } .profile-tabs button { padding: 4px; }
-  .sp-head { margin: 6px 0 4px; } .sp-stat { padding: 3px 2px; } .sp-grid-4 { margin-top: 4px; }
+  .sp-head { margin: 6px 0 4px; } .sp-stat { padding: 3px 2px; }
   .sp-game { margin-bottom: 6px; } .sp-game-mid { margin: 3px 0 2px; } .sp-meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
   .news-item { padding: 3px 0; } .news-item .muted { -webkit-line-clamp: 2; }
   .team-card { margin: 6px 0 2px; } .team-card-head { margin-bottom: 4px; }
@@ -1209,8 +1221,8 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 /* Phone fits that must come after the rules they override. */
 @media (max-width: 699px) {
   .profile-top { grid-template-columns: 1fr; }
-  .profile-bio { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 14px; }
-  .profile-bio > div { display: flex; align-items: baseline; gap: 5px; }
+  .profile-bio { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0; }
+  .profile-tabs { grid-auto-columns: auto; } .profile-tabs button { padding-inline: 2px; font-size: var(--fs-2xs); }
   .settings-modal { padding-inline: 10px; }
   .settings-modal .section-card { padding: 14px 12px; }
   .settings-close { margin-right: -2px; }
@@ -1247,8 +1259,9 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   .matchup.mobile .mu-who { pointer-events: none; } /* only the headshot opens the player card; the name area is just text */
   .home-import { padding-inline: 12px; }
   .home-import input { min-width: 0; flex: 1 1 100%; }
-  /* Wide tables (depth charts, game logs, box scores, settings lists) swipe sideways inside their box. */
-  :is(.settings-modal, .ap-sheet) table { display: block; max-width: 100%; overflow-x: auto; }
+  /* Wide tables (depth charts, game logs, box scores, settings lists) swipe sideways inside their box. Sideways only (auto hidden):
+     with overflow-x alone the browser also lets them scroll up and down, and a table a few px too tall traps the swipe. */
+  :is(.settings-modal, .ap-sheet) table { display: block; max-width: 100%; overflow: auto hidden; }
   .settings-modal label.inline { max-width: 100%; flex-wrap: wrap; }
   .settings-modal label.inline select { min-width: 0; max-width: 100%; }
   .activity-row { grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
@@ -1330,7 +1343,7 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 /* Players tab (after the draft): Players | Teams, filters, then a table that scrolls sideways on a phone. */
 .players-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
 .players-filters input[type="search"] { flex: 1 1 200px; max-width: 320px; }
-.players-scroll { overflow-x: auto; }
+.players-scroll { overflow: auto hidden; }
 .players-owner { white-space: nowrap; }
 .players-filters { flex-wrap: wrap; }
 .pl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

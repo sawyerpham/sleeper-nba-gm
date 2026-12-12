@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.history import career_id, connect, player_log, player_seasons, store
+from app.history import career, career_id, connect, depth_chart, player_log, player_seasons, store
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -56,3 +56,35 @@ def test_find_event_maps_old_team_codes_to_espns():
     assert find_event(fetch, "1996-11-01", "NJN") == "961101"
     assert find_event(fetch, "1996-11-01", "SEA", "CLE") == "961101"
     assert find_event(fetch, "1996-11-01", "SEA") is None
+
+
+def test_career_seasons_list_both_teams_of_a_trade_and_average_the_regular_season(tmp_path):
+    """One season, SEA then MIA: both teams in order, averages over the two regular-season games, not the playoff one."""
+    path = tmp_path / "history.db"
+    db = connect(path)
+    store(db, [_line("1996-97", "0029600001", date(1996, 11, 1), 10),
+               _line("1996-97", "0029600900", date(1997, 3, 1), 20).model_copy(update={"team_abbr": "MIA"}),
+               _line("1996-97", "0049600001", date(1997, 4, 24), 60).model_copy(update={"team_abbr": "MIA"})])
+    db.close()
+    (row,) = career(path, 7, ScoringSettings())
+    assert (row["season"], row["teams"], row["gp"], row["averages"]["pts"]) == ("1996-97", ["SEA", "MIA"], 2, 15.0)
+
+
+def test_a_past_depth_chart_lines_up_the_most_starts_and_always_shows_him(tmp_path):
+    """Five starters smallest to biggest, the backup guard behind a guard and the backup center behind the center; the
+    player whose card it is shows even when fifteen others played more. No names pulled yet: no chart."""
+    path = tmp_path / "history.db"
+    db = connect(path)
+    who = [(1, "C", 84, 80), (2, "G", 73, 80), (3, "F", 80, 80), (4, "G", 77, 80), (5, "F-C", 82, 80), (6, "G", 74, 0), (7, "C", 83, 0)]
+    who += [(i, "F", 80, 0) for i in range(8, 20)]
+    store(db, [_line("2010-11", f"00210{i:05d}", date(2010, 11, 1), 10).model_copy(
+        update={"player_id": i, "minutes": 40.0 - i, "ast": 8 if pos == "G" else 1, "reb": 25 if pos == "C" else 4}) for i, pos, _, _ in who])
+    assert depth_chart(path, "2010-11", "SEA", 19) == {}
+    db.executemany("INSERT INTO players VALUES (?, ?, ?, ?)", [(i, f"P {i}", pos, h) for i, pos, h, _ in who])
+    db.executemany("INSERT INTO starts VALUES ('2010-11', ?, ?)", [(i, n) for i, _, _, n in who])
+    db.commit()
+    db.close()
+    chart = {pos: [p["player_id"] for p in at] for pos, at in depth_chart(path, "2010-11", "SEA", 19).items()}
+    assert [at[0] for at in chart.values()] == [2, 4, 3, 5, 1]
+    assert 6 in chart["PG"] + chart["SG"] and 7 in chart["C"]
+    assert sum(map(len, chart.values())) == 15 and 19 in sum(chart.values(), [])
