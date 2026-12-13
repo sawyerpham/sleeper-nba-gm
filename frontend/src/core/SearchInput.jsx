@@ -7,12 +7,12 @@ export function ClearSearch({ input, onClear }) {
   return <button type="button" className="search-clear" aria-label="Clear search" onClick={() => { input.current?.focus(); dissolve(input.current, onClear); }}><Icon name="x" /></button>;
 }
 
-/** A search bar with its own clear button. onChange gets the text; the rest goes to the input. */
+/** A search bar with its own clear button; every one reads "Search", so say what it searches in aria-label. onChange gets the text; the rest goes to the input. */
 export default function SearchInput({ value, onChange, ...rest }) {
   const input = useRef(null);
   return (
     <span className="search-wrap search-box">
-      <input ref={input} type="search" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <input ref={input} type="search" placeholder="Search" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
       {value && <ClearSearch input={input} onClear={() => onChange("")} />}
     </span>
   );

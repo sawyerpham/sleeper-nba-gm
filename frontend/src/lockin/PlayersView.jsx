@@ -80,7 +80,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
         ))}
       </div>
       {view === "drafts" ? <NbaDrafts leagueId={leagueId} openPid={openPid} players={res.players} /> : <>
-      <TagBar filter={filter} placeholder={`Search ${isPlayers ? "players" : "teams"}, Enter to tag`} pickers={pickers} label={tagLabel} />
+      <TagBar filter={filter} searches={`Search ${isPlayers ? "players" : "teams"}, Enter to tag`} pickers={pickers} label={tagLabel} />
       {isPlayers ? (
           <div className="players-scroll">
             <StatTable className="wv-table">

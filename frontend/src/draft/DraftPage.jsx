@@ -209,7 +209,7 @@ export default function DraftPage({ leagueId, leagueName }) {
   const markDrafted = (
     <span className="mark-drafted">
       <span className="small muted">Mark drafted <kbd>/</kbd></span>
-      <PlayerSearch leagueId={leagueId} onSelect={(p) => (p.drafted_by ? setError(`${p.full_name} is already drafted by ${p.drafted_by}`) : setPick(p))} placeholder="type a name…" />
+      <PlayerSearch leagueId={leagueId} onSelect={(p) => (p.drafted_by ? setError(`${p.full_name} is already drafted by ${p.drafted_by}`) : setPick(p))} />
     </span>
   );
   const recordTarget = pick || (nominated && dismissed !== nominated.player_id ? { player_id: nominated.player_id, full_name: nominatedName } : null);
@@ -347,7 +347,7 @@ export default function DraftPage({ leagueId, leagueName }) {
               <button className={`small chip ${view2 === "nba" ? "on" : ""}`} onClick={() => setView2("nba")} data-testid="rank-view-nba">NBA Teams</button>
             </span>
             {view2 === "players" && <>
-            <SearchInput placeholder="Search players…" value={filter} onChange={setFilter} data-testid="rank-filter" />
+            <SearchInput aria-label="Search players" value={filter} onChange={setFilter} data-testid="rank-filter" />
             <span className="chips">
               <button className={`small chip ${posFilter === "" ? "on" : ""}`} onClick={() => setPosFilter("")}>All</button>
               {POSITIONS.map((p) => <button key={p} className={`small chip ${posClass(p)} ${posFilter === p ? "on" : ""}`} onClick={() => setPosFilter(posFilter === p ? "" : p)} data-testid={`pos-${p}`}>{p}</button>)}

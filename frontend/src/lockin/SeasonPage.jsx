@@ -788,7 +788,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
     <div className="news-col">
       <div className="panel news-filters" data-testid="news-filters">
         {mobile && <button type="button" onClick={() => setTeamsOpen(true)} data-testid="teams-report-open">Teams Report</button>}
-        <SearchInput placeholder="Search player, team, manager or note…" value={q} onChange={setQ} data-testid="news-search" />
+        <SearchInput aria-label="Search player, team, manager or note" value={q} onChange={setQ} data-testid="news-search" />
         <TeamPick value={nba} onChange={setNba} teams={nbaTeams} />
         {tab === "league" && <select value={mgr} onChange={(e) => setMgr(e.target.value)} data-testid="news-manager"><option value="">All managers</option>{managers.map((m) => <option key={m}>{m}</option>)}</select>}
         <label className="inline"><input type="checkbox" checked={inj} onChange={(e) => setInj(e.target.checked)} data-testid="news-injuries" /> Injuries only</label>

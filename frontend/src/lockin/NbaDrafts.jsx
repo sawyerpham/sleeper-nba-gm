@@ -17,7 +17,7 @@ const codeNow = (abbr, name) => TEAMS.find((t) => t.name === name || t.abbr === 
 const Tag = ({ abbr, name }) => { const code = codeNow(abbr, name); return code ? <TeamTag abbr={code} /> : abbr; };
 const STATS = [["gp", "GP"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
 // The classes whose college numbers are missing or cut short: ESPN's college seasons start at 2001-02.
-const collegeNote = (year) => (year < 2002 ? "No college stats this far back." : year < 2005 ? "College stats start with the 2001-02 season." : "");
+const collegeNote = (year) => (year < 2002 ? "No college stats this far back. Conferences are the colleges' 2001-02 ones." : year < 2005 ? "College stats start with the 2001-02 season." : "");
 
 /** The logo of a college (its dark-mode version on a dark page) or a country's flag, from ESPN's small-size image service. */
 function OriginLogo({ path, size = 44 }) {
@@ -31,7 +31,7 @@ function OriginLogo({ path, size = 44 }) {
 }
 
 const POS = ["PG", "SG", "SF", "PF", "C"];
-const KINDS = ["name", "pos", "team", "from"];   // tag groups, shown in this order
+const KINDS = ["name", "pos", "team", "from", "conf"];   // tag groups, shown in this order
 const fold = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();   // "doncic" finds Dončić
 /** The teams of a pick as tag values, today's code or the name of one that is gone: who drafted him and who he first played for. */
 const teamsOf = (p) => [codeNow(p.team, p.team_name) || p.team_name, p.first_team && (codeNow(p.first_team) || p.first_team)].filter(Boolean);
@@ -43,6 +43,7 @@ const TEST = {
   pos: (p, v) => p.pos.some((x) => x === v || (x.length === 1 && v.endsWith(x))),
   team: (p, v) => teamsOf(p).includes(v),
   from: (p, v) => p.school === v,
+  conf: (p, v) => p.conference === v,   // "other": a college outside Division I; null for a player who skipped college
 };
 
 /** A career (games, then per-game averages) with this season's games added. Either may be missing. */
@@ -71,16 +72,19 @@ export default function NbaDrafts({ leagueId, openPid, players }) {
   const picks = order(all.filter((p) => filter.fits(p, TEST)), (p, k) => ({ pick: p.pick, name: p.name, team: p.team_name, from: p.school || null })[k] ?? p[line]?.[k]);
   const rounds = !sort || sort.k === "pick";   // any other order mixes the rounds, so no dividers
   const uniq = (list) => [...new Set(list.filter(Boolean))].sort((a, b) => teamName(a).localeCompare(teamName(b)));
+  const conferences = uniq(all.map((p) => p.conference)), divisionOne = conferences.filter((c) => c !== "other");
   const logos = Object.fromEntries(all.map((p) => [p.school, p.logo]));
   const tagLabel = ({ kind, value }) => {
     if (kind === "pos") return <PosTag text={value} />;
+    if (kind === "conf") return value !== "other" ? value : Number(year || years[0]) < 2002 ? "Other colleges" : "Below Division I";
     if (kind === "team") return <>{TEAM_NAME[value] && <img className="pl-logo" src={teamLogo(value)} alt="" width={20} height={20} />}{teamName(value)}</>;
     return <>{logos[value] && <OriginLogo path={logos[value]} size={20} />}{value}</>;
   };
   return (
     <div data-testid="nba-drafts">
-      <TagBar filter={filter} placeholder="Name or college, Enter to tag" label={tagLabel}
-        pickers={[["pos", "Position", POS], ["team", "Team", uniq(all.flatMap(teamsOf))], ["from", "From", uniq(all.map((p) => p.school))]]} />
+      <TagBar filter={filter} searches="Search players or colleges, Enter to tag" label={tagLabel}
+        pickers={[["pos", "Position", POS], ["team", "Team", uniq(all.flatMap(teamsOf))], ["from", "From", uniq(all.map((p) => p.school))],
+          ...(conferences.length ? [["conf", "College conference", [{ head: "Division I", group: divisionOne }, ...divisionOne, ...conferences.filter((c) => c === "other")]]] : [])]} />
       {years.length > 0 && (
         <div className="log-head">
           <select className="log-season" value={year || years[0]} onChange={(e) => setYear(e.target.value)} aria-label="Draft class" data-testid="draft-year">

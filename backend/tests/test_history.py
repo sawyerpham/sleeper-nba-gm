@@ -91,7 +91,7 @@ def test_a_past_depth_chart_lines_up_the_most_starts_and_always_shows_him(tmp_pa
 
 
 def test_a_draft_class_names_the_first_team_only_when_another_one_picked_him(tmp_path):
-    """Pick 1 debuted for the team that moved and was renamed (same team id): nothing. Pick 2 was traded before his debut.
+    """Conferences: the nearest known season's, "other" outside Division I, None without a college. Pick 1 debuted for the team that moved and was renamed (same team id): nothing. Pick 2 was traded before his debut.
     Pick 3 has no game yet: his team now. The newest class is the default; a draft before the stored games says nothing."""
     path = tmp_path / "history.db"
     assert draft_class(path)["picks"] == []
@@ -100,6 +100,7 @@ def test_a_draft_class_names_the_first_team_only_when_another_one_picked_him(tmp
     db.executemany("INSERT INTO drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
         (1997, 2, 1, 8, "B", "SEA", 60, "Seattle SuperSonics", "Duke"), (1997, 1, 1, 7, "A", "OKC", 60, "Oklahoma City Thunder", "Kansas"),
         (1997, 31, 2, 9, "C", "MIA", 48, "Miami Heat", "Real Madrid (Spain)"), (1990, 1, 1, 8, "B", "SEA", 60, "Seattle SuperSonics", "Duke")])
+    db.executemany("INSERT INTO conferences VALUES (?, ?, ?)", [(2002, "150", "ACC"), (2003, "150", "SEC")])
     store(db, [_line("1997-98", "1", date(1997, 11, 1), 10),
                _line("1997-98", "1", date(1997, 11, 1), 10).model_copy(update={"player_id": 8, "team_abbr": "MIA"}),
                _line("1998-99", "2", date(1999, 2, 5), 10).model_copy(update={"player_id": 8})])
@@ -108,6 +109,7 @@ def test_a_draft_class_names_the_first_team_only_when_another_one_picked_him(tmp
     assert (newest["years"], newest["year"]) == ([1997, 1990], 1997)
     assert [(p["pick"], p["round"], p["first_team"]) for p in newest["picks"]] == [(1, 1, None), (2, 1, "MIA"), (31, 2, "SEA")]
     assert [p["first_team"] for p in draft_class(path, 1990)["picks"]] == [None]
+    assert [p["conference"] for p in newest["picks"]] == ["other", "ACC", None]
 
 
 def test_college_averages_come_from_the_season_rows_not_espns_doubled_career_line():

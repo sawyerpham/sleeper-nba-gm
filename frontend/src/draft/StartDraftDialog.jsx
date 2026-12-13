@@ -127,8 +127,7 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
                   </td>
                   <td>
                     {r.player_name ? <strong data-testid={`keeper-player-${i}`}>{r.player_name} </strong> : null}
-                    <PlayerSearch leagueId={leagueId} onSelect={(p) => { update(i, { player_id: p.player_id, player_name: p.full_name }); focus(`keeper-last-${i}`); }}
-                      placeholder={r.player_name ? "change…" : "find player…"} testId={`keeper-search-${i}`} />
+                    <PlayerSearch leagueId={leagueId} onSelect={(p) => { update(i, { player_id: p.player_id, player_name: p.full_name }); focus(`keeper-last-${i}`); }} testId={`keeper-search-${i}`} />
                   </td>
                   <td>
                     <input type="number" min="0" value={r.last_price} placeholder="e.g. 17" onChange={(e) => update(i, { last_price: e.target.value })} data-testid={`keeper-last-${i}`}

@@ -9,7 +9,7 @@ and height (`playerindex`, one call) and his starts each season (`leaguedashplay
 HTTP client on big endpoints while curl with browser headers (Accept-Encoding with br included) answers at once, so the
 pull shells out to curl. Run it on a PC and copy history.db to the server's data folder: stats.nba.com often blocks
 cloud IPs. Every NBA draft since 1966 (`drafthistory`, one call) is stored with them, for Research's NBA Drafts tab, with each
-pick's NBA career averages and, from ESPN, his position and college averages."""
+pick's NBA career averages and, from ESPN, his position, college averages and his college's conference that season."""
 
 from __future__ import annotations
 
@@ -42,6 +42,10 @@ AVERAGES = ("gp", "min", "pts", "reb", "ast", "stl", "blk", "tpm", "tpa", "to") 
 COUNTED_SINCE = {"stl": 1973, "blk": 1973, "to": 1977, "tpm": 1979, "tpa": 1979}   # the season the NBA started counting each
 ESPN = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/{}/draft/rounds"
 ESPN_COLLEGE = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/mens-college-basketball/athletes/{}/stats"
+ESPN_CONFERENCES = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/{}/types/2/groups/50/children?limit=100"   # 50 = Division I
+# ESPN's short names that fans wouldn't know, or that are newer than the seasons stored.
+CONFERENCE_NAMES = {"UAC": "WAC", "Metro": "MAAC", "A10": "Atlantic 10", "Am. East": "America East", "Indep.": "Independent"}
+NO_EARLY_MEMBERS = ("Big South", "OVC", "Southland")   # conferences whose first seasons ESPN lists without members
 SEASON_TYPES = (("Regular Season", "002"), ("PlayIn", "005"), ("Playoffs", "004"))  # stats.nba.com name, game id prefix
 STAGES = {"005": "PI", "004": "PO"}
 DB_NAME = "history.db"
@@ -71,6 +75,7 @@ def connect(path: Path) -> sqlite3.Connection:
     stats = ", ".join(f'"{k}"' for k in AVERAGES)
     db.execute(f"CREATE TABLE IF NOT EXISTS careers (player_id INTEGER PRIMARY KEY, {stats})")
     db.execute(f"CREATE TABLE IF NOT EXISTS college (year INTEGER, pick INTEGER, position, {stats}, PRIMARY KEY (year, pick))")
+    db.execute("CREATE TABLE IF NOT EXISTS conferences (year INTEGER, college TEXT, conference, PRIMARY KEY (year, college))")
     return db
 
 
@@ -198,6 +203,28 @@ def fetch_college(year: int, names: dict[str, int]) -> list[tuple]:
     return out
 
 
+def fetch_conferences(year: int) -> list[tuple]:
+    """(year, ESPN college id, conference) of every Division I college in the season that ended in `year`."""
+    def one(ref: str) -> list[tuple]:
+        """One conference's colleges."""
+        conference = _espn(ref)
+        teams = _espn(conference["teams"]["$ref"] + "&limit=100").get("items") or []
+        return [(year, re.search(r"/teams/(\d+)", t["$ref"])[1], CONFERENCE_NAMES.get(conference["shortName"], conference["shortName"])) for t in teams]
+
+    with ThreadPoolExecutor(4) as pool:
+        return [row for rows in pool.map(one, (r["$ref"] for r in _espn(ESPN_CONFERENCES.format(year)).get("items") or [])) for row in rows]
+
+
+def fill_conferences(db: sqlite3.Connection) -> None:
+    """Give the seasons ESPN has no members for (NO_EARLY_MEMBERS) the conference's first known ones, but for colleges that
+    were in another conference then."""
+    for name in NO_EARLY_MEMBERS:
+        db.execute("""INSERT OR IGNORE INTO conferences SELECT y.year, c.college, c.conference FROM conferences c,
+                        (SELECT DISTINCT year FROM conferences) y, (SELECT MIN(year) first FROM conferences WHERE conference = ?) k
+                      WHERE c.conference = ? AND c.year = k.first AND y.year < k.first""", (name, name))
+    db.commit()
+
+
 def store(db: sqlite3.Connection, lines: list[GameLine]) -> None:
     """Write game lines (a re-pulled season replaces its rows)."""
     db.executemany(f"INSERT OR REPLACE INTO games VALUES ({', '.join('?' * len(FIELDS))})",
@@ -302,7 +329,8 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
     """One NBA draft (the newest by default) in pick order, and the years there are. first_team: the team he first played for
     when that isn't the one that picked him (a move or a new name is the same team); before his first stored game it is his
     team now (teams_now). Known from the 1996 draft on, where the stored games start. career and college: AVERAGES, None
-    without games; career runs through the season `through`."""
+    without games; career runs through the season `through`. conference: his college's that season (before FIRST_COLLEGE its
+    first known one), "other" for a college that wasn't in Division I, None for a player who didn't come from a college."""
     if not path.exists():
         return {"years": [], "year": year, "through": None, "picks": []}
     with closing(connect(path)) as db:
@@ -311,6 +339,8 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
         franchise = dict(db.execute("SELECT DISTINCT team, team_id FROM drafts"))
         rows = db.execute("SELECT pick, round, player_id, name, team, team_name, school FROM drafts WHERE year = ? ORDER BY pick", (year,)).fetchall()
         picks = [dict(zip(("pick", "round", "player_id", "name", "team", "team_name", "school"), row)) for row in rows]
+        season = db.execute("SELECT year FROM conferences ORDER BY ABS(year - ?) LIMIT 1", (year,)).fetchone()
+        conferences = dict(db.execute("SELECT college, conference FROM conferences WHERE year = ?", season or (0,)))
         for p in picks:
             first = None
             if year >= season_start_year(FIRST_SEASON):
@@ -319,7 +349,9 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
             p["first_team"] = first if first and franchise.get(first) != franchise[p["team"]] else None
             espn, *college = (db.execute("SELECT * FROM college WHERE year = ? AND pick = ?", (year, p["pick"])).fetchone() or (None,) * 3)[2:]
             p["college"] = _averages(college)
+            attended = p["school"] in ORIGINS["schools"]
             p["school"], p["logo"] = origin(p["school"])
+            p["conference"] = conferences.get((p["logo"] or "").split("/")[-1], "other") if attended and conferences and not (p["logo"] or "").startswith("countries") else None
             p["career"] = _averages((db.execute("SELECT * FROM careers WHERE player_id = ?", (p["player_id"],)).fetchone() or (None,))[1:])
             listed, height = db.execute("SELECT position, height FROM players WHERE player_id = ?", (p["player_id"],)).fetchone() or (None, None)
             p["position"] = drafted_position(listed, espn, height, p["career"])
@@ -398,6 +430,13 @@ def main() -> None:
             db.executemany(f"INSERT OR REPLACE INTO college VALUES ({', '.join('?' * (len(AVERAGES) + 3))})", rows)
             db.commit()
             print(f"{year} draft: {sum(r[3] is not None for r in rows)} of {len(rows)} with college stats", flush=True)
+    have = {y for (y,) in db.execute("SELECT DISTINCT year FROM conferences")}
+    for (year,) in db.execute("SELECT DISTINCT year FROM drafts WHERE year >= ? ORDER BY year", (FIRST_COLLEGE,)).fetchall():
+        if a.force or year not in have:
+            db.executemany("INSERT OR REPLACE INTO conferences VALUES (?, ?, ?)", fetch_conferences(year))
+            db.commit()
+            print(f"{year} conferences", flush=True)
+    fill_conferences(db)
     print(f"{a.db}: {db.execute('SELECT COUNT(*) FROM games').fetchone()[0]} games, {a.db.stat().st_size // 1024} KB")
 
 

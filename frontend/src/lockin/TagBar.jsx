@@ -60,15 +60,15 @@ export function useTags(kinds) {
   return { q, setQ, tags, setTags, of, grouped, fits };
 }
 
-/** A search bar (Enter keeps the text as a tag), a menu per tag kind and the chosen tags, each removed by a tap. filter: from useTags;
+/** A search bar (Enter keeps the text as a tag), a menu per tag kind and the chosen tags, each removed by a tap. filter: from useTags; searches: what the search looks through, read out by screen readers;
  *  pickers: [kind, title, values]; label: ({kind, value}) => what a tag shows. */
-export default function TagBar({ filter, placeholder, pickers, label }) {
+export default function TagBar({ filter, searches, pickers, label }) {
   const { q, setQ, tags, setTags, grouped } = filter;
   const has = (kind, value) => tags.some((t) => t.kind === kind && t.value === value);
   const add = (kind, value) => { if (!has(kind, value)) setTags([...tags, { kind, value }]); };
   return (
     <div className="wv-head players-filters">
-      <SearchInput placeholder={placeholder} value={q} onChange={setQ} aria-label="Search players"
+      <SearchInput value={q} onChange={setQ} aria-label={searches}
         onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { add("name", q.trim()); setQ(""); } }} data-testid="players-search" />
       {pickers.map(([kind, title, values]) => (
         <Picker key={kind} title={title} values={values} label={(value) => label({ kind, value })} has={(v) => has(kind, v)} testid={`players-add-${kind}`}

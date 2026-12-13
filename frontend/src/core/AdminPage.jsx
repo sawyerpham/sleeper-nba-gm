@@ -64,7 +64,7 @@ function UserSearch({ telegram, exclude = [], onPick, label, testid }) {
   const pick = (u) => { onPick(u); setQ(""); };
   return (
     <div className="ap-admin-search">
-      <SearchInput value={q} placeholder={label} aria-label={label} maxLength={100} data-testid={testid}
+      <SearchInput value={q} aria-label={label} maxLength={100} data-testid={testid}
         onChange={setQ} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits?.length) pick(hits[0]); } }} />
       {hits && (
         <ul>{hits.length ? hits.map((u) => (

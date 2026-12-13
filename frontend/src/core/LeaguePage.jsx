@@ -180,7 +180,7 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
               </td>
               <td>
                 {r.player_name || <em className="muted">pick a player</em>} <span className="muted small">#{r.player_id || "?"}</span>
-                <PlayerSearch onSelect={(p) => update(i, { player_id: p.player_id, player_name: p.full_name })} placeholder="find…" testId={`keeper-history-search-${i}`} />
+                <PlayerSearch onSelect={(p) => update(i, { player_id: p.player_id, player_name: p.full_name })} testId={`keeper-history-search-${i}`} />
               </td>
               <td>
                 <select value={r.cost.type} onChange={(e) => update(i, { cost: { ...r.cost, type: e.target.value } })}>

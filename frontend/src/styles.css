@@ -1384,7 +1384,7 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
   /* Phone: search on its own line, the menus two a line under it, a menu opens the bar's full width under it. */
   .players-filters { position: relative; gap: 6px; }
   .players-filters .search-box { flex: 1 1 100%; max-width: none; }
-  .players-filters .pl-pick { position: static; flex: 1 1 calc(50% - 6px); min-width: 0; }
+  .players-filters .pl-pick { position: static; flex: 1 1 calc(50% - 6px); min-width: max-content; }
   .players-filters .pl-pick-btn { width: 100%; justify-content: center; padding-inline: 6px; min-height: 40px; white-space: nowrap; }
   .players-filters .pl-menu { left: 0; right: 0; top: calc(100% + 4px); max-height: 55svh; }
   :root[data-theme] .pl-menu button { min-height: 44px; }

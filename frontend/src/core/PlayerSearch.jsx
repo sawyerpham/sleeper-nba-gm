@@ -25,7 +25,7 @@ const slim = ({ roster_id, user, name, abbr, player_id, sleeper_id, full_name, t
 
 /** Search box over players, plus NBA teams (with onSelectTeam) and the league's managers (managers = data.teams, with onSelectManager).
     recent: a magnifying glass in the box, and while nothing is typed the last RECENT_MAX results opened (per league, in this browser). */
-export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, managers, onSelectManager, placeholder = "Search player…", testId = "search-input", autoFocus = false, recent = false }) {
+export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, managers, onSelectManager, testId = "search-input", autoFocus = false, recent = false }) {
   const [past, setPast] = useState(() => (recent ? readRecent()[leagueId] || [] : []));
   useEffect(() => { if (recent) setPast(readRecent()[leagueId] || []); }, [recent, leagueId]);
   const savePast = (rows) => {
@@ -96,8 +96,8 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
         ref={input}
         type="text"
         value={q}
-        placeholder={placeholder}
-        aria-label={recent ? "Search players, teams and managers" : undefined}
+        placeholder="Search"
+        aria-label={recent ? "Search players, teams and managers" : "Search players"}
         autoComplete="off"
         autoFocus={autoFocus}
         data-testid={testId}
