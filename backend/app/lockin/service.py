@@ -249,6 +249,28 @@ def actual_fp(stats: dict, scoring) -> float:
     return score_game(line, scoring).fpts
 
 
+_LINE = ("sp", *STAT_KEYS.values())
+_scored: dict[str, dict[tuple, float]] = {}   # scoring rules (hash) -> stat line -> FP, shared by every league with those rules
+SCORED_MAX = 100_000   # a season is ~30,000 lines a set of rules, plus those a live game passes through
+
+
+def scorer(scoring) -> Callable[[dict], float]:
+    """actual_fp for many stat lines: each is scored once and remembered, so a season's finished games aren't scored again
+    on every page. Keyed by the numbers themselves: a stat correction or a rule change is a new line, never a stale one."""
+    known = _scored.setdefault(scoring.scoring_hash(), {})
+
+    def fp(stats: dict) -> float:
+        """The line's FP, from memory when it was scored before."""
+        line = tuple([stats.get(k) for k in _LINE])
+        got = known.get(line)
+        if got is None:
+            if len(known) >= SCORED_MAX:
+                known.clear()
+            got = known[line] = actual_fp(stats, scoring)
+        return got
+    return fp
+
+
 def week_dates(schedule: list[dict]) -> dict[int, list[str]]:
     """The dates of each fantasy week (week number -> game dates) from the schedule."""
     out: dict[int, set[str]] = {}
@@ -655,7 +677,8 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
     week = week or current_week(week_dates(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []), today)
     rows = [e for e in fetch(f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular", LIVE_TTL) or []
             if not str(e["player_id"]).startswith("TEAM_") and ((e.get("stats") or {}).get("sp") or (e.get("stats") or {}).get("gp"))]
-    top = sorted(((actual_fp(e["stats"], lg.scoring), e) for e in rows), key=lambda x: -x[0])[:n]
+    score = scorer(lg.scoring)
+    top = sorted(((score(e["stats"]), e) for e in rows), key=lambda x: -x[0])[:n]
     by_sid = {r.sleeper_id: r for r in session.players.values() if r.sleeper_id}
     out = []
     for f, e in top:
@@ -1533,12 +1556,13 @@ def season_averages(rows: list[dict], sids: set[str], done: set[str], scoring) -
     """Per-game averages over his finished games (done: the schedule's complete game ids; a game in progress would
     count its first half as a whole game) from Sleeper's per-game rows: FP in the league's scoring and AVG_STATS."""
     sums: dict[str, dict] = {}
+    score = scorer(scoring)
     for e in rows:
         sid, st = str(e.get("player_id")), e.get("stats") or {}
         if sid in sids and st.get("sp") and e.get("game_id") in done:
             s = sums.setdefault(sid, dict.fromkeys(("gp", "fp", "min") + AVG_STATS, 0.0))
             s["gp"] += 1
-            s["fp"] += actual_fp(st, scoring)
+            s["fp"] += score(st)
             s["min"] += float(st.get("sp") or 0) / 60
             for k in AVG_STATS:
                 s[k] += float(st.get(k) or 0)
@@ -1578,6 +1602,7 @@ def nba_team_stats(rows: list[dict], schedule: list[dict], done: set[str], scori
     allows (Sleeper's TEAM_ rows), the fantasy points per game its players score and its opponents' players score against
     it (player rows, league scoring), and its games this fantasy week."""
     box: dict[str, dict] = {}
+    score = scorer(scoring)
     for e in rows:
         sid, st, g = str(e.get("player_id", "")), e.get("stats") or {}, e.get("game_id")
         if g not in done or not e.get("team") or not e.get("opponent"):
@@ -1590,7 +1615,7 @@ def nba_team_stats(rows: list[dict], schedule: list[dict], done: set[str], scori
                 mine[k] += float(st.get(k) or 0)
             them["pts_allowed"] += float(st.get("pts") or 0)
         elif st.get("sp"):
-            fp = actual_fp(st, scoring)
+            fp = score(st)
             mine["fp"] += fp
             them["fp_allowed"] += fp
     record: dict[str, list[int]] = {}
@@ -1651,10 +1676,11 @@ def form(rows: list[dict], done: set, scoring, today: date) -> dict[str, dict]:
     he didn't play then), from Sleeper's box scores of finished games."""
     week, month = (today - timedelta(days=7)).isoformat(), (today - timedelta(days=28)).isoformat()
     games: dict[str, tuple[list, list]] = {}
+    score = scorer(scoring)
     for e in rows:
         st = e.get("stats") or {}
         if st.get("sp") and e.get("game_id") in done and e["date"] >= month:
-            games.setdefault(str(e["player_id"]), ([], []))[e["date"] < week].append((st["sp"] / 60, actual_fp(st, scoring)))
+            games.setdefault(str(e["player_id"]), ([], []))[e["date"] < week].append((st["sp"] / 60, score(st)))
     avg = lambda gs: {"min": round(sum(m for m, _ in gs) / len(gs)), "fp": round(sum(f for _, f in gs) / len(gs), 1), "gp": len(gs)} if gs else None
     return {sid: {**avg(new), "was": avg(old)} for sid, (new, old) in games.items() if new}
 

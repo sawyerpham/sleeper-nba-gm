@@ -806,6 +806,21 @@ def test_players_tab_lists_who_has_whom_with_season_averages(fixture_world):
     assert got["888"]["owner"] is None and got["888"]["season"]["min"] == 30.0 and got["888"]["season"]["pts"] == 20.0
 
 
+def test_scorer_remembers_lines_but_never_a_stale_one(fixture_world, monkeypatch):
+    """The same FP as actual_fp, scored once; a corrected stat or other scoring rules are scored afresh."""
+    from app.lockin import service
+
+    scoring, line = make_session(fixture_world).league.scoring, {"sp": 1800, "pts": 31, "reb": 10, "ast": 4}
+    calls = []
+    monkeypatch.setattr(service, "_scored", {})
+    monkeypatch.setattr(service, "actual_fp", lambda st, sc: calls.append(1) or actual_fp(st, sc))
+    assert service.scorer(scoring)(line) == service.scorer(scoring)(dict(line)) == actual_fp(line, scoring) and len(calls) == 1
+    fixed = {**line, "reb": 9}
+    assert service.scorer(scoring)(fixed) == actual_fp(fixed, scoring) != actual_fp(line, scoring)
+    other = scoring.model_copy(update={"base": scoring.base.model_copy(update={"pts": scoring.base.pts + 1})})
+    assert service.scorer(other)(line) == actual_fp(line, other) != actual_fp(line, scoring)
+
+
 def test_nba_team_table_counts_finished_games_from_both_sides(fixture_world):
     """A team's own box score and fantasy points, what its opponent scored against it, and W-L from the schedule."""
     from app.lockin.service import nba_team_stats
