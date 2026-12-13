@@ -12,15 +12,18 @@ html:root[data-theme="apple"] {
   --hover: rgba(120, 120, 128, 0.10); --selected: rgba(0, 122, 255, 0.12); --badge: rgba(120, 120, 128, 0.14); --badge-text: #3a3a3c; --progress: rgba(120, 120, 128, 0.2);
   --text: #1d1d1f; --muted: #5f5f66;
   --primary: #007aff; --accent2: #af52de; --info-t: #0062cc; --primary-soft: rgba(0, 122, 255, 0.12); --on-primary: #fff;
-  --ok: #248a3d; --danger: #d70015; --error: #d70015; --live: #ff3b30; --q: #c93400;
-  --good: rgba(52, 199, 89, 0.16); --good-t: #1d7a34; --even: rgba(255, 149, 0, 0.16); --even-t: #a05a00; --bad: rgba(255, 59, 48, 0.14); --bad-t: #c4160a; --warn: rgba(255, 59, 48, 0.14); --warn-t: #c4160a;
+  --ok: #248a3d; --danger: hsl(3 100% 42%); --error: hsl(3 100% 42%); --live: #ff3b30; --q: hsl(35 100% 31%);
+  --good: rgba(52, 199, 89, 0.16); --good-t: #1d7a34; --even: rgba(255, 149, 0, 0.16); --even-t: #a05a00; --bad: rgba(255, 59, 48, 0.14); --bad-t: hsl(3 90% 40%); --warn: rgba(255, 59, 48, 0.14); --warn-t: hsl(3 90% 40%);
   --sleeper: rgba(90, 200, 250, 0.2); --sleeper-t: #00608a; --manual: rgba(255, 149, 0, 0.16); --manual-t: #a05a00; --user-card: rgba(52, 199, 89, 0.07); --user-b: rgba(52, 199, 89, 0.45);
   --pos-PG: #ff2d55; --pos-SG: #ff9500; --pos-SF: #30b0c7; --pos-PF: #007aff; --pos-C: #af52de;
   --rank-0: #248a3d; --rank-1: #34c759; --rank-2: #a2c51b; --rank-3: #ffcc00; --rank-4: #ff9f0a; --rank-5: #ff6b5e; --rank-6: #ff3b30;
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif; --font-num: var(--font-display);
-  --radius: 4px; --glass: blur(28px) saturate(180%); --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.05);
-  --ap-bg: radial-gradient(60vw 50vh at 8% 0%, rgba(10, 132, 255, 0.16), transparent 70%), radial-gradient(55vw 55vh at 100% 15%, rgba(191, 90, 242, 0.13), transparent 70%), radial-gradient(60vw 50vh at 60% 110%, rgba(52, 199, 89, 0.12), transparent 70%);
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif; --font-num: var(--font-display); --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 4px; --glass: blur(28px) saturate(180%); --stripe: color-mix(in srgb, var(--text) 3.5%, transparent);
+  --logo: linear-gradient(160deg, hsl(28 100% 56%), hsl(28 100% 55.2%) 19%, hsl(28 100% 53%) 34%, hsl(28 100% 50%) 50%, hsl(28 100% 47%) 66%, hsl(28 100% 44.8%) 81%, hsl(28 100% 44%)); /* eased stops, one hue */
+  --shadow: 0 1px 2px hsl(240 40% 4% / 0.04), 0 6px 20px hsl(240 40% 4% / 0.05);
+  --glow: color-mix(in srgb, var(--primary) 15%, transparent) 0%, color-mix(in srgb, var(--primary) 14.2%, transparent) 12%, color-mix(in srgb, var(--primary) 12.0%, transparent) 24%, color-mix(in srgb, var(--primary) 8.7%, transparent) 35%, color-mix(in srgb, var(--primary) 5.2%, transparent) 46%, color-mix(in srgb, var(--primary) 2.1%, transparent) 57%, color-mix(in srgb, var(--primary) 0.6%, transparent) 64%, transparent 70%;
+  --ap-bg: radial-gradient(60vw 50svh at 8% 0%, var(--glow)), radial-gradient(55vw 55svh at 100% 100%, var(--glow));
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -29,13 +32,14 @@ html:root[data-theme="apple"] {
     --border: rgba(255, 255, 255, 0.12); --border-inner: rgba(255, 255, 255, 0.07); --input-bg: rgba(120, 120, 128, 0.24); --input-border: rgba(255, 255, 255, 0.14);
     --hover: rgba(255, 255, 255, 0.07); --selected: rgba(10, 132, 255, 0.22); --badge: rgba(255, 255, 255, 0.12); --badge-text: #e5e5ea; --progress: rgba(255, 255, 255, 0.16);
     --text: #f5f5f7; --muted: #98989f;
-    --primary: #0a84ff; --accent2: #bf5af2; --info-t: #64a8ff; --primary-soft: rgba(10, 132, 255, 0.2);
+    --primary: #0a84ff; --accent2: #bf5af2; --info-t: hsl(210 100% 70%); --primary-soft: rgba(10, 132, 255, 0.2);
     --ok: #30d158; --danger: #ff453a; --error: #ff453a; --live: #ff453a; --q: #ffd60a;
-    --good: rgba(48, 209, 88, 0.18); --good-t: #5ee27f; --even: rgba(255, 214, 10, 0.16); --even-t: #ffd60a; --bad: rgba(255, 69, 58, 0.18); --bad-t: #ff8a80; --warn: rgba(255, 69, 58, 0.18); --warn-t: #ff8a80;
+    --good: rgba(48, 209, 88, 0.18); --good-t: #5ee27f; --even: rgba(255, 214, 10, 0.16); --even-t: #ffd60a; --bad: rgba(255, 69, 58, 0.18); --bad-t: hsl(3 100% 75%); --warn: rgba(255, 69, 58, 0.18); --warn-t: hsl(3 100% 75%);
     --sleeper: rgba(100, 210, 255, 0.18); --sleeper-t: #7bdcff; --manual: rgba(255, 214, 10, 0.16); --manual-t: #ffd60a; --user-card: rgba(48, 209, 88, 0.08); --user-b: rgba(48, 209, 88, 0.4);
     --pos-PG: #ff375f; --pos-SG: #ff9f0a; --pos-SF: #40c8e0; --pos-PF: #64a8ff; --pos-C: #da8fff;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --ap-bg: radial-gradient(60vw 50vh at 8% 0%, rgba(10, 132, 255, 0.22), transparent 70%), radial-gradient(55vw 55vh at 100% 15%, rgba(191, 90, 242, 0.18), transparent 70%), radial-gradient(60vw 50vh at 60% 110%, rgba(48, 209, 88, 0.12), transparent 70%);
+    --shadow: 0 1px 2px hsl(240 40% 4% / 0.4), 0 8px 24px hsl(240 40% 4% / 0.35);
+    --glow: color-mix(in srgb, var(--primary) 21%, transparent) 0%, color-mix(in srgb, var(--primary) 19.9%, transparent) 12%, color-mix(in srgb, var(--primary) 16.8%, transparent) 24%, color-mix(in srgb, var(--primary) 12.2%, transparent) 35%, color-mix(in srgb, var(--primary) 7.3%, transparent) 46%, color-mix(in srgb, var(--primary) 2.9%, transparent) 57%, color-mix(in srgb, var(--primary) 0.8%, transparent) 64%, transparent 70%;
+  --ap-bg: radial-gradient(60vw 50svh at 8% 0%, var(--glow)), radial-gradient(55vw 55svh at 100% 100%, var(--glow));
     color-scheme: dark;
   }
 }
@@ -47,7 +51,7 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] :is(h2, h3, strong) { letter-spacing: -0.02em; }
 :root[data-theme="apple"] :is(.panel h3, .panel h2, .guide-head h3, .wv-head h3, .news-teams h3, .dg-side h3):not(.tp-name, :has(img, .headshot)) { font-weight: 700; }
 :root[data-theme="apple"] :is(.bid-label, .sp-head, th) { text-transform: none; letter-spacing: 0; font-weight: 600; }
-:root[data-theme="apple"] th { background: transparent; backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
+:root[data-theme="apple"] th { background: var(--panel-solid); }   /* solid: rows scroll under a sticky header */
 :root[data-theme="apple"] .panel { border-color: var(--border-inner); }
 :root[data-theme="apple"] :is(.room-card:not(.user, .next), .dg-rank > .block-bar) { border-color: var(--border-inner); }
 :root[data-theme="apple"] button { border-radius: 4px; border-color: transparent; background: var(--panel-2); font-weight: 500; transition: background 0.15s, transform 0.1s; }
@@ -58,15 +62,15 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] button.ghost { background: transparent; }
 :root[data-theme="apple"] button.small { border-radius: 4px; }
 :root[data-theme="apple"] button.small:not(.icon-btn, :has(> svg:only-child)) { padding: 4px 12px; }
-:root[data-theme="apple"] button:focus-visible, :root[data-theme="apple"] :is(input, select, textarea):focus { outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 35%, transparent); border-color: var(--primary); }
+:root[data-theme="apple"] :is(input, select, textarea):focus { border-color: var(--primary); }
 :root[data-theme="apple"] :is(input, select, textarea) { border-radius: 4px; border-color: var(--border-inner); }
 :root[data-theme="apple"] header.top { background: var(--header); border-bottom: 1px solid var(--border); }
 :root[data-theme="apple"] header.top nav { background: var(--panel-2); border-radius: 4px; }
 :root[data-theme="apple"] header.top nav button { border-radius: 4px; background: transparent; }
-:root[data-theme="apple"] header.top nav button.active { background: var(--panel-solid); color: var(--c); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+:root[data-theme="apple"] header.top nav button.active { background: var(--panel-solid); color: var(--c); box-shadow: 0 1px 3px hsl(240 40% 4% / 0.14); }
 :root[data-theme="apple"] .profile-tabs { background: var(--panel-2); border-radius: 4px; padding: 2px; }
 :root[data-theme="apple"] .profile-tabs button { border-radius: 4px; background: transparent; }
-:root[data-theme="apple"] .profile-tabs button.active { background: var(--panel-solid); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+:root[data-theme="apple"] .profile-tabs button.active { background: var(--panel-solid); color: var(--text); box-shadow: 0 1px 3px hsl(240 40% 4% / 0.16); }
 :root[data-theme="apple"] .matchup .mu-team { background: var(--panel-solid); border: 1px solid var(--border-inner); box-shadow: var(--shadow); }
 :root[data-theme="apple"] .matchup .mu-team:not(.right) { border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); }
 :root[data-theme="apple"] :is(.mu-card, .sec, .guide-card, .sp-game, .timeline, .tl-next, .game-chip, .sp-stat) { border-radius: 4px; border-color: var(--border-inner); }
@@ -75,16 +79,14 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] .panel.matchup { background: var(--panel); }
 :root[data-theme="apple"] .game-chip.today { background: var(--primary-soft); border-color: transparent; }
 :root[data-theme="apple"] .game-chip.sits { border: 1px dashed var(--muted); }
-:root[data-theme="apple"] .modal-backdrop { background: rgba(0, 0, 0, 0.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-:root[data-theme="apple"] .modal { background: var(--panel); border-radius: 4px; border-color: var(--border-inner); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3); }
-:root[data-theme="apple"] .log-box.even { background: #ffd60a; }
-:root[data-theme="apple"] .log-box.down { background: #ff6b5e; }
+:root[data-theme="apple"] .modal-backdrop { background: hsl(240 40% 4% / 0.6); }
+:root[data-theme="apple"] .modal { background: var(--panel-solid); border-radius: 4px; border-color: var(--border-inner); box-shadow: none; }
+:root[data-theme="apple"] .log-box.even { background: hsl(50 100% 52%); }
+:root[data-theme="apple"] .log-box.down { background: hsl(3 100% 68%); }
 .wv-table tbody { counter-reset: claim; }
 .wv-table tbody tr { counter-increment: claim; }
 .wv-table tbody td:first-child .wv-player::before { content: counter(claim); flex: none; min-width: 1.4em; text-align: center; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
-:root[data-theme="apple"] :is(.st-table, .wv-table) thead th { background: transparent; border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
-:root[data-theme="apple"] :is(.st-row td, .wv-table tbody td) { border-bottom: 1px solid var(--border-inner); }
-:root[data-theme="apple"] :is(.st-row:last-child td, .wv-table tbody tr:last-child td) { border-bottom: 0; }
+:root[data-theme="apple"] :is(.st-table, .wv-table) thead th { border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
 :root[data-theme="apple"] .st-rank b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--panel-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
 :root[data-theme="apple"] .st-1 .st-rank b { background: #ffcc00; color: #5c4400; }
 :root[data-theme="apple"] .st-2 .st-rank b { background: #c7c7cc; color: #3a3a3c; }
@@ -98,19 +100,18 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] .wv-drop { border-radius: 4px; }
 :root[data-theme="apple"] :is(.wv-meter, .wv-bar) { height: 6px; border-radius: 4px; }
 :root[data-theme="apple"] .wv-bar > span { border-radius: 4px; background: var(--ok); }
-:root[data-theme="apple"] .tr-team { border-bottom: 1px solid var(--border-inner); border-radius: 4px; padding: 9px 8px; }
+:root[data-theme="apple"] .tr-team { border-radius: 4px; padding: 9px 8px; }
 :root[data-theme="apple"] .tr-counts span { padding: 1px 9px; border-radius: 4px; }
 :root[data-theme="apple"] .tr-counts .health-out { background: var(--bad); }
 :root[data-theme="apple"] .tr-counts .health-q { background: var(--even); }
-:root[data-theme="apple"] .news-item { padding: 12px 4px; border-bottom: 1px solid var(--border-inner); }
-:root[data-theme="apple"] .news-item.injury { background: var(--bad); border-radius: 4px; border-bottom: 0; padding-inline: 12px; margin: 2px 0; }
+:root[data-theme="apple"] .news-item { padding: 12px 4px; }
+:root[data-theme="apple"] .news-item.injury { background: var(--bad); border-radius: 4px; padding-inline: 12px; margin: 2px -8px; }
 :root[data-theme="apple"] .news-title { font-size: var(--fs-md); font-weight: 600; }
 :root[data-theme="apple"] .news-time { font-size: var(--fs-xs); }
 :root[data-theme="apple"] .news-filters { border-radius: 4px; }
 :root[data-theme="apple"] .team-ranks-side { padding: 6px 14px 8px; border-radius: 4px; background: var(--panel-2); }
-:root[data-theme="apple"] .team-ranks-head { font-size: var(--fs-md); border-bottom: 1px solid var(--border); padding: 6px 0; }
-:root[data-theme="apple"] .team-ranks-row { padding: 6px 0; border-bottom: 1px solid var(--border-inner); }
-:root[data-theme="apple"] .team-ranks-row:last-child { border-bottom: 0; }
+:root[data-theme="apple"] .team-ranks-head { font-size: var(--fs-md); padding: 6px 0; }
+:root[data-theme="apple"] .team-ranks-row { padding: 6px 0; }
 :root[data-theme="apple"] .team-ranks :is(.team-ranks-row, .team-ranks-head) strong { padding: 1px 10px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 600; font-size: var(--fs-xs); }
 :root[data-theme="apple"] table.depth-grid { border-collapse: separate; border-spacing: 4px; margin-inline: -4px; width: calc(100% + 8px); }
 :root[data-theme="apple"] table.depth-grid th { background: transparent; border: 0; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }

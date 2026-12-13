@@ -46,7 +46,7 @@ export default function MarketPanel({ leagueId, live, refreshKey, onSelect }) {
         <span data-tip="Bought at auction; keepers don't count."><span className="bid-label">Sold</span> <strong>{m.sold}</strong></span>
         <span data-tip={`Across every team, bench included; ${m.starters_left} are starting spots.`}><strong>{m.spots_left}</strong> <span className="muted">spots left</span></span>
         <span data-tip="Who the room's money is still for. When this runs low, the rest go for $1-3.">
-          <strong className={m.good_left <= 10 ? "warn-text" : ""}>{m.good_left}</strong> <span className="muted">left worth ${m.good_worth}+</span>
+          <strong className={m.good_left <= 10 ? "warn-text" : ""}>{m.good_left}</strong> <span className="muted">left worth ${m.good_worth}+{m.good_left <= 10 ? ", running out" : ""}</span>
         </span>
       </div>
       <div className="trend-head">

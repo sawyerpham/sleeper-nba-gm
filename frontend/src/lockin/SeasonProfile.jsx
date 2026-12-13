@@ -6,6 +6,8 @@ import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
 import { fmt, tipInfo, todayIso } from "./tz.js";
 import DragScroll from "../core/DragScroll.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
+import StatTable from "../core/StatTable.jsx";
+import { hang } from "../core/hang.js";
 import { teamName } from "../core/PlayerSearch.jsx";
 import { Num, Swap } from "../core/motion.jsx";
 
@@ -113,7 +115,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
           {sea.news.map((n, i) => (
             <div key={i} className="news-item small">
               <div className="news-top"><strong>{n.headline}</strong><span className="news-date">{n.published ? new Date(n.published).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span></div>
-              {n.story && n.story !== n.headline && <div className="muted">{n.story}</div>}
+              {n.story && n.story !== n.headline && <div className={`muted ${hang(n.story)}`}>{n.story}</div>}
             </div>
           ))}
         </DragScroll>
@@ -167,7 +169,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
       </div>
       {rows && averages && <div className="sec log-averages"><Averages a={averages} /></div>}
       {!rows ? past?.error ? <div className="small muted loading">{past.error}</div> : <Skeleton kind="log" /> : (
-        <table className="sp-log" data-testid="season-log">
+        <StatTable className="sp-log" data-testid="season-log">
           <thead><tr><th>WK</th><th>OPP</th><th>DATE</th>{LOG_COLS.map(([h]) => <th key={h} className="log-cell">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (
             <React.Fragment key={r.date}>
@@ -185,7 +187,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
               </tr>
             </React.Fragment>
           ))}</tbody>
-        </table>
+        </StatTable>
       )}
     </>
   );

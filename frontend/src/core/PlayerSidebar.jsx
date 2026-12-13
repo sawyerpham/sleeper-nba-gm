@@ -4,7 +4,6 @@ import { PosList, PosTag, posClass, tierHue } from "./Pos.jsx";
 import { api, getKeep, peek, qs } from "../api.js";
 import { CallBadge, Term, TERMS } from "./Terms.jsx";
 import Headshot from "./Headshot.jsx";
-import DragScroll from "./DragScroll.jsx";
 import TeamLink, { TeamTag } from "./TeamLink.jsx";
 import { ordinal } from "../draft/SpendingGuide.jsx";
 import { SeasonCareer, SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile.jsx";
@@ -351,7 +350,7 @@ export function RosterStatus({ injuries, onOpenPid }) {
 export function DepthGrid({ grid, onSelectPlayer }) {
   const cols = Math.max(3, ...Object.values(grid).map((l) => l.length));
   return (
-    <DragScroll className="dg-scroll"><table className="depth-grid small" data-testid="depth-grid" style={{ "--cols": cols }}>
+    <div className="dg-scroll"><table className="depth-grid small" data-testid="depth-grid" style={{ "--cols": cols }}>
       <thead><tr><th></th>{Array.from({ length: cols }, (_, i) => <th key={i}>{ordinal(i + 1)}</th>)}</tr></thead>
       <tbody>{["PG", "SG", "SF", "PF", "C"].map((pos) => (
         <tr key={pos} className="dg-row"><td className="dg-pos"><PosTag text={pos} /></td>
@@ -359,10 +358,10 @@ export function DepthGrid({ grid, onSelectPlayer }) {
             const m = grid[pos]?.[i];
             return <td key={i} className={m ? `dg-cell ${m.is_self ? "self" : m.known === false ? "" : "clickable"}` : "muted"} onClick={() => m && !m.is_self && m.known !== false && onSelectPlayer?.(m.player_id)}
               data-tip={m?.starts != null ? `${m.gp} games, ${m.starts} started\n${m.min} minutes a game` : m ? [m.injury && `${m.injury}${m.injury_body ? ` (${m.injury_body})` : ""}`, `${m.fpg} FP/G`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n") : ""}>
-              {m ? <><Headshot sleeperId={m.sleeper_id} name={m.name} size={22} /> <span className={`dg-name ${m.health ? `health-${m.health}` : ""}`}>{m.name.split(" ")[0][0]}. {m.name.split(" ").slice(1).join(" ")}</span></> : "—"}
+              {m ? <><Headshot sleeperId={m.sleeper_id} name={m.name} size={22} /> <span className={`dg-name ${m.health ? `health-${m.health}` : ""}`}>{m.name.split(" ")[0][0]}. {m.name.split(" ").slice(1).join(" ")}</span>{m.health && <InjuryTag tag={m.injury} />}</> : "—"}
             </td>;
           })}
         </tr>))}</tbody>
-    </table></DragScroll>
+    </table></div>
   );
 }

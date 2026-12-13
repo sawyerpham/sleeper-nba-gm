@@ -24,7 +24,7 @@ export function Num({ children }) {
 
 const SWAP_OUT_MS = 100;
 
-/** Text that switches between states: the old text blurs out, then the new one blurs in. `id` names the state (the text itself
+/** Text that switches between states: the old text fades out, then the new one fades in. `id` names the state (the text itself
  *  if left out); while it stays the same the children update in place. `as`: the element to draw. */
 export function Swap({ id, as: Tag = "data", className = "", children, ...rest }) {
   const now = id ?? [children].flat().join("");
@@ -66,7 +66,7 @@ export function Err({ children, field, as: Tag = "div", className = "error", ...
 
 const DISSOLVE_MS = 180;
 
-/** Clears a text box through `done`: its text blurs, fades and shrinks first. The moving text is a copy laid over the box, so
+/** Clears a text box through `done`: its text fades and shrinks first. The moving text is a copy laid over the box, so
  *  the box itself stays put. Anything typed meanwhile is kept. */
 export function dissolve(input, done) {
   if (!input?.value || still()) return done();
@@ -78,7 +78,7 @@ export function dissolve(input, done) {
     width: `${box.width - pad("Left") - pad("Right")}px`, lineHeight: `${box.height}px`, overflow: "hidden", whiteSpace: "pre", pointerEvents: "none", zIndex: 1000, transformOrigin: "left center" });
   document.body.append(ghost);
   input.style.color = "transparent";
-  ghost.animate([{ opacity: 1, filter: "blur(0)", transform: "none" }, { opacity: 0, filter: "blur(6px)", transform: "scale(0.94)" }], { duration: DISSOLVE_MS, easing: "ease-out" })
+  ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.94)" }], { duration: DISSOLVE_MS, easing: "ease-out" })
     .onfinish = () => { ghost.remove(); input.style.color = ""; if (input.value === text) done(); };
   return undefined;
 }

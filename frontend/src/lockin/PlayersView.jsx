@@ -4,6 +4,7 @@ import Skeleton from "../core/Skeleton.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import Icon from "../core/Icon.jsx";
+import StatTable from "../core/StatTable.jsx";
 import TeamLink from "../core/TeamLink.jsx";
 import { TeamHeadshot, TeamName, teamLogo } from "./SeasonPage.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
@@ -167,7 +168,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
           </div>
       {view === "players" ? (
           <div className="players-scroll">
-            <table className="wv-table">
+            <StatTable className="wv-table">
               <thead><tr>{ps.th("name", "Player")}{ps.th("owner", "Team", "The fantasy team that has him")}{STATS.map(([k, l]) => ps.th(k, l, "Per game this season"))}{ps.th("gp", "GP", "Games played")}{ps.th("age", "Age")}</tr></thead>
               <tbody>{players.map((p) => {
                 const t = teamOf[p.owner];
@@ -181,12 +182,12 @@ export default function PlayersView({ leagueId, data, openPid }) {
                   </tr>
                 );
               })}</tbody>
-            </table>
+            </StatTable>
             {!players.length && <div className="muted" style={{ padding: 24, textAlign: "center" }}>No players match.</div>}
           </div>
       ) : (
         <div className="players-scroll">
-          <table className="wv-table players-teams">
+          <StatTable className="wv-table players-teams">
             <thead><tr><th className="num">#</th>{ts.th("name", "Team")}{ts.th("wins", "W-L")}{ts.th("pts", "PPG", "Points per game")}{ts.th("pts_allowed", "Opp PPG", "Points allowed per game")}
               {ts.th("diff", "Diff", "Point differential per game")}{ts.th("fp", "FP/G", "Fantasy points its players score per game, your league's scoring")}
               {ts.th("fp_allowed", "FP allowed", "Fantasy points its opponents' players score against it per game: high is a good matchup")}
@@ -204,7 +205,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
                 <td className="num">{r.games_week}</td>
               </tr>
             ))}</tbody>
-          </table>
+          </StatTable>
           {!nbaRows.length && <div className="muted" style={{ padding: 24, textAlign: "center" }}>{res.nba_teams?.length ? "No teams match." : "No games played yet."}</div>}
         </div>
       )}

@@ -120,7 +120,7 @@ function LiveBid({ live }) {
   return (
     <span className="live-bid" data-testid="live-bid" title="live from Sleeper">
       <span className="live-dot" /> high bid <strong>$<Num>{live.high_bid ?? "?"}</Num></strong>{live.leader && <> by {live.leader}</>}
-      {left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left}s</span>}
+      {left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left <= 3 ? `Last ${left}s` : `${left}s`}</span>}
     </span>
   );
 }

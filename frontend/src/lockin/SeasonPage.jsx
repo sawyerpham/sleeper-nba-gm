@@ -19,6 +19,8 @@ import { fmt, setZone, timeOf, tipInfo, todayIso } from "./tz.js";
 import { markLock } from "./markLock.js";
 import { reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
+import { hang } from "../core/hang.js";
+import StatTable from "../core/StatTable.jsx";
 import { Num, Swap } from "../core/motion.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
@@ -102,7 +104,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
           </div>
         )}
         {tab === "stats" && (
-          <DragScroll className="tp-stats-wrap sec" ><table className="tp-stats" data-testid="team-stats">
+          <div className="tp-stats-wrap sec"><StatTable className="tp-stats" data-testid="team-stats">
             <thead><tr><th>{t.name}</th>{["MIN", "PTS", "REB", "AST", "FG%", "3PM", "3PA", "3P%", "FT%", "STL", "BLK", "TO", "PF"].map((h) => <th key={h} className="num">{h}</th>)}</tr></thead>
             <tbody>{t.stats.map((r) => (
               <tr key={r.sleeper_id} className="clickable" onClick={() => onOpenPid(r.player_id)}>
@@ -111,7 +113,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
                   : <td className="num muted" colSpan={13}>no games yet</td>}
               </tr>
             ))}</tbody>
-          </table></DragScroll>
+          </StatTable></div>
         )}
         {tab === "news" && <DragScroll vertical className="sec news-scroll">{news ? (news.length ? news.map((n, i) => <NewsNote key={i} n={n} open={onOpenPid} />) : <div className="muted">No recent notes on this team's players.</div>)
           : <Skeleton kind="notes" />}</DragScroll>}
@@ -199,7 +201,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
             <section key={t.abbr} className={`gp-section gp-tint-${i % 2}`}>
               <h4><TeamLink abbr={t.abbr}>{t.name}</TeamLink></h4>
               {g.state === "pre" ? null : rows.length ? (
-                <table className="gp-box"><thead><tr><th>Player</th><th className="num">FP</th>{BOX_COLS.map(([h]) => <th key={h} className="num">{h}</th>)}</tr></thead>
+                <StatTable className="gp-box"><thead><tr><th>Player</th><th className="num">FP</th>{BOX_COLS.map(([h]) => <th key={h} className="num">{h}</th>)}</tr></thead>
                   <tbody>{rows.map((r) => {
                     const own = owner[normName(r.name)];
                     return (
@@ -214,7 +216,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
                         {BOX_COLS.map(([h, f]) => <td key={h} className="num"><Num>{f(r)}</Num></td>)}
                       </tr>
                     );
-                  })}</tbody></table>
+                  })}</tbody></StatTable>
               ) : <div className="small muted">No minutes yet.</div>}
               {t.dnp.some((d) => d.reason) && <div className="small muted gp-dnp">{g.state === "post" ? "DNP" : "Not in yet"}: {t.dnp.filter((d) => d.reason).map((d) => d.name).join(", ")}</div>}
               {t.ranks && <TeamRanks r={t.ranks} />}
@@ -684,8 +686,8 @@ function NewsNote({ n, open, owner }) {
         {owner && n.owner && <span className="badge">{n.owner}</span>}
         <span className="small muted news-time">{newsTime(n.published)}</span>
       </div>
-      <div className="news-title">{title}</div>
-      {n.story && <div className="small news-story">{n.story}</div>}
+      <div className={`news-title ${hang(n.headline)}`}>{title}</div>
+      {n.story && <div className={`small news-story ${hang(n.story)}`}>{n.story}</div>}
       {n.ai && <div className="small news-ai" data-testid="news-ai"><b>Takeaway</b> {n.ai}</div>}
     </div>
   );
@@ -707,8 +709,8 @@ function TeamsReport({ leagueId, open, refreshKey }) {
           <div className="tr-body">
             <div className="tr-top"><strong>{r.names[t.abbr] || t.abbr}</strong>
               <span className="tr-counts">
-                {t.starters_out > 0 && <span className="health-out">{t.starters_out} starter{t.starters_out > 1 ? "s" : ""}</span>}
-                {t.starters_q > 0 && <span className="health-q">{t.starters_q} starter{t.starters_q > 1 ? "s" : ""} ?</span>}
+                {t.starters_out > 0 && <span className="health-out">{t.starters_out} starter{t.starters_out > 1 ? "s" : ""} out</span>}
+                {t.starters_q > 0 && <span className="health-q">{t.starters_q} starter{t.starters_q > 1 ? "s" : ""} in doubt</span>}
               </span></div>
             <div className="tr-names">{order(t.players).map((h) => (
               <div key={h.sid} className={`tr-player ${h.player_id ? "clickable" : ""}`}
@@ -895,8 +897,8 @@ function AiBrief({ leagueId }) {
   return (
     <div className="panel" data-testid="ai-brief">
       <h2>AI Daily Report</h2>
-      {b.team && <div className="wr-recap"><h4>Your team</h4><p>{b.team}</p></div>}
-      {b.nba && <div className="wr-recap"><h4>Around the NBA</h4><p>{b.nba}</p></div>}
+      {b.team && <div className="wr-recap"><h4>Your team</h4><p className={hang(b.team)}>{b.team}</p></div>}
+      {b.nba && <div className="wr-recap"><h4>Around the NBA</h4><p className={hang(b.nba)}>{b.nba}</p></div>}
     </div>
   );
 }
@@ -1031,7 +1033,7 @@ export function WaiversView({ leagueId, onSelect }) {
         )}
       </div>
       {w.claims.length ? (
-        <table className="wv-table">
+        <StatTable className="wv-table">
           <thead><tr><th>Player</th>
             {STATS.map(([k, l]) => th(k, l))}
             {th("owned", "Rostered", "The share of all Sleeper leagues that have him on a roster.")}
@@ -1048,7 +1050,7 @@ export function WaiversView({ leagueId, onSelect }) {
               <td className="num"><strong>{c.owned != null ? `${c.owned.toFixed(1)}%` : "-"}</strong></td>
               <td className="num">{c.started != null ? `${c.started.toFixed(1)}%` : "-"}</td>
               <td className="num"><strong>{c.games_left}</strong></td><td className="num"><strong>{c.games_next}</strong></td></tr>))}</tbody>
-        </table>
+        </StatTable>
       ) : <div className="muted">No free agents found.</div>}
     </div>
     </>

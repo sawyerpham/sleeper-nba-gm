@@ -99,7 +99,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         <div key={flash} className={`live-lot-bid ${flash ? "flash" : ""}`} data-testid="live-bid-card" data-tip="Live from Sleeper.">
           <div className="bid-label"><span className="rec-dot" />High bid</div>
           <div className="live-lot-price" data-testid="live-bid">${bid}</div>
-          <div className="live-bid-foot"><span className="clip">{lot.leader || "no bids"}</span>{left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left}s</span>}</div>
+          <div className="live-bid-foot"><span className="clip">{lot.leader || "no bids"}</span>{left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left <= 3 ? `Last ${left}s` : `${left}s`}</span>}</div>
         </div>
       </div>
       <div className="live-lot-limits">
