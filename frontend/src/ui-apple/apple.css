@@ -128,15 +128,16 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 
 .ap-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 28px; background: hsl(240 40% 4% / 0.6); /* a dim, no blur */
   animation: ap-fade 0.2s ease-out; }
-.ap-sheet { position: relative; width: min(100%, 880px); height: 90svh; max-height: 100%; display: flex; flex-direction: column; border-radius: 4px; background: var(--panel-solid); border: 1px solid var(--border-inner);
+.ap-sheet { position: relative; width: min(100%, 880px); height: 90svh; max-height: 100%; display: flex; flex-direction: column; border-radius: 4px; background: var(--panel-solid); border: 1px solid var(--border-inner); padding-top: 54px; /* the arrows' and close button's own strip, so nothing scrolls under them */
   animation: ap-pop 0.28s cubic-bezier(0.32, 0.72, 0, 1); overflow: hidden; }
-.ap-sheet > .panel { flex: 1; min-height: 0; max-height: none; margin: 0; overflow: hidden auto; padding-top: 54px; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.ap-sheet > .panel { position: static !important; flex: 1; min-height: 0; max-height: none; margin: 0; overflow: hidden auto; padding-top: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 /* Pop-ups are solid and flat: a glass or soft-shadow layer, the first time it moves, drops the opening animation under 24 FPS. */
 :is(.ap-sheet, .modal, .toast) { --shadow: none; --glass: none; }
 .toast { --panel: var(--panel-solid); }
 :root[data-theme] .ap-sheet :is(.profile-tabs, .profile-tabs button) { box-shadow: none; }
 @keyframes ap-fade { from { opacity: 0; } }
 @keyframes ap-pop { from { transform: translateY(24px) scale(0.96); } } /* the backdrop fades itself and the sheet as one */
+.ap-sheet .sidebar-close { top: 14px; right: 16px; }   /* on the card, not its scrolling content, so it is always there */
 .card-nav { position: absolute; top: 14px; left: 16px; z-index: 3; display: flex; gap: 4px; }
 .card-nav button { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; }
 

@@ -79,16 +79,17 @@ const SHAPES = {
   team: () => <>{teamHead()}{tabs(4)}<div className="sec sk-col">{many(8, () => <span className="sk-row"><B w={70} h={10} /><Dot s={22} /><B w={160} /></span>)}</div></>,
   game: () => <>{score()}<div className="gp-section sk-col"><B w={110} h={14} /><div className="gp-leaders">{many(2, () => <div className="sk-col">{many(5, () => <Who />)}</div>)}</div></div></>,
   log: () => table(8, 8),
+  career: (n = 4) => many(n, () => <div className="career-row"><B w={56} /><B w={130} /><span className="career-line">{many(7, () => <span><b><B w={24} h={10} /></b><small><B w={18} h={7} /></small></span>)}</span></div>),
   draft: () => <div className="sk-col"><div className="sk-boxes">{many(6, () => <div className="sk-box sk-col" style={{ height: 90 }}><B w="70%" /><B w="40%" h={9} /></div>)}</div>{table(8, 6)}</div>,
   form: () => <div className="sk-col">{many(3, () => <div className="panel sk-col"><B w={140} h={16} />{many(3, () => <span className="sk-row between"><B w="30%" /><B w={160} h={30} r={6} /></span>)}</div>)}</div>,
   inline: () => <B w={110} />,
 };
 
-/** The shimmering placeholder for one view (`kind`, a key of SHAPES). */
-export default function Skeleton({ kind = "form", label = "Loading" }) {
+/** The shimmering placeholder for one view (`kind`, a key of SHAPES). `n`: how many rows, for a shape that takes it. */
+export default function Skeleton({ kind = "form", label = "Loading", n }) {
   return (
     <div className={`skel ${kind === "inline" ? "skel-inline" : ""}`} role="status" aria-label={label} data-testid="skeleton">
-      {SHAPES[kind]()}
+      {SHAPES[kind](n)}
     </div>
   );
 }

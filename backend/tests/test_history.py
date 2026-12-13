@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.history import career, career_id, connect, depth_chart, player_log, player_seasons, store
+from app.history import career, career_id, connect, depth_chart, draft_class, player_log, player_seasons, store
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -88,3 +88,23 @@ def test_a_past_depth_chart_lines_up_the_most_starts_and_always_shows_him(tmp_pa
     assert [at[0] for at in chart.values()] == [2, 4, 3, 5, 1]
     assert 6 in chart["PG"] + chart["SG"] and 7 in chart["C"]
     assert sum(map(len, chart.values())) == 15 and 19 in sum(chart.values(), [])
+
+
+def test_a_draft_class_names_the_first_team_only_when_another_one_picked_him(tmp_path):
+    """Pick 1 debuted for the team that moved and was renamed (same team id): nothing. Pick 2 was traded before his debut.
+    Pick 3 has no game yet: his team now. The newest class is the default; a draft before the stored games says nothing."""
+    path = tmp_path / "history.db"
+    assert draft_class(path)["picks"] == []
+    db = connect(path)
+    assert draft_class(path) == {"years": [], "year": None, "picks": []}
+    db.executemany("INSERT INTO drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        (1997, 2, 1, 8, "B", "SEA", 60, "Seattle SuperSonics", "Duke"), (1997, 1, 1, 7, "A", "OKC", 60, "Oklahoma City Thunder", "Kansas"),
+        (1997, 31, 2, 9, "C", "MIA", 48, "Miami Heat", "Real Madrid (Spain)"), (1990, 1, 1, 8, "B", "SEA", 60, "Seattle SuperSonics", "Duke")])
+    store(db, [_line("1997-98", "1", date(1997, 11, 1), 10),
+               _line("1997-98", "1", date(1997, 11, 1), 10).model_copy(update={"player_id": 8, "team_abbr": "MIA"}),
+               _line("1998-99", "2", date(1999, 2, 5), 10).model_copy(update={"player_id": 8})])
+    db.close()
+    newest = draft_class(path, teams_now={8: "SEA", 9: "SEA"})
+    assert (newest["years"], newest["year"]) == ([1997, 1990], 1997)
+    assert [(p["pick"], p["round"], p["first_team"]) for p in newest["picks"]] == [(1, 1, None), (2, 1, "MIA"), (31, 2, "SEA")]
+    assert [p["first_team"] for p in draft_class(path, 1990)["picks"]] == [None]

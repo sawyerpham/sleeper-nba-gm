@@ -8,7 +8,7 @@ digits say which type a game is (002 / 005 / 004). The player card's Career tab 
 and height (`playerindex`, one call) and his starts each season (`leaguedashplayerstats`, one call a season). Since 2026-11-25 stats.nba.com stalls Python's
 HTTP client on big endpoints while curl with browser headers (Accept-Encoding with br included) answers at once, so the
 pull shells out to curl. Run it on a PC and copy history.db to the server's data folder: stats.nba.com often blocks
-cloud IPs."""
+cloud IPs. Every NBA draft since 1966 (`drafthistory`, one call) is stored with them, for Research's NBA Drafts tab."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from . import config
 
 FIRST_SEASON = "1996-97"
 PLAYIN_FROM = "2019-20"  # the first season with a play-in game (2020's bubble)
+FIRST_DRAFT = 1966   # earlier classes have picks without a number
 SEASON_TYPES = (("Regular Season", "002"), ("PlayIn", "005"), ("Playoffs", "004"))  # stats.nba.com name, game id prefix
 STAGES = {"005": "PI", "004": "PO"}
 DB_NAME = "history.db"
@@ -52,6 +53,7 @@ def connect(path: Path) -> sqlite3.Connection:
     db.execute("CREATE INDEX IF NOT EXISTS games_season ON games (season, game_date)")
     db.execute("CREATE TABLE IF NOT EXISTS players (player_id INTEGER PRIMARY KEY, name, position, height)")
     db.execute("CREATE TABLE IF NOT EXISTS starts (season, player_id, starts, PRIMARY KEY (season, player_id))")
+    db.execute("CREATE TABLE IF NOT EXISTS drafts (year INTEGER, pick INTEGER, round, player_id, name, team, team_id, team_name, school, PRIMARY KEY (year, pick))")
     return db
 
 
@@ -86,6 +88,14 @@ def fetch_starts(season: str) -> list[tuple]:
                   PaceAdjust="N", PerMode="Totals", Period=0, PlusMinus="N", Rank="N", Season=season, SeasonType="Regular Season",
                   StarterBench="Starters", TeamID=0, TwoWay=0, **blank)
     return [(season, r["PLAYER_ID"], r["GP"]) for r in rows]
+
+
+def fetch_drafts() -> list[tuple]:
+    """Every pick since FIRST_DRAFT, as a row of `drafts`. The team is the one that made the pick, under its name then."""
+    blank = dict.fromkeys(("College", "OverallPick", "RoundNum", "RoundPick", "Season", "TopX"), "")
+    return [(int(r["SEASON"]), r["OVERALL_PICK"], r["ROUND_NUMBER"], r["PERSON_ID"], r["PLAYER_NAME"], r["TEAM_ABBREVIATION"], r["TEAM_ID"],
+             f"{r['TEAM_CITY']} {r['TEAM_NAME']}", r["ORGANIZATION"])
+            for r in _stats("drafthistory", LeagueID="00", TeamID=0, **blank) if int(r["SEASON"]) >= FIRST_DRAFT]
 
 
 def store(db: sqlite3.Connection, lines: list[GameLine]) -> None:
@@ -164,6 +174,27 @@ def career(path: Path, player_id: int, scoring) -> list[dict]:
     return out
 
 
+def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | None] | None = None) -> dict:
+    """One NBA draft (the newest by default) in pick order, and the years there are. first_team: the team he first played for
+    when that isn't the one that picked him (a move or a new name is the same team); before his first stored game it is his
+    team now (teams_now). Known from the 1996 draft on, where the stored games start."""
+    if not path.exists():
+        return {"years": [], "year": year, "picks": []}
+    with closing(connect(path)) as db:
+        years = [y for (y,) in db.execute("SELECT DISTINCT year FROM drafts ORDER BY year DESC")]
+        year = year or next(iter(years), None)
+        franchise = dict(db.execute("SELECT DISTINCT team, team_id FROM drafts"))
+        rows = db.execute("SELECT pick, round, player_id, name, team, team_name, school FROM drafts WHERE year = ? ORDER BY pick", (year,)).fetchall()
+        picks = [dict(zip(("pick", "round", "player_id", "name", "team", "team_name", "school"), row)) for row in rows]
+        for p in picks:
+            first = None
+            if year >= season_start_year(FIRST_SEASON):
+                debut = db.execute("SELECT team_abbr FROM games WHERE player_id = ? ORDER BY game_date LIMIT 1", (p["player_id"],)).fetchone()
+                first = debut[0] if debut else (teams_now or {}).get(p["player_id"])
+            p["first_team"] = first if first and franchise.get(first) != franchise[p["team"]] else None
+    return {"years": years, "year": year, "picks": picks}
+
+
 def spot_of(position: str | None, height: int | None, minutes: float, ast: float, reb: float) -> float:
     """Where a player sits from PG (0) to C (4), from his stats.nba.com position (only guard / forward / center), height
     and assists and rebounds per 36 minutes. Fitted to Sleeper's positions of 377 players (2025-26); on players left out
@@ -201,7 +232,7 @@ def depth_chart(path: Path, season: str, team: str, player_id: int | None = None
 
 
 def main() -> None:
-    """Pull every finished season in the range that isn't stored yet (or all of them with --force), and who the players are."""
+    """Pull every finished season in the range that isn't stored yet (or all of them with --force), who the players are and every draft."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--from", dest="first", default=FIRST_SEASON)
     ap.add_argument("--to", dest="last", default=config.DEFAULT_STATS_SEASON)
@@ -225,6 +256,7 @@ def main() -> None:
             print(f"{season} starts", flush=True)
             time.sleep(1)
     db.executemany("INSERT OR REPLACE INTO players VALUES (?, ?, ?, ?)", fetch_players())
+    db.executemany("INSERT OR REPLACE INTO drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", fetch_drafts())
     db.commit()
     print(f"{a.db}: {db.execute('SELECT COUNT(*) FROM games').fetchone()[0]} games, {a.db.stat().st_size // 1024} KB")
 

@@ -15,7 +15,7 @@ from ..auth import limited
 from ..core.api.deps import _session, get_state
 from ..core.api.players import _team_role, team_rosters
 from ..core.services.app_state import AppState
-from ..history import DB_NAME, career, depth_chart, log_averages, player_log, player_seasons
+from ..history import DB_NAME, career, depth_chart, draft_class, log_averages, player_log, player_seasons
 from .service import (
     DAY_TTL,
     LIMITER,
@@ -330,6 +330,16 @@ def waiver_claims(league_id: str, request: Request, state: AppState = Depends(ge
         return out
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.get("/nba-draft")
+def nba_draft(league_id: str, year: int | None = Query(None, ge=1900, le=2100), state: AppState = Depends(get_state)) -> dict:
+    """Research's NBA Drafts tab: one draft class (draft_class). card: the player is in this season's pool, so his card opens."""
+    players = _session(state, league_id).players
+    out = draft_class(state.store.root / DB_NAME, year, {pid: r.team_abbr for pid, r in players.items()})
+    for p in out["picks"]:
+        p["card"] = bool((r := players.get(p["player_id"])) and r.sleeper_id)
+    return out
 
 
 @router.get("/players")

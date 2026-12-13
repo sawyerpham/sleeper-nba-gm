@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Skeleton from "../core/Skeleton.jsx";
-import { api, qs } from "../api.js";
+import { api, getKeep, peek, qs } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
 import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
 import { fmt, tipInfo, todayIso } from "./tz.js";
@@ -209,12 +209,11 @@ function PastDepth({ leagueId, playerId, season, team, Grid, onSelectPlayer }) {
  *  teams' after a trade). grid: this season's chart, already on the card. Grid: how a chart is drawn.
  *  onOpenLog(season) goes to that year's game log. */
 export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpenLog }) {
-  const [past, setPast] = useState(null);
+  const url = `/leagues/${leagueId}/season/player/${sea.player_id}/career`;
+  const [past, setPast] = useState(() => peek(url)?.seasons || null);
   const [error, setError] = useState("");
   const [opened, setOpened] = useState({});
-  useEffect(() => {
-    api.get(`/leagues/${leagueId}/season/player/${sea.player_id}/career`).then((d) => setPast(d.seasons)).catch((e) => setError(e.message));
-  }, [leagueId, sea.player_id]);
+  useEffect(() => { getKeep(url).then((d) => setPast(d.seasons)).catch((e) => setError(e.message)); }, [url]);
   const now = sea.seasons?.[0];
   const seasons = [...(sea.team && now ? [{ season: now, teams: [sea.team], averages: sea.averages, now: true }] : []), ...(past || []).filter((s) => s.season !== now)];
   return (
@@ -237,7 +236,7 @@ export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpen
           ))}
         </details>
       ))}
-      {error ? <div className="small muted">{error}</div> : !past && <Skeleton kind="log" />}
+      {error ? <div className="small muted">{error}</div> : !past && <Skeleton kind="career" n={Math.max(1, (sea.seasons?.length || 5) - seasons.length)} />}
     </div>
   );
 }

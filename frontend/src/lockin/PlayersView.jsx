@@ -9,9 +9,11 @@ import TeamLink from "../core/TeamLink.jsx";
 import { TeamHeadshot, TeamName, teamLogo } from "./SeasonPage.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
 import SearchInput from "../core/SearchInput.jsx";
+import NbaDrafts from "./NbaDrafts.jsx";
 
 const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
 const POS = ["PG", "SG", "SF", "PF", "C"];
+const VIEWS = [["players", "Players"], ["teams", "Teams"], ["drafts", "NBA Drafts"]];
 const KINDS = ["name", "pos", "conf", "div", "owner"];   // tag groups, shown in this order
 const FREE = "free", TAKEN = "taken";
 const TEAM_NAME = Object.fromEntries(TEAMS.map((t) => [t.abbr, t.name]));
@@ -86,11 +88,11 @@ function useSort() {
   return { th, order };
 }
 
-/** After the draft: every player and every fantasy team, sortable by their season numbers; a player opens his card. */
+/** After the draft: every player and every NBA team, sortable by their season numbers, and past NBA draft classes; a player opens his card. */
 export default function PlayersView({ leagueId, data, openPid }) {
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
-  // Players or Teams, remembered across reloads.
-  const [view, setViewState] = useState(() => { try { return localStorage.getItem("da.playersView") === "teams" ? "teams" : "players"; } catch { return "players"; } });
+  // The open tab (VIEWS), remembered across reloads.
+  const [view, setViewState] = useState(() => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } });
   const setView = (v) => { setViewState(v); try { localStorage.setItem("da.playersView", v); } catch { /* storage blocked */ } };
   const [q, setQ] = useState("");
   // Filter tags: {kind, value}. Different kinds must all match, within a kind any one may: PG + SG + NYK is the Knicks' guards.
@@ -146,10 +148,11 @@ export default function PlayersView({ leagueId, data, openPid }) {
   return (
     <div className="panel waivers players-tab" data-testid="players-tab">
       <div className="profile-tabs players-tabs" role="tablist">
-        {[["players", "Players"], ["teams", "Teams"]].map(([k, l]) => (
+        {VIEWS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={view === k} className={view === k ? "active" : ""} onClick={() => setView(k)} data-testid={`players-view-${k}`}>{l}</button>
         ))}
       </div>
+      {view === "drafts" ? <NbaDrafts leagueId={leagueId} openPid={openPid} /> : <>
       <div className="wv-head players-filters">
             <SearchInput placeholder={view === "players" ? "Search players, Enter to tag" : "Search teams, Enter to tag"} value={q} onChange={setQ} aria-label="Search players"
               onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { add("name", q.trim()); setQ(""); } }} data-testid="players-search" />
@@ -209,6 +212,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
           {!nbaRows.length && <div className="muted" style={{ padding: 24, textAlign: "center" }}>{res.nba_teams?.length ? "No teams match." : "No games played yet."}</div>}
         </div>
       )}
+      </>}
     </div>
   );
 }

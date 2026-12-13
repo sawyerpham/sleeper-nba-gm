@@ -692,6 +692,8 @@ table.depth-grid { width: 100%; margin-top: 8px; }
 .tp-name { margin: 0; font-size: var(--fs-xl); }
 .tp-game { display: grid; grid-template-columns: 82px 22px 24px 1fr 14px 62px; align-items: center; gap: 8px; margin: 0 -12px; padding: 6px 14px; }
 .tp-date { white-space: nowrap; } .tp-at { text-align: center; } .tp-wl { text-align: center; } .tp-w { color: var(--ok); }
+/* A game log shades whole weeks, so it drops the every-other-row stripe. */
+.sp-log td { background: none; }
 .tp-game.wk-alt, .sp-log tr.wk-alt td { background: color-mix(in srgb, var(--muted) 10%, transparent); }
 .tp-game.is-today, .sp-log tr.is-today td { background: var(--primary-soft); } .tp-result { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700; }
 .tp-stats-wrap { margin-top: 0; overflow: auto hidden; cursor: grab; user-select: none; }
@@ -953,7 +955,7 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .log-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
 .log-teams, .career-teams { display: flex; flex-wrap: wrap; gap: 2px 12px; font-weight: 700; } .log-averages { margin-bottom: 8px; }
 .career details[open] { padding-bottom: 10px; }
-.career summary { display: grid; color: var(--text); grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 4px; cursor: pointer; list-style: none; font-size: var(--fs-sm); }
+.career :is(summary, .career-row) { display: grid; color: var(--text); grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 4px; cursor: pointer; list-style: none; font-size: var(--fs-sm); }
 .career summary::-webkit-details-marker { display: none; }
 .career-year::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); } .career details[open] .career-year::before { content: "▾"; }
 .career-year { white-space: nowrap; }
@@ -962,7 +964,7 @@ main:has(.season-grid) { max-width: none; padding: 12px 16px; flex: 1; min-heigh
 .career-line > span { display: flex; flex-direction: column; line-height: 1.2; } .career-line > .muted { white-space: nowrap; justify-self: end; }
 .career-line small { color: var(--muted); font-size: var(--fs-3xs); }
 @media (max-width: 699px) { .career-line { grid-column: 1 / -1; grid-auto-columns: minmax(0, 1fr); } .career-line > .muted { justify-self: start; } }
-.sp-log tr.log-break td { padding: 10px 0 6px; background: none; }
+tr.log-break td { padding: 10px 0 6px; background: none; }
 .log-break-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .log-break-line::before, .log-break-line::after { content: ""; flex: 1; border-top: 2px dotted color-mix(in srgb, var(--muted) 60%, transparent); }
 .sp-log .log-cell { text-align: center; }
@@ -1347,7 +1349,14 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 }
 
 /* Players tab (after the draft): Players | Teams, filters, then a table (stacked on a narrow screen: StatTable). */
-.players-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.nd-who { display: flex; align-items: center; gap: 12px; } .nd-who img { display: block; object-fit: contain; } .nd-who .headshot { object-fit: cover; } .nd-none { padding: 24px; text-align: center; }
+.nd-table td { padding-block: 6px; } .nd-table .num { width: 44px; }
+@media (max-width: 699px) {
+  .nd-table { table-layout: fixed; } .nd-table .num { width: 34px; } .nd-table th:last-child { width: 44%; } .nd-table :is(th, td) { padding-inline: 4px; }
+  .nd-who { gap: 8px; overflow-wrap: anywhere; } .nd-who .headshot { width: 34px !important; height: 34px !important; } .nd-who .team-link img { width: 20px; height: 20px; }
+}
+@media (max-width: 360px) { .nd-table td:last-child .nd-who { flex-direction: column; align-items: flex-start; gap: 2px; } }
+.players-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
 .players-filters .search-box { flex: 1 1 200px; max-width: 320px; }
 .players-owner { white-space: nowrap; }
 .players-filters { flex-wrap: wrap; }
@@ -1427,5 +1436,6 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
   :root[data-theme] .ap table.stack:not(.wv-table) tbody td, table.stack:not(.wv-table) tbody td { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; padding: 0; background: none; box-shadow: none; text-align: center; }
   table.stack:not(.wv-table) tbody td[data-l]::before { content: attr(data-l); font-size: var(--fs-3xs); font-weight: 600; line-height: 1.15; white-space: normal; color: var(--muted); }
   :root[data-theme] .ap table.stack:not(.wv-table) tbody td[data-full] { grid-column: 1 / -1; align-items: stretch; text-align: left; } table.stack:not(.wv-table) tbody td[data-full]::before { content: none; }
+  table.sp-log.stack tbody tr { background: none; } table.sp-log.stack tbody tr.wk-alt { background: color-mix(in srgb, var(--muted) 10%, transparent); }
   table.stack:not(.wv-table) tbody tr:is(.gp-mine, .is-today, .selected) { background: var(--primary-soft); }
 }
