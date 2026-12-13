@@ -349,10 +349,10 @@ function laneAt(xs, ms, start, end, width) {
 const sameFields = (a, b) => a === b || (!!a && !!b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
 const sameCard = (a, b) => Object.keys(a).every((k) => (k === "r" ? sameFields(a.r, b.r) : a[k] === b[k]));
 /** A player's headshot with his team's logo in the bottom-left corner; clicking the logo opens the team. */
-export function TeamHeadshot({ sid, name, team, size, tip }) {
+export function TeamHeadshot({ sid, src, name, team, size, tip }) {
   const openTeam = useContext(TeamLinkContext);
   return (
-    <span className="mu-hs" data-tip={tip}><Headshot sleeperId={sid} name={name} size={size} />{team && (
+    <span className="mu-hs" data-tip={tip}><Headshot sleeperId={sid} src={src} name={name} size={size} />{team && (
       <span className="mu-hs-badge" data-tip="" role="link" onClick={openTeam ? (e) => { e.stopPropagation(); openTeam(team); } : undefined}>
         <img className="mu-hs-logo" src={teamLogo(team)} alt={team} /></span>)}</span>
   );

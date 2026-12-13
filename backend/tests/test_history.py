@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.history import career, career_id, connect, depth_chart, draft_class, player_log, player_seasons, store
+from app.history import career, career_id, college_averages, connect, depth_chart, draft_class, drafted_position, origin, player_log, player_seasons, store
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -96,7 +96,7 @@ def test_a_draft_class_names_the_first_team_only_when_another_one_picked_him(tmp
     path = tmp_path / "history.db"
     assert draft_class(path)["picks"] == []
     db = connect(path)
-    assert draft_class(path) == {"years": [], "year": None, "picks": []}
+    assert draft_class(path) == {"years": [], "year": None, "through": None, "picks": []}
     db.executemany("INSERT INTO drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
         (1997, 2, 1, 8, "B", "SEA", 60, "Seattle SuperSonics", "Duke"), (1997, 1, 1, 7, "A", "OKC", 60, "Oklahoma City Thunder", "Kansas"),
         (1997, 31, 2, 9, "C", "MIA", 48, "Miami Heat", "Real Madrid (Spain)"), (1990, 1, 1, 8, "B", "SEA", 60, "Seattle SuperSonics", "Duke")])
@@ -108,3 +108,32 @@ def test_a_draft_class_names_the_first_team_only_when_another_one_picked_him(tmp
     assert (newest["years"], newest["year"]) == ([1997, 1990], 1997)
     assert [(p["pick"], p["round"], p["first_team"]) for p in newest["picks"]] == [(1, 1, None), (2, 1, "MIA"), (31, 2, "SEA")]
     assert [p["first_team"] for p in draft_class(path, 1990)["picks"]] == [None]
+
+
+def test_college_averages_come_from_the_season_rows_not_espns_doubled_career_line():
+    """Two seasons shaped like ESPN's answer (Carmelo Anthony's one season came back as 70 games in its own totals)."""
+    per_game = {"name": "averages", "names": ["gamesPlayed", "avgMinutes"], "totals": ["80", "30.0"],
+                "statistics": [{"stats": ["10", "20.0"]}, {"stats": ["30", "40.0"]}]}
+    names = ["threePointFieldGoalsMade-threePointFieldGoalsAttempted", "totalRebounds", "assists", "blocks", "steals", "turnovers", "points"]
+    sums = {"name": "totals", "names": names, "totals": [],
+            "statistics": [{"stats": ["5-20", "40", "10", "0", "4", "8", "100"]}, {"stats": ["35-100", "200", "70", "20", "36", "72", "1,100"]}]}
+    assert college_averages({"categories": [per_game, sums]}) == [40, 35.0, 30.0, 6.0, 2.0, 1.0, 0.5, 1.0, 3.0, 2.0]
+    assert college_averages({}) is None
+
+
+def test_a_drafted_players_position():
+    """ESPN's lineup spot wins; without one a passing big guard is a PG (Magic Johnson), and without a career the listing stays."""
+    magic = {"gp": 906, "min": 36.7, "ast": 11.2, "reb": 7.2}
+    assert drafted_position("F-G", "SF", 81, magic) == "SF"
+    assert drafted_position("F-G", None, 81, magic) == "PG"
+    assert drafted_position("C", "F", 85, {"gp": 1045, "min": 45.8, "ast": 4.4, "reb": 22.9}) == "C"
+    assert (drafted_position("G", None, 75, None), drafted_position(None, "F", None, None)) == ("G", "F")
+
+
+def test_where_a_player_came_from_by_its_official_name():
+    """A college with its logo, a club with its country's flag, and a name nobody mapped as it is."""
+    assert origin("California-Los Angeles") == ("University of California, Los Angeles", "ncaa/500/26")
+    assert origin("Real Madrid Baloncesto (Spain)") == ("Real Madrid Baloncesto", "countries/500/esp")
+    assert origin("Ignite (G League)") == ("Ignite (G League)", None)
+    assert origin("Princeton High School") == ("Princeton High School", None) and origin("Princeton")[0] == "Princeton University"
+    assert origin("") == (None, None)

@@ -307,7 +307,7 @@ def admin_stats(request: Request) -> dict:
     info = {s["league_id"]: s for s in state.leagues.summaries([lid for u in stats["recent"] for lid in u["leagues"]])}
     for u in stats["recent"]:
         u["leagues"] = [{"id": lid, "name": (info.get(lid) or {}).get("name"), "sleeper_id": (info.get(lid) or {}).get("sleeper_league_id"),
-                         "season": (info.get(lid) or {}).get("roster_season")} for lid in u["leagues"]]
+                         "season": (info.get(lid) or {}).get("roster_season"), "username": (info.get(lid) or {}).get("username")} for lid in u["leagues"]]
     return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
             "banners": state.accounts.banners(),
             "telegram_recipients": len(state.accounts.telegram_recipients())}

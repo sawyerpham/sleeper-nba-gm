@@ -1349,13 +1349,14 @@ header.top .brand .logo .icon { width: 20px; height: 20px; }
 }
 
 /* Players tab (after the draft): Players | Teams, filters, then a table (stacked on a narrow screen: StatTable). */
-.nd-who { display: flex; align-items: center; gap: 12px; } .nd-who img { display: block; object-fit: contain; } .nd-who .headshot { object-fit: cover; } .nd-none { padding: 24px; text-align: center; }
-.nd-table td { padding-block: 6px; } .nd-table .num { width: 44px; }
-@media (max-width: 699px) {
-  .nd-table { table-layout: fixed; } .nd-table .num { width: 34px; } .nd-table th:last-child { width: 44%; } .nd-table :is(th, td) { padding-inline: 4px; }
-  .nd-who { gap: 8px; overflow-wrap: anywhere; } .nd-who .headshot { width: 34px !important; height: 34px !important; } .nd-who .team-link img { width: 20px; height: 20px; }
-}
-@media (max-width: 360px) { .nd-table td:last-child .nd-who { flex-direction: column; align-items: flex-start; gap: 2px; } }
+.nd-none { padding: 24px; text-align: center; }
+/* NBA Drafts: the Players tab's rows, each NBA number over its college one, which has its own color and label. */
+.nd-level span { padding: 2px 7px; border-radius: var(--radius); background: var(--primary-soft); color: var(--info-t); font-size: var(--fs-3xs); font-weight: 700; white-space: nowrap; } .nd-level i { font-style: normal; }
+.nd-table .nd-college { color: var(--even-t); } .nd-level .nd-college span { background: var(--even); color: var(--even-t); }
+.ap .nd-table .nd-level { line-height: 1.5; padding-right: 0; }
+:is(.pl-tag, .pl-menu) :is(img.pl-logo, picture img) { display: block; border-radius: 0; object-fit: contain; } :is(.pl-tag, .pl-menu) :is(img.pl-logo, picture) { flex: none; }
+.wv-table.nd-table td:first-child { min-width: 0; } .nd-table th:first-child { width: 34px; } .nd-table .wv-player strong { white-space: normal; }
+.nd-table .num { font-variant-numeric: tabular-nums; } .nd-table .players-owner .team-tag { gap: 8px; } .nd-table .players-owner .team-tag img { display: block; width: 44px; height: 44px; } .nd-move { display: flex; align-items: center; gap: 8px; } .nd-move > .icon { width: 22px; height: 22px; stroke-width: 3; } .nd-from { max-width: 280px; } .nd-from > div { display: flex; align-items: center; gap: 10px; } .nd-from picture { flex: none; } .nd-from img { display: block; object-fit: contain; } .nd-table td.num { line-height: 1.5; }
 .players-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
 .players-filters .search-box { flex: 1 1 200px; max-width: 320px; }
 .players-owner { white-space: nowrap; }
@@ -1425,9 +1426,21 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
   table.wv-table.stack tbody td[data-l]::before { content: attr(data-l); font-size: var(--fs-3xs); font-weight: 600; line-height: 1.15; white-space: normal; color: var(--muted); }
   table.wv-table.stack .wv-player strong { white-space: normal; } table.wv-table.stack .wv-player > div { min-width: 0; }
   :root[data-theme] .ap table.wv-table.stack tbody td[data-full] { grid-column: 1 / -1; align-items: stretch; text-align: left; } table.wv-table.stack tbody td[data-full]::before { content: none; }
+  table.nd-table.stack tbody tr.log-break { display: block; padding: 8px 0; background: none; } :root[data-theme] .ap table.nd-table.stack tbody .log-break td { display: block; }
+  /* A pick: number, photo and name; then who drafted him beside where he is from; then the ten stats on one line. */
+  table.wv-table.nd-table.stack tbody tr:not(.log-break) { grid-template-columns: var(--nd-level, 56px) minmax(0, 1.4fr) repeat(9, minmax(0, 1fr)); gap: 10px 0; padding: 12px 8px; margin-bottom: 8px; }
+  :root[data-theme] .ap table.nd-table.stack tbody td:first-child:not([colspan]) { justify-content: center; font-size: var(--fs-lg); } table.wv-table.nd-table.stack tbody td:is(:first-child, .nd-level)::before { content: none; }
+  :root[data-theme] .ap table.nd-table.stack tbody td:nth-child(2):not([colspan]) { grid-column: 2 / -1; }
+  :root[data-theme] .ap table.nd-table.stack tbody td:is(.players-owner, .nd-from) { grid-column: span 5; max-width: none; justify-content: center; font-size: var(--fs-sm); line-height: 1.25; }
+  :root[data-theme] .ap table.nd-table.stack tbody td.nd-from { grid-column: 6 / -1; } :root[data-theme] .ap table.nd-table.stack tbody td.players-owner { padding-right: 8px; }
+  .nd-table.stack .players-owner .team-tag { white-space: normal; } .nd-table.stack .players-owner .team-tag img, .nd-table.stack .nd-from img { flex: none; width: 30px; height: 30px; } .nd-table.stack .nd-from > div { gap: 8px; }
+  .nd-table.stack .nd-move, .nd-table.stack .nd-move .team-tag { gap: 4px; }
   table.wv-table.stack tbody tr:is(.gp-mine, .is-today, .selected) { background: var(--primary-soft); }
 }
 @media (max-width: 699px) {
+  :root[data-theme] .ap table.nd-table.stack tbody td.num:not(:first-child) { font-size: var(--fs-xs); }
+  .players-scroll:has(.nd-table) { --nd-level: 32px; margin-inline: -10px; } .nd-level i { display: none; } .nd-level span { padding: 1px 4px; } .players-filters .pl-menu button { white-space: normal; }
+  .nd-table.stack .nd-move { gap: 3px; } .nd-table.stack .nd-move .team-tag img { width: 26px; height: 26px; } .nd-move > .icon { width: 18px; height: 18px; }
   table.stack:not(.wv-table), table.stack:not(.wv-table) tbody { display: block; }
   table.stack:not(.wv-table) thead { display: none; }
   table.stack:not(.wv-table) thead:has(.clickable) { display: block; } table.stack:not(.wv-table) thead tr { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
@@ -1438,4 +1451,9 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
   :root[data-theme] .ap table.stack:not(.wv-table) tbody td[data-full] { grid-column: 1 / -1; align-items: stretch; text-align: left; } table.stack:not(.wv-table) tbody td[data-full]::before { content: none; }
   table.sp-log.stack tbody tr { background: none; } table.sp-log.stack tbody tr.wk-alt { background: color-mix(in srgb, var(--muted) 10%, transparent); }
   table.stack:not(.wv-table) tbody tr:is(.gp-mine, .is-today, .selected) { background: var(--primary-soft); }
+}
+@media (max-width: 359px) {
+  :root[data-theme] .ap table.nd-table.stack tbody td:is(.players-owner, .nd-from) { grid-column: 1 / -1; }
+  table.wv-table.nd-table.stack tbody tr:not(.log-break) { grid-template-columns: var(--nd-level) repeat(5, minmax(0, 1fr)); }
+  :root[data-theme] .ap table.nd-table.stack tbody td.nd-level { grid-row: span 2; justify-content: flex-start; padding-top: 9px; }
 }

@@ -8,15 +8,19 @@ digits say which type a game is (002 / 005 / 004). The player card's Career tab 
 and height (`playerindex`, one call) and his starts each season (`leaguedashplayerstats`, one call a season). Since 2026-11-25 stats.nba.com stalls Python's
 HTTP client on big endpoints while curl with browser headers (Accept-Encoding with br included) answers at once, so the
 pull shells out to curl. Run it on a PC and copy history.db to the server's data folder: stats.nba.com often blocks
-cloud IPs. Every NBA draft since 1966 (`drafthistory`, one call) is stored with them, for Research's NBA Drafts tab."""
+cloud IPs. Every NBA draft since 1966 (`drafthistory`, one call) is stored with them, for Research's NBA Drafts tab, with each
+pick's NBA career averages and, from ESPN, his position and college averages."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import subprocess
 import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
@@ -24,6 +28,7 @@ from urllib.parse import urlencode
 
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.providers.nba_api_provider import game_line_from_row, season_label, season_start_year
+from nba_fantasy_shared.reconcile.names import normalize_name
 from nba_fantasy_shared.scoring.formula import score_game
 
 from . import config
@@ -31,10 +36,19 @@ from . import config
 FIRST_SEASON = "1996-97"
 PLAYIN_FROM = "2019-20"  # the first season with a play-in game (2020's bubble)
 FIRST_DRAFT = 1966   # earlier classes have picks without a number
+FIRST_ESPN = 2001   # ESPN's first draft
+FIRST_COLLEGE = 2002   # its college seasons start at 2001-02; the 2001 class links to the wrong players
+AVERAGES = ("gp", "min", "pts", "reb", "ast", "stl", "blk", "tpm", "tpa", "to")   # games, then per game (NbaDrafts.jsx's columns)
+COUNTED_SINCE = {"stl": 1973, "blk": 1973, "to": 1977, "tpm": 1979, "tpa": 1979}   # the season the NBA started counting each
+ESPN = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/{}/draft/rounds"
+ESPN_COLLEGE = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/mens-college-basketball/athletes/{}/stats"
 SEASON_TYPES = (("Regular Season", "002"), ("PlayIn", "005"), ("Playoffs", "004"))  # stats.nba.com name, game id prefix
 STAGES = {"005": "PI", "004": "PO"}
 DB_NAME = "history.db"
 FIELDS = tuple(GameLine.model_fields)
+# Where drafted players came from: "schools" maps the NBA's name of a college to its official one (from Wikipedia, checked by
+# hand) and ESPN's logo path; "clubs" and "countries" give a club abroad its country's flag.
+ORIGINS = json.loads((Path(__file__).parent / "schools.json").read_text(encoding="utf-8"))
 SPOTS = ("PG", "SG", "SF", "PF", "C")
 CHART_SIZE = 15   # players on a past depth chart
 # How far up the PG (0) to C (4) line each stats.nba.com position sits, before height, assists and rebounds (see spot_of).
@@ -54,6 +68,9 @@ def connect(path: Path) -> sqlite3.Connection:
     db.execute("CREATE TABLE IF NOT EXISTS players (player_id INTEGER PRIMARY KEY, name, position, height)")
     db.execute("CREATE TABLE IF NOT EXISTS starts (season, player_id, starts, PRIMARY KEY (season, player_id))")
     db.execute("CREATE TABLE IF NOT EXISTS drafts (year INTEGER, pick INTEGER, round, player_id, name, team, team_id, team_name, school, PRIMARY KEY (year, pick))")
+    stats = ", ".join(f'"{k}"' for k in AVERAGES)
+    db.execute(f"CREATE TABLE IF NOT EXISTS careers (player_id INTEGER PRIMARY KEY, {stats})")
+    db.execute(f"CREATE TABLE IF NOT EXISTS college (year INTEGER, pick INTEGER, position, {stats}, PRIMARY KEY (year, pick))")
     return db
 
 
@@ -61,7 +78,8 @@ def _stats(endpoint: str, **params) -> list[dict]:
     """The rows of one stats.nba.com answer as dicts (via curl, see module doc)."""
     args = ["curl", "-s", "--compressed", "--max-time", "90", *(a for h in HEADERS for a in ("-H", h)),
             f"https://stats.nba.com/stats/{endpoint}?" + urlencode(params)]
-    block = json.loads(subprocess.run(args, capture_output=True, check=True).stdout)["resultSets"][0]
+    answer = json.loads(subprocess.run(args, capture_output=True, check=True).stdout)
+    block = answer["resultSets"][0] if "resultSets" in answer else answer["resultSet"]
     return [dict(zip(block["headers"], row)) for row in block["rowSet"]]
 
 
@@ -91,11 +109,93 @@ def fetch_starts(season: str) -> list[tuple]:
 
 
 def fetch_drafts() -> list[tuple]:
-    """Every pick since FIRST_DRAFT, as a row of `drafts`. The team is the one that made the pick, under its name then."""
+    """Every pick since FIRST_DRAFT, as a row of `drafts`. The team is the one that made the pick, under its name then.
+    A high school is told apart from the college of the same name (Princeton, Oakland)."""
     blank = dict.fromkeys(("College", "OverallPick", "RoundNum", "RoundPick", "Season", "TopX"), "")
+    school = lambda r: r["ORGANIZATION"] + (" High School" if r["ORGANIZATION_TYPE"] == "High School" and not re.search("Academy|School|Institute", r["ORGANIZATION"]) else "")
     return [(int(r["SEASON"]), r["OVERALL_PICK"], r["ROUND_NUMBER"], r["PERSON_ID"], r["PLAYER_NAME"], r["TEAM_ABBREVIATION"], r["TEAM_ID"],
-             f"{r['TEAM_CITY']} {r['TEAM_NAME']}", r["ORGANIZATION"])
+             f"{r['TEAM_CITY']} {r['TEAM_NAME']}", school(r))
             for r in _stats("drafthistory", LeagueID="00", TeamID=0, **blank) if int(r["SEASON"]) >= FIRST_DRAFT]
+
+
+def store_careers(db: sqlite3.Connection) -> None:
+    """Every drafted player's regular-season averages through the last stored season: from his stored games when drafted since
+    they start, else from the NBA's all-time lists. Those divide steals, blocks, turnovers and threes by the games that
+    counted them only for the players with the longest careers; for the rest drafted before a stat was counted it stays empty."""
+    first = season_start_year(FIRST_SEASON)
+    db.execute("""INSERT OR REPLACE INTO careers SELECT player_id, COUNT(*), AVG(minutes), AVG(pts), AVG(reb), AVG(ast), AVG(stl), AVG(blk),
+        AVG(fg3m), AVG(fg3a), AVG(tov) FROM games WHERE game_id LIKE '002%' AND player_id IN (SELECT player_id FROM drafts WHERE year >= ?)
+        GROUP BY player_id""", (first,))
+    cols = dict(zip(AVERAGES, ("GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "FG3M", "FG3A", "TOV")))
+    lists = {mode: {r["PLAYER_ID"]: r for r in _stats("leagueleaders", LeagueID="00", PerMode=mode, Scope="S", Season="All Time",
+                                                      SeasonType="Regular Season", StatCategory="PTS")} for mode in ("PerGame", "Totals")}
+    for pid, year in db.execute("SELECT player_id, MAX(year) FROM drafts GROUP BY player_id HAVING MAX(year) < ?", (first,)).fetchall():
+        if exact := lists["PerGame"].get(pid):
+            row = [exact[c] for c in cols.values()]
+        elif total := lists["Totals"].get(pid):
+            row = [total["GP"], *(None if total[c] is None or year < COUNTED_SINCE.get(k, 0) else total[c] / total["GP"]
+                                  for k, c in list(cols.items())[1:])]
+        else:
+            continue
+        db.execute(f"INSERT OR REPLACE INTO careers VALUES ({', '.join('?' * (len(AVERAGES) + 1))})", (pid, *row))
+    db.commit()
+
+
+def _espn(url: str) -> dict:
+    """One ESPN answer, tried three times; {} for a page it doesn't have."""
+    for wait in (2, 10, None):
+        try:
+            request = urllib.request.Request(url.replace("http://", "https://"), headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                return json.load(answer)
+        except OSError as exc:
+            if getattr(exc, "code", None) == 404:
+                return {}
+            if wait is None:
+                raise
+            time.sleep(wait)
+    return {}
+
+
+def college_averages(stats: dict) -> list | None:
+    """AVERAGES over a college career from ESPN's season rows (its own career line counts every season twice). None without games."""
+    tables = {c["name"]: c for c in stats.get("categories") or []}
+    if not {"averages", "totals"} <= tables.keys():
+        return None
+    total = dict.fromkeys(AVERAGES, 0.0)
+    for per_game, sums in zip(tables["averages"]["statistics"], tables["totals"]["statistics"]):
+        a, t = dict(zip(tables["averages"]["names"], per_game["stats"])), dict(zip(tables["totals"]["names"], sums["stats"]))
+        made, tried = t["threePointFieldGoalsMade-threePointFieldGoalsAttempted"].split("-")
+        games = float(a["gamesPlayed"])
+        for k, v in zip(AVERAGES, (games, games * float(a["avgMinutes"]), t["points"], t["totalRebounds"], t["assists"], t["steals"], t["blocks"], made, tried, t["turnovers"])):
+            total[k] += float(str(v).replace(",", ""))
+    games = total.pop("gp")
+    return [int(games), *(v / games for v in total.values())] if games else None
+
+
+def fetch_college(year: int, names: dict[str, int]) -> list[tuple]:
+    """One draft's rows of `college` from ESPN: position and college averages (empty for a player who didn't go). names: the
+    class's normalized names and picks; a name ESPN spells differently takes the nearest pick left (it still counts forfeited
+    ones, so its numbers can be off)."""
+    picks = [(p["overall"], p["athlete"]["$ref"]) for r in _espn(ESPN.format(year)).get("items") or [] for p in r["picks"] if "athlete" in p]
+
+    def one(ref: str) -> tuple:
+        """One player's name and his row from the position on."""
+        who = _espn(ref)
+        link = re.search(r"college-basketball/athletes/(\d+)", (who.get("athlete") or {}).get("$ref", ""))
+        stats = college_averages(_espn(ESPN_COLLEGE.format(link[1]))) if link and who.get("college") and year >= FIRST_COLLEGE else None
+        return normalize_name(who.get("displayName")), ((who.get("position") or {}).get("abbreviation"), *(stats or [None] * len(AVERAGES)))
+
+    with ThreadPoolExecutor(4) as pool:
+        found = list(zip((overall for overall, _ in picks), pool.map(one, (ref for _, ref in picks))))
+    left = set(names.values()) - {names.get(name) for _, (name, _) in found}
+    out = []
+    for overall, (name, row) in found:
+        pick = names.get(name) or min(left, key=lambda p: (abs(p - overall), p), default=None)
+        left.discard(pick)
+        if pick:
+            out.append((year, pick, *row))
+    return out
 
 
 def store(db: sqlite3.Connection, lines: list[GameLine]) -> None:
@@ -174,12 +274,37 @@ def career(path: Path, player_id: int, scoring) -> list[dict]:
     return out
 
 
+def drafted_position(listed: str | None, espn: str | None, height: int | None, career: dict | None) -> str | None:
+    """A drafted player's lineup position: ESPN's, else worked out from his size and career (spot_of; nobody but a point guard
+    averaged 8 assists per 36 minutes), else whatever is listed (G, F, C)."""
+    if espn in SPOTS or not listed or not career or not career["min"]:
+        return espn or listed
+    minutes, ast, reb = (career["gp"] * (career[k] or 0) for k in ("min", "ast", "reb"))
+    return "PG" if ast * 36 / minutes >= 8 else SPOTS[min(4, max(0, round(spot_of(listed, height, minutes, ast, reb))))]
+
+
+def origin(school: str | None) -> tuple[str | None, str | None]:
+    """A drafted player's college, school or club by its official name, and its logo (ESPN image path): a college's own, a
+    club's country's flag ("Real Madrid Baloncesto (Spain)"), None when there is none."""
+    if school in ORIGINS["schools"]:
+        return tuple(ORIGINS["schools"][school])
+    club = re.fullmatch(r"(.+?) \(([^()]+)\)", school or "")
+    flag = ORIGINS["countries"].get(club[2]) if club else ORIGINS["clubs"].get(school)
+    return (club[1] if club and flag else school or None), flag and f"countries/500/{flag}"
+
+
+def _averages(row) -> dict | None:
+    """A stored row of AVERAGES, rounded for the screen; None without games."""
+    return {k: v if v is None or k == "gp" else round(v, 1) for k, v in zip(AVERAGES, row)} if row and row[0] else None
+
+
 def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | None] | None = None) -> dict:
     """One NBA draft (the newest by default) in pick order, and the years there are. first_team: the team he first played for
     when that isn't the one that picked him (a move or a new name is the same team); before his first stored game it is his
-    team now (teams_now). Known from the 1996 draft on, where the stored games start."""
+    team now (teams_now). Known from the 1996 draft on, where the stored games start. career and college: AVERAGES, None
+    without games; career runs through the season `through`."""
     if not path.exists():
-        return {"years": [], "year": year, "picks": []}
+        return {"years": [], "year": year, "through": None, "picks": []}
     with closing(connect(path)) as db:
         years = [y for (y,) in db.execute("SELECT DISTINCT year FROM drafts ORDER BY year DESC")]
         year = year or next(iter(years), None)
@@ -192,7 +317,14 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
                 debut = db.execute("SELECT team_abbr FROM games WHERE player_id = ? ORDER BY game_date LIMIT 1", (p["player_id"],)).fetchone()
                 first = debut[0] if debut else (teams_now or {}).get(p["player_id"])
             p["first_team"] = first if first and franchise.get(first) != franchise[p["team"]] else None
-    return {"years": years, "year": year, "picks": picks}
+            espn, *college = (db.execute("SELECT * FROM college WHERE year = ? AND pick = ?", (year, p["pick"])).fetchone() or (None,) * 3)[2:]
+            p["college"] = _averages(college)
+            p["school"], p["logo"] = origin(p["school"])
+            p["career"] = _averages((db.execute("SELECT * FROM careers WHERE player_id = ?", (p["player_id"],)).fetchone() or (None,))[1:])
+            listed, height = db.execute("SELECT position, height FROM players WHERE player_id = ?", (p["player_id"],)).fetchone() or (None, None)
+            p["position"] = drafted_position(listed, espn, height, p["career"])
+        through = db.execute("SELECT MAX(season) FROM games").fetchone()[0]
+    return {"years": years, "year": year, "through": through, "picks": picks}
 
 
 def spot_of(position: str | None, height: int | None, minutes: float, ast: float, reb: float) -> float:
@@ -258,6 +390,14 @@ def main() -> None:
     db.executemany("INSERT OR REPLACE INTO players VALUES (?, ?, ?, ?)", fetch_players())
     db.executemany("INSERT OR REPLACE INTO drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", fetch_drafts())
     db.commit()
+    store_careers(db)
+    have = {y for (y,) in db.execute("SELECT DISTINCT year FROM college")}
+    for (year,) in db.execute("SELECT DISTINCT year FROM drafts WHERE year >= ? ORDER BY year", (FIRST_ESPN,)).fetchall():
+        if a.force or year not in have:
+            rows = fetch_college(year, {normalize_name(n): p for n, p in db.execute("SELECT name, pick FROM drafts WHERE year = ?", (year,))})
+            db.executemany(f"INSERT OR REPLACE INTO college VALUES ({', '.join('?' * (len(AVERAGES) + 3))})", rows)
+            db.commit()
+            print(f"{year} draft: {sum(r[3] is not None for r in rows)} of {len(rows)} with college stats", flush=True)
     print(f"{a.db}: {db.execute('SELECT COUNT(*) FROM games').fetchone()[0]} games, {a.db.stat().st_size // 1024} KB")
 
 

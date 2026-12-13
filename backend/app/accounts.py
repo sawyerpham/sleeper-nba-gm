@@ -14,7 +14,10 @@ import secrets
 import sqlite3
 import threading
 import time
+from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 LOGIN_TTL = 15 * 60
 SESSION_TTL = 30 * 24 * 3600
@@ -389,8 +392,8 @@ class Accounts:
         return [{"id": u["id"], "email": u["email"], "tg_name": u["tg_name"]} for u in found if u["telegram"] or not telegram_only][:limit]
 
     def stats(self) -> dict:
-        """Counts for the admin panel: users, activity, leagues, Telegram, sign-ins and pushes, sign-ups per day for 14 days,
-        and the 100 most recently seen users."""
+        """Counts for the admin panel: users, activity, leagues, Telegram, sign-ins and pushes, by_day (sign-ins,
+        sign-ups, demo visits and alerts on each of the last 14 days, US Eastern) and the 100 most recently seen users."""
         now, day = time.time(), 24 * 3600
         kinds = [role_of(r["email"], r["role"]) for r in self._q("SELECT email, role FROM users")]
 
@@ -402,9 +405,16 @@ class Accounts:
             """How many events of a kind since a time."""
             return count("SELECT COUNT(*) FROM events WHERE kind = ? AND at > ?", kind, since)
 
-        by_day = {r[0]: r[1] for r in self._q(
-            "SELECT date(created_at, 'unixepoch') d, COUNT(*) FROM users WHERE created_at > ? GROUP BY d", now - 14 * day)}
-        days = [time.strftime("%Y-%m-%d", time.gmtime(now - k * day)) for k in range(13, -1, -1)]
+        eastern = ZoneInfo("America/New_York")
+        today = datetime.now(eastern).replace(hour=0, minute=0, second=0, microsecond=0)
+        days = [(today - timedelta(days=k)).date().isoformat() for k in range(13, -1, -1)]
+        logged = Counter((r["kind"], datetime.fromtimestamp(r["at"], eastern).date().isoformat())
+                         for r in self._q("SELECT kind, at FROM events WHERE at > ? AND kind IN ('login', 'signup', 'demo', 'tg_sent')", now - 15 * day))
+
+        def daily(*kinds: str) -> list[dict]:
+            """Events of these kinds on each of the 14 days."""
+            return [{"day": d, "n": sum(logged[k, d] for k in kinds)} for d in days]
+
         recent = self._q("""SELECT u.id, u.email, u.role, u.created_at, u.last_seen, u.tg_chat_id IS NOT NULL tg,
                                    u.tg_name, GROUP_CONCAT(l.league_id) leagues,
                                    (SELECT COUNT(*) FROM events e WHERE e.kind = 'tg_sent' AND e.user_id = u.id AND e.at > ?) sent_7d,
@@ -425,7 +435,7 @@ class Accounts:
             "sent_7d": events("tg_sent", now - 7 * day),
             "logins_24h": events("login", now - day) + events("signup", now - day),
             "login_emails_24h": events("login_email", now - day),
-            "signups_by_day": [{"day": d, "n": by_day.get(d, 0)} for d in days],
+            "by_day": {"logins": daily("login", "signup"), "signups": daily("signup"), "demos": daily("demo"), "alerts": daily("tg_sent")},
             "recent": [{"id": r["id"], "email": r["email"], "created_at": r["created_at"], "last_seen": r["last_seen"],
                         "telegram": bool(r["tg"]), "tg_name": r["tg_name"], "sent_7d": r["sent_7d"], "last_sent": r["last_sent"],
                         "leagues": sorted((r["leagues"] or "").split(",")) if r["leagues"] else [], "role": role_of(r["email"], r["role"]),

@@ -101,9 +101,14 @@ def test_admin_only_routes_and_the_admin_takes_over_old_leagues(app):
     stats = admin.get("/api/admin/stats").json()
     assert stats["users"] == 2 and stats["leagues"] == 1 and stats["active_24h"] == 2 and stats["logins_24h"] == 2
     assert {r["email"]: r["role"] for r in stats["recent"]} == {ADMIN: "owner", "fan@test.local": "user"} and stats["admins"] == 1
-    assert len(stats["signups_by_day"]) == 14
+    assert {k: (len(v), v[-1]["n"]) for k, v in stats["by_day"].items()} == {"logins": (14, 2), "signups": (14, 2), "demos": (14, 0), "alerts": (14, 0)}
     me = next(r for r in stats["recent"] if r["email"] == ADMIN)
-    assert me["leagues"] == [{"id": "old", "name": "Old", "sleeper_id": None, "season": me["leagues"][0]["season"]}]
+    assert me["leagues"] == [{"id": "old", "name": "Old", "sleeper_id": None, "season": me["leagues"][0]["season"], "username": None}]
+    doc = state.leagues.load("old")
+    doc.managers[0].name, doc.managers[0].sleeper_user_id = "hoopfan", "123"
+    state.leagues.save(doc)
+    stats = admin.get("/api/admin/stats").json()
+    assert next(r for r in stats["recent"] if r["email"] == ADMIN)["leagues"][0]["username"] == "hoopfan"
     assert (me["tg_name"], me["sent_7d"], me["last_sent"]) == (None, 0, None)
     assert fan.get("/api/notify").status_code == 403 and fan.post("/api/notify/link").status_code == 403
 

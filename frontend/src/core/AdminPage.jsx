@@ -210,7 +210,73 @@ function SiteBannerForm({ total, banners, onChange }) {
   );
 }
 
-/** Admin tab: usage numbers, sign-ups over 14 days, the most recently seen users, and the data pull. */
+const shortDay = (iso) => new Date(`${iso}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** A circle filled by how many of all users `n` is, with the count in it. tone "now" is the green of someone being online. */
+function UserRing({ n, of, label, tone = "" }) {
+  return (
+    <div className={`ap-admin-ring ${tone}`}>
+      <div>
+        <svg viewBox="0 0 80 80" className="ap-ring" aria-hidden="true">
+          <circle cx="40" cy="40" r="34" className="trk" />
+          {n > 0 && <circle cx="40" cy="40" r="34" pathLength="100" className="val" strokeDasharray={`${(100 * n) / Math.max(of, n)} 100`} transform="rotate(-90 40 40)" />}
+        </svg>
+        <strong className="ap-num sm"><Num>{n}</Num></strong>
+      </div>
+      <span className="ap-label">{label}</span>
+      <span className="ap-foot">{of ? Math.round((100 * n) / of) : 0}% of users</span>
+    </div>
+  );
+}
+
+/** How many accounts there are of each type, as a ring of parts with the total inside and the counts beside it. */
+function TypesRing({ st }) {
+  const parts = [["User", st.users - st.premium - st.admins, "#0a84ff"], ["Premium", st.premium, "#12a594"], ["Admin", st.admins, "#e0700a"]];
+  const shown = parts.filter(([, n]) => n > 0), gap = shown.length > 1 ? 1.5 : 0;
+  let at = 0;
+  return (
+    <section className="panel ap-admin-types">
+      <div className="ap-admin-ring"><div>
+        <svg viewBox="0 0 80 80" className="ap-ring" aria-hidden="true">
+          {shown.map(([label, n, color]) => {
+            const size = (100 * n) / st.users, from = at;
+            at += size;
+            return <circle key={label} cx="40" cy="40" r="34" pathLength="100" className="part" style={{ stroke: color }} strokeDasharray={`${size - gap} 100`} strokeDashoffset={-from} transform="rotate(-90 40 40)" />;
+          })}
+        </svg>
+        <strong className="ap-num sm"><Num>{st.users}</Num></strong>
+      </div></div>
+      <div className="ap-admin-legend">
+        <h3>Accounts</h3>
+        <ul>{parts.map(([label, n, color]) => <li key={label}><i style={{ background: color }} />{label}<strong>{n}</strong></li>)}</ul>
+      </div>
+    </section>
+  );
+}
+
+/** One count over the last 14 days: the total, a column per day (hover for the date and number; the highest is labelled) and a line of detail. */
+function DayChart({ title, days, foot }) {
+  const total = days.reduce((sum, d) => sum + d.n, 0), peak = Math.max(...days.map((d) => d.n)), top = days.findLastIndex((d) => d.n === peak);
+  return (
+    <section className="panel ap-admin-chart">
+      <h3>{title}</h3>
+      <div className="ap-admin-total"><strong className="ap-num sm"><Num>{total}</Num></strong><span className="ap-foot">in 14 days</span></div>
+      <div className="ap-admin-bars" role="img" aria-label={days.map((d) => `${shortDay(d.day)}: ${d.n}`).join(", ")}>
+        {days.map((d, i) => (
+          <span key={d.day} data-tip={`${shortDay(d.day)}: ${d.n}`}>
+            {peak > 0 && i === top && <small>{d.n}</small>}
+            {d.n > 0 && <i style={{ height: `${(100 * d.n) / peak}%` }} />}
+          </span>
+        ))}
+      </div>
+      <div className="ap-admin-axis"><span>{shortDay(days[0].day)}</span><span>{shortDay(days[7].day)}</span><span>Today</span></div>
+      <span className="ap-foot">{days.at(-1).n} today{foot && `, ${foot}`}</span>
+    </section>
+  );
+}
+
+/** Admin tab: how many users are active, the account types, sign-ins, sign-ups, demo visits and alerts by day, the most recently
+ *  seen users with their username in each league, messages and banners, and the data pull. */
 const KIND = { owner: "Owner", admin: "Admin", premium: "Premium", user: "User" };
 const GIVES = { admin: "the Admin tab, data updates, Telegram alerts, and can change other people's type", premium: "Telegram alerts", user: "their own leagues only" };
 
@@ -228,45 +294,40 @@ export default function AdminPage({ onPoolChanged }) {
     setError("");
     try { await api.put(`/admin/users/${u.id}/role`, { role }); load(); } catch (e) { setError(e.message); }
   };
-  const tiles = st ? [
-    ["On the site now", st.online, "seen in the last 3 min"],
-    ["Users", st.users, `${st.premium} premium, ${st.admins} admin`],
-    ["Active today", st.active_24h, `${st.active_7d} this week, ${st.new_7d} new`],
-    ["Leagues", st.leagues, "across all accounts"],
-    ["Alerts sent", st.sent_24h, `${st.sent_7d} this week`],
-    ["Sign-ins today", st.logins_24h, `${st.login_emails_24h} links emailed`],
-  ] : [];
-  const peak = st ? Math.max(1, ...st.signups_by_day.map((d) => d.n)) : 1;
   return (
     <div className="ap-page ap-view-admin" data-testid="admin">
-      <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>
+      <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>
       <Err className="panel error">{error}</Err>
       <div className="ap-scroll ap-admin">
-        <div className="ap-admin-tiles">
-          {tiles.map(([label, n, foot]) => (
-            <div key={label} className="ap-widget"><span className="ap-label">{label}</span><strong className="ap-num sm"><Num>{n}</Num></strong><span className="ap-foot">{foot}</span></div>
-          ))}
-        </div>
         {st && (
-          <section className="panel">
-            <h3>Sign-ups, last 14 days</h3>
-            <div className="ap-admin-bars" role="img" aria-label={st.signups_by_day.map((d) => `${d.day}: ${d.n}`).join(", ")}>
-              {st.signups_by_day.map((d) => (
-                <span key={d.day} title={`${d.day}: ${d.n}`}><i style={{ height: `${(100 * d.n) / peak}%` }} /><small>{d.day.slice(8)}</small></span>
-              ))}
-            </div>
-          </section>
+          <div className="ap-admin-top">
+            <section className="panel ap-admin-rings">
+              <UserRing n={st.online} of={st.users} label="On the site now" tone="now" />
+              <UserRing n={st.active_24h} of={st.users} label="Active today" />
+              <UserRing n={st.active_7d} of={st.users} label="Active this week" />
+              <UserRing n={st.telegram_linked} of={st.users} label="Telegram linked" />
+            </section>
+            <TypesRing st={st} />
+          </div>
+        )}
+        {st && (
+          <div className="ap-admin-charts">
+            <DayChart title="Sign-ins" days={st.by_day.logins} foot={`${st.login_emails_24h} links emailed`} />
+            <DayChart title="Sign-ups" days={st.by_day.signups} foot={`${st.new_7d} this week`} />
+            <DayChart title="Demo visits" days={st.by_day.demos} />
+            <DayChart title="Telegram alerts" days={st.by_day.alerts} foot={`${st.sent_7d} this week`} />
+          </div>
         )}
         {st && (
           <section className="panel">
             <h3>Users <span className="small muted">most recently seen first</span></h3>
             <table className="ap-admin-users">
-              <thead><tr><th>Email</th><th>Type</th><th>Joined</th><th>Last seen</th><th>Leagues</th><th>Telegram</th><th><span className="sr-only">Change type</span></th></tr></thead>
+              <thead><tr><th>Email</th><th>Type</th><th>Joined</th><th>Last seen</th><th>Username and league</th><th>Telegram</th><th><span className="sr-only">Change type</span></th></tr></thead>
               <tbody>
                 {st.recent.map((u) => (
                   <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}{u.email}</td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
                     <td>{u.leagues.length ? <span className="ap-admin-leagues">{u.leagues.map((l) => (
-                      <span key={l.id} title={l.id}>{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` (${l.season})` : ""}</span>}</span>
+                      <span key={l.id} title={l.id}>{l.username && <strong>{l.username}</strong>}{l.username ? " in " : ""}{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` (${l.season})` : ""}</span>}</span>
                     ))}</span> : "-"}</td>
                     <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? `, last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
                     <td>{u.role === "owner" ? <span className="small muted" title="An owner's type can't be changed here">fixed</span>

@@ -334,11 +334,16 @@ def waiver_claims(league_id: str, request: Request, state: AppState = Depends(ge
 
 @router.get("/nba-draft")
 def nba_draft(league_id: str, year: int | None = Query(None, ge=1900, le=2100), state: AppState = Depends(get_state)) -> dict:
-    """Research's NBA Drafts tab: one draft class (draft_class). card: the player is in this season's pool, so his card opens."""
-    players = _session(state, league_id).players
+    """Research's NBA Drafts tab: one draft class (draft_class). card: the player is in this season's pool, so his card opens;
+    team_now: who he plays for (None once retired or without a team); pos: his Sleeper positions, else the one he is known by. add_season: the careers stop before this season."""
+    session = _session(state, league_id)
+    players = session.players
     out = draft_class(state.store.root / DB_NAME, year, {pid: r.team_abbr for pid, r in players.items()})
     for p in out["picks"]:
-        p["card"] = bool((r := players.get(p["player_id"])) and r.sleeper_id)
+        r = players.get(p["player_id"])
+        p["card"], p["team_now"] = bool(r and r.sleeper_id), r and r.team_abbr
+        p["pos"] = list(getattr(session.overrides.get(p["player_id"]), "eligibility", None) or filter(None, [p["position"]]))
+    out["add_season"] = (out["through"] or "") < session.league.roster_season
     return out
 
 

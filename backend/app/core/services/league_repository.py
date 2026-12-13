@@ -91,7 +91,7 @@ class LeagueRepository:
         return rel
 
     def summaries(self, ids: list[str] | None = None) -> list[dict]:
-        """One summary per league (id, name, status) of `ids` (default: all); a corrupt file is listed as unreadable instead of hiding the others."""
+        """One summary per league (id, name, status, username: who the user is in the Sleeper league) of `ids` (default: all); a corrupt file is listed as unreadable instead of hiding the others."""
         out = []
         for league_id in self.list_ids() if ids is None else [i for i in ids if self.exists(i)]:
             try:
@@ -107,6 +107,7 @@ class LeagueRepository:
                 "picks": len(doc.draft.picks),
                 "roster_season": doc.league.roster_season,
                 "sleeper_league_id": doc.league.sleeper_league_id,
+                "username": next((m.name for m in doc.managers if m.is_user and m.sleeper_user_id), None),
                 "updated_at": doc.generated_at.isoformat(),
             })
         return out
