@@ -3,6 +3,7 @@ import Dialog from "../core/Dialog.jsx";
 import { api } from "../api.js";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import { Term } from "../core/Terms.jsx";
+import { Err } from "../core/motion.jsx";
 
 const VERDICT = {
   good: { label: "GOOD keep", cls: "good" },
@@ -89,6 +90,7 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const startRef = useRef(null);
   const start = async () => {
     setError(""); setBusy(true);
     try {
@@ -147,10 +149,10 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
         </table>
         <div className="row" style={{ marginTop: 8 }}>
           <button onClick={() => setRows([...rows, emptyRow(managers[0]?.manager_id || "m1")])} data-testid="keeper-add">Add extra row</button>
-          <button className="primary" onClick={start} disabled={busy} data-testid="start-confirm">Start draft{entered ? ` with ${entered} keeper${entered === 1 ? "" : "s"}` : " (no keepers)"}</button>
+          <button ref={startRef} className="primary" onClick={start} disabled={busy} data-testid="start-confirm">Start draft{entered ? ` with ${entered} keeper${entered === 1 ? "" : "s"}` : " (no keepers)"}</button>
           <button onClick={onClose}>Cancel (Esc)</button>
         </div>
-        {error && <div className="error" data-testid="start-error">{error}</div>}
+        <Err field={startRef} data-testid="start-error">{error}</Err>
       </Dialog>
     </div>
   );

@@ -18,6 +18,8 @@ import SpendingGuide from "./SpendingGuide.jsx";
 import MarketPanel from "./MarketPanel.jsx";
 import EditPickDialog from "./EditPickDialog.jsx";
 import Icon from "../core/Icon.jsx";
+import { Err } from "../core/motion.jsx";
+import SearchInput from "../core/SearchInput.jsx";
 
 const POSITIONS = ["PG", "SG", "SF", "PF", "C"];
 
@@ -269,7 +271,7 @@ export default function DraftPage({ leagueId, leagueName }) {
           onReorder={(order) => act("nomination-order", { order }, "put")}
           onMakeNext={(manager_id) => act("next-nominator", { manager_id }, "put")}
         />}
-        {error && <div className="error" data-testid="draft-error">{error}</div>}
+        <Err data-testid="draft-error">{error}</Err>
         {notice && <div className="ok" data-testid="draft-notice">{notice}</div>}
       </div>
 
@@ -345,7 +347,7 @@ export default function DraftPage({ leagueId, leagueName }) {
               <button className={`small chip ${view2 === "nba" ? "on" : ""}`} onClick={() => setView2("nba")} data-testid="rank-view-nba">NBA Teams</button>
             </span>
             {view2 === "players" && <>
-            <input type="text" placeholder="Search players…" value={filter} onChange={(e) => setFilter(e.target.value)} data-testid="rank-filter" />
+            <SearchInput placeholder="Search players…" value={filter} onChange={setFilter} data-testid="rank-filter" />
             <span className="chips">
               <button className={`small chip ${posFilter === "" ? "on" : ""}`} onClick={() => setPosFilter("")}>All</button>
               {POSITIONS.map((p) => <button key={p} className={`small chip ${posClass(p)} ${posFilter === p ? "on" : ""}`} onClick={() => setPosFilter(posFilter === p ? "" : p)} data-testid={`pos-${p}`}>{p}</button>)}

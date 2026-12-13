@@ -7,6 +7,7 @@ import { fmt, tipInfo, todayIso } from "./tz.js";
 import DragScroll from "../core/DragScroll.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
 import { teamName } from "../core/PlayerSearch.jsx";
+import { Num, Swap } from "../core/motion.jsx";
 
 
 const f1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
@@ -25,7 +26,7 @@ function TeamSide({ abbr, line, cls, right }) {
   );
 }
 
-const stat = (label, value, tone) => <div className="sp-stat"><span>{label}</span><strong className={tone ? `pm-${tone}` : undefined}>{value}</strong></div>;
+const stat = (label, value, tone) => <div className="sp-stat"><span>{label}</span><strong className={tone ? `pm-${tone}` : undefined}><Num>{value}</Num></strong></div>;
 
 /** His 14 per-game averages as tiles (the Summary, and over a season's game log). */
 function Averages({ a }) {
@@ -56,11 +57,11 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
               <React.Fragment key={abbr}>
                 {i === 1 && (
                   <div className="gp-status">
-                    <span className={live ? "gp-live" : ""}>{live ? quarters(g.detail) : "Final"}</span>
+                    <Swap as="span" id={live} className={live ? "gp-live" : ""}>{live ? quarters(g.detail) : "Final"}</Swap>
                     <span className="small muted">{fmt(`${g.date}T12:00:00Z`, { weekday: "short", month: "short", day: "numeric" })}</span>
                   </div>
                 )}
-                <TeamSide abbr={abbr} line={pts ?? "—"} cls="gp-pts" right={i === 1} />
+                <TeamSide abbr={abbr} line={<Num>{pts ?? "—"}</Num>} cls="gp-pts" right={i === 1} />
               </React.Fragment>
             ))}
           </div>
@@ -87,7 +88,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
               </React.Fragment>
             ))}
           </div>
-          {next.proj != null && <div className="small muted sp-next-proj">Projected {f1(next.proj)} FP</div>}
+          {next.proj != null && <div className="small muted sp-next-proj">Projected <Num>{f1(next.proj)}</Num> FP</div>}
         </div>
       )}
       <div className="sec">
@@ -179,7 +180,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
                 {LOG_COLS.map(([h, f, k]) => {
                   const tone = r.fp == null ? null : logTone(k, r[k], avg[k]);
                   return <td key={h} className="num log-cell">
-                    {r.fp == null ? "" : <span className={`log-box ${tone || ""}`}>{f(r)}</span>}</td>;
+                    {r.fp == null ? "" : <span className={`log-box ${tone || ""}`}>{r.date === todayIso() ? <Num>{f(r)}</Num> : f(r)}</span>}</td>;
                 })}
               </tr>
             </React.Fragment>

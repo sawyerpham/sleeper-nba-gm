@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Dialog from "../core/Dialog.jsx";
 import { api } from "../api.js";
+import { Err } from "../core/motion.jsx";
 
 export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClose, onSaved }) {
   const managers = view?.managers || [];
@@ -29,6 +30,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const priceRef = useRef(null);
   const save = async (e) => {
     e?.preventDefault();
     setError(""); setBusy(true);
@@ -65,7 +67,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
             </select>
           </label>
           <label>Price $
-            <input type="number" min={minBid} max={maxBid} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="edit-pick-price" autoFocus />
+            <input ref={priceRef} type="number" min={minBid} max={maxBid} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="edit-pick-price" autoFocus />
             <span className="small muted"> cap for this manager: ${maxBid}</span>
             <div className="row" style={{ marginTop: 4 }}>
               <button type="button" className="small" onClick={() => setPrice(clamp(Number(price) - 1))}>−1</button>
@@ -81,7 +83,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
             </select>
           </label>
         </div>
-        {error && <div className="error" data-testid="edit-pick-error">{error}</div>}
+        <Err field={priceRef} data-testid="edit-pick-error">{error}</Err>
         <div className="row" style={{ marginTop: 10 }}>
           <button type="submit" className="primary" disabled={busy} data-testid="edit-pick-save">Save (Enter)</button>
           <button type="button" onClick={onClose}>Cancel (Esc)</button>

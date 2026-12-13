@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import Facts from "./Facts.jsx";
+import { Err } from "./motion.jsx";
 
 function Reports({ reports }) {
   if (!reports || !reports.length) return null;
@@ -56,6 +57,7 @@ export default function DataPage({ onPoolChanged }) {
     if (status?.pull?.state === "done") onPoolChanged?.();
   }, [status?.pull?.state, onPoolChanged]);
 
+  const button = useRef(null);
   const startPull = async () => {
     setError("");
     try {
@@ -84,10 +86,10 @@ export default function DataPage({ onPoolChanged }) {
           <label className="inline"><input type="checkbox" checked={sources.sleeper} onChange={(e) => setSources({ ...sources, sleeper: e.target.checked })} /> Sleeper: positions, injuries and projections</label>
           <label className="inline"><input type="checkbox" checked={forceSleeper} onChange={(e) => setForceSleeper(e.target.checked)} /> download Sleeper's player list again (it allows once a day)</label>
           <label className="inline"><input type="checkbox" checked={skipLogs} onChange={(e) => setSkipLogs(e.target.checked)} /> skip game logs</label>
-          <button className="primary" onClick={startPull} disabled={running} data-testid="pull-button">Update now</button>
+          <button ref={button} className="primary" onClick={startPull} disabled={running} data-testid="pull-button">Update now</button>
           <button onClick={refresh}>Refresh</button>
         </div>
-        {error && <div className="error">{error}</div>}
+        <Err field={button}>{error}</Err>
         <p>
           State: <strong data-testid="pull-state">{pull.state || "idle"}</strong>
           {pull.phase && <>, {pull.phase.replace(/_/g, " ")}</>}

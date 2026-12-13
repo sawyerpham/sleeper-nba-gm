@@ -10,6 +10,7 @@ import DraftPage from "../draft/DraftPage.jsx";
 import PlayersView from "../lockin/PlayersView.jsx";
 import Headshot from "../core/Headshot.jsx";
 import Icon from "../core/Icon.jsx";
+import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
 import useSwipe from "../core/useSwipe.js";
@@ -207,7 +208,7 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
           <h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1>
           {(view === "week" || view === "league") && <WeekNav s={s} />}
           {view === "week" && managerPill}
-          {s.error && <span className="small warn-text">{s.error}</span>}
+          <Err as="span" className="small warn-text">{s.error}</Err>
           <SeasonTools s={s} leagueId={leagueId} />
         </div>
         {view === "week" && (
@@ -264,32 +265,32 @@ function Widgets({ data, plan, shown, open }) {
           <circle cx="40" cy="40" r={R} className="trk" />
           <circle cx="40" cy="40" r={R} className="val" strokeDasharray={`${wait ? 0 : C * p.win_chance} ${C}`} transform="rotate(-90 40 40)" />
         </svg>
-        <div><span className="ap-label">Win chance</span><strong className="ap-num">{wait ? <Skeleton kind="inline" /> : pct(p.win_chance)}</strong></div>
+        <div><span className="ap-label">Win chance</span><strong className="ap-num">{wait ? <Skeleton kind="inline" /> : <Num key={p.roster_id}>{pct(p.win_chance)}</Num>}</strong></div>
       </div>
       <div className="ap-widget">
         <span className="ap-label">Next check-in</span>
-        <strong className="ap-num sm">{next ? fmt(next, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "None"}</strong>
+        <strong className="ap-num sm"><Swap>{next ? fmt(next, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "None"}</Swap></strong>
         {next && <span className="ap-foot">in {untilText(Math.ceil((next - nowMs) / 60000))}</span>}
       </div>
       <div className="ap-widget ap-lock-widget" data-testid="lockable">
         <span className="ap-label">Lockable games{!wait && decided(p) && <span className="ap-label-note">Week is decided, sorted by points gained</span>}</span>
         {wait ? <Skeleton kind="inline" /> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
-          <div className="ap-locks">
+          <Swap as="div" className="ap-locks" id={decided(p)}>
             {lockable.slice(0, 6).map((r) => {
               const e = lockEdge(r), best = r.lock_at?.[0], fpOnly = decided(p), g = lockFp(r);
               return (
                 <button key={r.sid} className="ap-lock" onClick={() => open(r.sid)}>
                   <Headshot sleeperId={r.sid} name={r.name} size={30} />
                   <span className="ap-lock-main"><strong>{r.name}</strong>
-                    <span>Lock {best ? `${best.slot} ` : ""}for {fp(r.x)} FP</span>
-                    {fpOnly ? <span>{fp(r.slot_w ?? r.w)} FP expected if you wait</span>
-                      : r.win_lock != null && <span>{pct(r.win_lock)} locked, {pct(r.win_wait)} open</span>}</span>
-                  {fpOnly ? <span className={`hub-edge ${Math.abs(g) < 0.5 ? "even" : g > 0 ? "up" : "down"}`}>{`${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} FP`}</span>
-                    : r.win_lock != null && <span className={`hub-edge ${Math.abs(e) < 0.015 ? "even" : e > 0 ? "up" : "down"}`} data-tip="Win probability added: win % locked minus win % open">{`${e >= 0 ? "+" : "−"}${Math.abs(e * 100).toFixed(1)}%`}</span>}
+                    <span>Lock {best ? `${best.slot} ` : ""}for <Num>{fp(r.x)}</Num> FP</span>
+                    {fpOnly ? <span><Num>{fp(r.slot_w ?? r.w)}</Num> FP expected if you wait</span>
+                      : r.win_lock != null && <span><Num>{pct(r.win_lock)}</Num> locked, <Num>{pct(r.win_wait)}</Num> open</span>}</span>
+                  {fpOnly ? <span className={`hub-edge ${Math.abs(g) < 0.5 ? "even" : g > 0 ? "up" : "down"}`}><Num>{`${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} FP`}</Num></span>
+                    : r.win_lock != null && <span className={`hub-edge ${Math.abs(e) < 0.015 ? "even" : e > 0 ? "up" : "down"}`} data-tip="Win probability added: win % locked minus win % open"><Num>{`${e >= 0 ? "+" : "−"}${Math.abs(e * 100).toFixed(1)}%`}</Num></span>}
                 </button>
               );
             })}
-          </div>
+          </Swap>
         )}
         {lockable.length > 6 && <span className="ap-foot">+{lockable.length - 6} more</span>}
       </div>
@@ -308,6 +309,9 @@ const MASCOT = String.raw`    /\_/\
  '.   |   .'
    '-...-'`;
 
+/** A call's words (text, or text mixed with tags) with its numbers live. */
+const liveWords = (x) => [x].flat().map((w, i) => (typeof w === "string" ? <Num key={i}>{w}</Num> : w));
+
 /** The Calls list: each call says what to do in white (title, maybe a second line); grey lines under it give the numbers. */
 function Calls({ data, plan }) {
   const calls = plan ? callsOf(data, plan) : [];
@@ -319,9 +323,9 @@ function Calls({ data, plan }) {
       {calls.map((c) => (
         <div key={c.key} className={`ap-row ap-call ${c.tone}`} data-testid="watch-line">
           <span className="ap-call-icon"><Icon name={CALL_ICON[c.kind] || "alert"} /></span>
-          <span className="ap-call-body"><strong>{c.title}</strong>{c.line && <strong>{c.line}</strong>}
-            {c.sub?.map((x, i) => <span key={i} className="small muted">{x}</span>)}</span>
-          <span className="ap-call-when">{!c.when || c.when === "now" ? "Now" : timeOf(c.when)}</span>
+          <span className="ap-call-body"><strong>{liveWords(c.title)}</strong>{c.line && <strong>{liveWords(c.line)}</strong>}
+            {c.sub?.map((x, i) => <span key={i} className="small muted">{liveWords(x)}</span>)}</span>
+          <Swap as="span" className="ap-call-when">{!c.when || c.when === "now" ? "Now" : timeOf(c.when)}</Swap>
         </div>
       ))}
     </section>
@@ -363,9 +367,9 @@ function AppleStandings({ data, onPick }) {
             <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && standing.indexOf(t) < cut ? "in" : ""}`}>
               <b className="ap-st-rank">{standing.indexOf(t) + 1}</b>
               <button type="button" className="ap-st-team" onClick={() => onPick(t.roster_id)} title="Open this team"><TeamName t={t} size={32} rank={false} mine={t.is_user} streak /></button>
-              <strong className="ap-st-num ap-st-pf">{fp(t.fpts)}</strong>
-              <span className="ap-st-num ap-st-pa">{diff != null && fp(t.fpts_against)}</span>
-              <b className={`ap-st-num ap-st-diff ${diff >= 0 ? "good-text" : "warn-text"}`}>{diff != null && `${diff >= 0 ? "+" : "−"}${fp(Math.abs(diff))}`}</b>
+              <strong className="ap-st-num ap-st-pf"><Num>{fp(t.fpts)}</Num></strong>
+              <span className="ap-st-num ap-st-pa">{diff != null && <Num>{fp(t.fpts_against)}</Num>}</span>
+              <b className={`ap-st-num ap-st-diff ${diff >= 0 ? "good-text" : "warn-text"}`}>{diff != null && <Num>{`${diff >= 0 ? "+" : "−"}${fp(Math.abs(diff))}`}</Num>}</b>
               <span className="ap-st-faab">{data.waiver ? `$${(data.faab_budget ?? 100) - (t.faab_used || 0)}` : "?"}</span>
             </div>
             {sort.key === "rank" && sort.dir === 1 && cut > 0 && i === cut - 1 && i < teams.length - 1 && <div className="ap-st-cut"><span>Playoff line</span></div>}
@@ -373,6 +377,22 @@ function AppleStandings({ data, onPick }) {
         );
       })}
     </div>
+  );
+}
+
+/** My players in a game, stacked; hovering (or tabbing to one) fans them out with their names. Clicking one jumps to his card. */
+function Mine({ sids, players }) {
+  const n = sids.length;
+  return (
+    <span className="ap-mine" style={{ "--n": n, "--ov": `min(-4px, (var(--mine-w) - ${(n * 39) / 16}rem) / ${Math.max(1, n - 1)})` }}>{sids.map((sid, i) => {
+      const name = players[sid]?.name || "", go = (e) => { e.stopPropagation(); flashCard(sid); };
+      return (
+        <span key={sid} className="ap-face" role="button" tabIndex={0} aria-label={name} style={{ "--k": n - 1 - i }} onClick={go} onKeyDown={(e) => { if (e.key === "Enter") go(e); }}>
+          <span className="ap-face-pic"><Headshot sleeperId={sid} name={name} size={39} /></span>
+          <span className="ap-face-name" aria-hidden="true">{name.split(" ").slice(1).join(" ") || name}</span>
+        </span>
+      );
+    })}</span>
   );
 }
 
@@ -392,15 +412,13 @@ function Slate({ data, s, rid }) {
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
-              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && <b>{sc ?? ""}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
+              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && <b><Num>{sc ?? ""}</Num></b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
             ))}
             {g.state === "pre" && <b className="ap-vs">-</b>}
           </span>
-          <span className="ap-mine" style={{ "--ov": `min(-4px, (var(--mine-w) - ${((g.mineSids || []).length * 39) / 16}rem) / ${Math.max(1, (g.mineSids || []).length - 1)})` }}>{(g.mineSids || []).map((sid) => (
-            <span key={sid} role="button" title={data.players[sid]?.name} onClick={(e) => { e.stopPropagation(); flashCard(sid); }}><Headshot sleeperId={sid} name={data.players[sid]?.name || ""} size={39} /></span>
-          ))}</span>
+          <Mine sids={g.mineSids || []} players={data.players} />
           <span className="ap-meta">
-            <span className="ap-game-status">{g.state === "in" ? <><i className="live-dot" />{quarters(g.detail)}</> : g.state === "post" ? "Final" : timeOf(g.tip)}</span>
+            <Swap as="span" className="ap-game-status" id={g.state}>{g.state === "in" ? <><i className="live-dot" />{quarters(g.detail)}</> : g.state === "post" ? "Final" : timeOf(g.tip)}</Swap>
             {g.state !== "post" && <a className="gp-watch" href={watchUrl(findMatch(matches, g.sel.game, g.sel.team))} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>▶ Watch</a>}
           </span>
         </div>

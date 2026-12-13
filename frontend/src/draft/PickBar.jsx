@@ -4,6 +4,7 @@ import Headshot from "../core/Headshot.jsx";
 import { tierHue } from "../core/Pos.jsx";
 import { Term, TERMS } from "../core/Terms.jsx";
 import Icon from "../core/Icon.jsx";
+import { Err, Num } from "../core/motion.jsx";
 
 export default function PickBar({ leagueId, view, player, nominatedBy, tier, search, onCancel, onPicked, live }) {
   const managers = view?.managers || [];
@@ -60,7 +61,7 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
           {nominatedBy && <span className="small muted">by {nominatedBy}</span>}
           {tier && tier.tier_size > 1 && <span className={`tier-tag ${tier.tier_left <= 2 ? "last" : ""}`} style={tierHue(tier.tier)} data-tip={TERMS.tier[1]}>T{tier.tier}, {tier.tier_left - 1 === 0 ? "last one in his tier" : `${tier.tier_left - 1} more like him left`}</span>}
           {live && <LiveBid live={live} />}
-          {rec && <span className="small muted"><span className="fact"><Term k="worth">worth</Term> <strong>${Math.round(rec.fair_value)}</strong></span><span className="fact"><Term k="max">max</Term> <strong data-testid="pick-recommended">${rec.recommended_max}</strong></span></span>}
+          {rec && <span className="small muted"><span className="fact"><Term k="worth">worth</Term> <strong>$<Num>{Math.round(rec.fair_value)}</Num></strong></span><span className="fact"><Term k="max">max</Term> <strong data-testid="pick-recommended">$<Num>{rec.recommended_max}</Num></strong></span></span>}
           <span className="spacer" />
           {search}
           <button type="button" className="small ghost" onClick={onCancel} title="close (Esc)" data-testid="pick-cancel">Cancel</button>
@@ -76,7 +77,7 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
                 title={empty ? "enter a price first" : tooMuch ? `cap $${m.budget.max_bid}` : `wins at $${n}`}
                 data-testid={`pick-mgr-${m.manager_id}`}
               >
-                {m.name}<span className="mgr-max" data-testid={`pick-max-${m.manager_id}`} data-tip={TERMS.cap[1]}>${m.budget.max_bid}</span>
+                {m.name}<span className="mgr-max" data-testid={`pick-max-${m.manager_id}`} data-tip={TERMS.cap[1]}>$<Num>{m.budget.max_bid}</Num></span>
               </button>
             );
           })}
@@ -87,7 +88,7 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
             {interest.map(({ m, why }) => <span key={m.manager_id} className="fact"><strong>{m.name}</strong> ({why})</span>)}
           </div>
         )}
-        {error && <div className="error" data-testid="pick-error">{error}</div>}
+        <Err field={priceRef} data-testid="pick-error">{error}</Err>
       </div>
       <div className="numpad-wrap">
         <div className="price-box">
@@ -118,7 +119,7 @@ function LiveBid({ live }) {
   const left = live.timer_end_at ? Math.max(0, Math.ceil((Date.parse(live.timer_end_at) - now) / 1000)) : null;
   return (
     <span className="live-bid" data-testid="live-bid" title="live from Sleeper">
-      <span className="live-dot" /> high bid <strong>${live.high_bid ?? "?"}</strong>{live.leader && <> by {live.leader}</>}
+      <span className="live-dot" /> high bid <strong>$<Num>{live.high_bid ?? "?"}</Num></strong>{live.leader && <> by {live.leader}</>}
       {left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left}s</span>}
     </span>
   );

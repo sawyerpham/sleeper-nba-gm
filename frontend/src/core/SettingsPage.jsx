@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { PosTag } from "./Pos.jsx";
 import { api } from "../api.js";
 import useSaveShortcut from "../useSaveShortcut.js";
+import { Err, Swap } from "./motion.jsx";
 
 const SLOT_TYPES = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL", "BN", "IR"];
 const BASE_KEYS = ["pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "ftm", "fta", "fg3m", "fg3a", "oreb", "dreb", "pf"];
@@ -40,6 +41,7 @@ export default function SettingsPage({ leagueId }) {
   }, [leagueId]);
   useEffect(() => { load(); }, [load]);
 
+  const saveRef = useRef(null);
   const dirty = s && saved && JSON.stringify(s) !== JSON.stringify(saved);
 
   const save = useCallback(async () => {
@@ -205,10 +207,10 @@ export default function SettingsPage({ leagueId }) {
         </div>
 
       <div className="row sticky-bar">
-        <button className="primary" onClick={save} data-testid="settings-save">Save settings (Ctrl+S)</button>
-        {dirty ? <span className="badge dirty" data-testid="settings-dirty">unsaved changes</span> : <span className="muted small">all changes saved</span>}
+        <button ref={saveRef} className="primary" onClick={save} data-testid="settings-save">Save settings (Ctrl+S)</button>
+        <Swap id={!!dirty}>{dirty ? <span className="badge dirty" data-testid="settings-dirty">unsaved changes</span> : <span className="muted small">all changes saved</span>}</Swap>
         {dirty && <button onClick={() => setS(saved)}>Discard</button>}
-        {msg && <span className="ok">{msg}</span>}{error && <span className="error">{error}</span>}
+        {msg && <span className="ok">{msg}</span>}<Err as="span" field={saveRef}>{error}</Err>
       </div>
     </div>
   );

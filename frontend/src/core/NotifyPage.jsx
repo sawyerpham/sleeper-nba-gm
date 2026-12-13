@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
+import { Err, Swap } from "./motion.jsx";
 
 // [setting, label, text before the minutes box, lead setting, text after it]; no lead setting = the text alone.
 const KINDS = [
@@ -25,6 +26,7 @@ export function useNotify() {
 export function TelegramLink({ st, reload }) {
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
+  const button = useRef(null);
   useEffect(() => {
     if (!waiting || st?.linked) return setWaiting(false);
     const t = setInterval(reload, 3000), stop = setTimeout(() => setWaiting(false), 10 * 60000);
@@ -54,10 +56,10 @@ export function TelegramLink({ st, reload }) {
   }
   return (
     <span data-testid="telegram-unlinked">
-      <button className="primary" onClick={link} disabled={!st.bot} data-testid="telegram-link">Link Telegram</button>
-      <span className="small muted"> {waiting ? "Tap Start in Telegram, this updates by itself…" : "Opens Telegram: tap Start and you're set."}</span>
+      <button ref={button} className="primary" onClick={link} disabled={!st.bot} data-testid="telegram-link">Link Telegram</button>
+      <span className="small muted"> <Swap>{waiting ? "Tap Start in Telegram, this updates by itself…" : "Opens Telegram: tap Start and you're set."}</Swap></span>
       {!st.bot && <span className="warn-text small"> Couldn't reach Telegram, try again later.</span>}
-      {error && <span className="warn-text small"> {error}</span>}
+      {" "}<Err as="span" className="warn-text small" field={button}>{error}</Err>
     </span>
   );
 }
@@ -90,7 +92,7 @@ export default function NotifyPage() {
             points of win chance <span className="muted">(0 = every lock call; the card's WPA)</span></label>
         </div>
       ) : st?.error ? <div className="small muted loading">{st.error}</div> : <Skeleton kind="form" />}
-      {msg && <div className={`small ${msg === "Saved" ? "muted" : "warn-text"}`} data-testid="notify-msg">{msg}</div>}
+      {msg === "Saved" ? <div className="small muted" data-testid="notify-msg">{msg}</div> : <Err className="small warn-text" data-testid="notify-msg">{msg}</Err>}
     </div>
   );
 }

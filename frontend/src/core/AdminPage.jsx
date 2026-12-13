@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import DataPage from "./DataPage.jsx";
+import { Err, Num, Swap, shake } from "./motion.jsx";
+import SearchInput from "./SearchInput.jsx";
 
 const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 
@@ -10,6 +12,7 @@ const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: "
 function BotSettings() {
   const [bot, setBot] = useState(null);
   const [token, setToken] = useState("");
+  const field = useRef(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const load = () => api.get("/admin/telegram").then(setBot).catch((e) => setMsg(e.message));
@@ -24,6 +27,7 @@ function BotSettings() {
       load();
     } catch (e) {
       setMsg(e.message);
+      shake(field.current);
     } finally {
       setBusy(false);
     }
@@ -35,7 +39,7 @@ function BotSettings() {
         ? <>Alerts go out from <strong>@{bot.bot || "?"}</strong> <span className="small muted">({bot.linked} chats linked)</span></>
         : "No bot set: Telegram alerts are off for everyone."}</p>
       <form className="ap-admin-bot" onSubmit={(e) => { e.preventDefault(); save(token.trim()); }}>
-        <input type="password" autoComplete="off" placeholder="New bot token from @BotFather" aria-label="Bot token" value={token}
+        <input type="password" autoComplete="off" ref={field} placeholder="New bot token from @BotFather" aria-label="Bot token" value={token}
           onChange={(e) => setToken(e.target.value)} data-testid="admin-bot-token" />
         <button type="submit" className="primary" disabled={busy || !token.trim()} data-testid="admin-bot-save">{bot?.configured ? "Switch bot" : "Set bot"}</button>
         {bot?.configured && <button type="button" disabled={busy} onClick={() => save("")} data-testid="admin-bot-remove">Remove</button>}
@@ -60,8 +64,8 @@ function UserSearch({ telegram, exclude = [], onPick, label, testid }) {
   const pick = (u) => { onPick(u); setQ(""); };
   return (
     <div className="ap-admin-search">
-      <input type="search" value={q} placeholder={label} aria-label={label} maxLength={100} data-testid={testid}
-        onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits?.length) pick(hits[0]); } }} />
+      <SearchInput value={q} placeholder={label} aria-label={label} maxLength={100} data-testid={testid}
+        onChange={setQ} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (hits?.length) pick(hits[0]); } }} />
       {hits && (
         <ul>{hits.length ? hits.map((u) => (
           <li key={u.id}><button type="button" onClick={() => pick(u)}>{u.email}{u.tg_name && <span className="small muted"> {u.tg_name}</span>}</button></li>
@@ -135,6 +139,7 @@ function SendTelegram({ total }) {
   const [msg, setMsg] = useState("");
   const send = async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
     if (!window.confirm(`Send this to ${chosen(total, to)}?`)) return;
     setBusy(true); setMsg("");
     try {
@@ -143,6 +148,7 @@ function SendTelegram({ total }) {
       if (r.sent) setText("");
     } catch (err) {
       setMsg(err.message);
+      shake(form.querySelector("[type=submit]"));
     } finally {
       setBusy(false);
     }
@@ -154,7 +160,7 @@ function SendTelegram({ total }) {
         <form className="ap-admin-send" onSubmit={send}>
           <Recipients total={total} telegram value={to} onChange={setTo} testid="admin-send-to" />
           <textarea rows={3} maxLength={2000} placeholder="Message" aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-send-text" />
-          <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-send-go">{busy ? "Sending…" : "Send"}</button>
+          <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-send-go"><Swap>{busy ? "Sending…" : "Send"}</Swap></button>
         </form>
       )}
       {msg && <p className="small" role="status">{msg}</p>}
@@ -171,6 +177,7 @@ function SiteBannerForm({ total, banners, onChange }) {
   const [msg, setMsg] = useState("");
   const post = async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
     if (!window.confirm(`Show this banner to ${chosen(total, to)}?`)) return;
     setBusy(true); setMsg("");
     try {
@@ -178,6 +185,7 @@ function SiteBannerForm({ total, banners, onChange }) {
       onChange(r.banners); setText(""); setMsg("Posted.");
     } catch (err) {
       setMsg(err.message);
+      shake(form.querySelector("[type=submit]"));
     } finally {
       setBusy(false);
     }
@@ -189,7 +197,7 @@ function SiteBannerForm({ total, banners, onChange }) {
       <form className="ap-admin-send" onSubmit={post}>
         <Recipients total={total} value={to} onChange={setTo} testid="admin-banner-to" />
         <textarea rows={2} maxLength={500} placeholder="Message" aria-label="Banner message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-banner-text" />
-        <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-banner-go">{busy ? "Posting…" : "Post banner"}</button>
+        <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-banner-go"><Swap>{busy ? "Posting…" : "Post banner"}</Swap></button>
       </form>
       {msg && <p className="small" role="status">{msg}</p>}
       {banners?.length > 0 && (
@@ -232,11 +240,11 @@ export default function AdminPage({ onPoolChanged }) {
   return (
     <div className="ap-page ap-view-admin" data-testid="admin">
       <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>
-      {error && <div className="panel error">{error}</div>}
+      <Err className="panel error">{error}</Err>
       <div className="ap-scroll ap-admin">
         <div className="ap-admin-tiles">
           {tiles.map(([label, n, foot]) => (
-            <div key={label} className="ap-widget"><span className="ap-label">{label}</span><strong className="ap-num sm">{n}</strong><span className="ap-foot">{foot}</span></div>
+            <div key={label} className="ap-widget"><span className="ap-label">{label}</span><strong className="ap-num sm"><Num>{n}</Num></strong><span className="ap-foot">{foot}</span></div>
           ))}
         </div>
         {st && (

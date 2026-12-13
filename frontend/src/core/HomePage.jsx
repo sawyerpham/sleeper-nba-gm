@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { api } from "../api.js";
 import TeamMap from "./TeamMap.jsx";
+import { Err, Swap, shake } from "./motion.jsx";
 
 const APPLY = ["name", "scoring", "roster_slots", "budget", "num_managers", "keepers", "waivers"];   // budget before num_managers: new managers get it
 const sleeperId = (text) => (String(text).match(/\d{12,}/) || [])[0] || null;
@@ -18,6 +19,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
   const [paste, setPaste] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const userRef = useRef(null), leagueRef = useRef(null);
   const [warn, setWarn] = useState(null);   // {id, list}: scoring the app can't count, shown before opening the league
 
   const find = async () => {
@@ -36,6 +38,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
   };
 
   const connect = async (sid = sleeperId(league), userId = found?.user_id) => {
+    if (!sid) shake(leagueRef.current);   // the same message twice in a row wouldn't shake it again
     if (!sid) return setError("Paste your Sleeper league ID or its link (the long number in sleeper.com/leagues/…).");
     setBusy(true); setError("");
     const want = `sleeper-${sid}`;
@@ -77,13 +80,13 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
     <div className="home" data-testid="home-page">
       {!leagueId && (
         <div className="home-import" data-testid="home-import-form">
-          <input type="text" value={username} onChange={(e) => { setUsername(e.target.value); setFound(null); }} onKeyDown={go}
+          <input ref={userRef} type="text" value={username} onChange={(e) => { setUsername(e.target.value); setFound(null); }} onKeyDown={go}
             placeholder="Sleeper username" aria-label="Sleeper username" autoComplete="username" data-testid="home-username" />
-          {paste && <input type="text" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={go}
+          {paste && <input ref={leagueRef} type="text" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={go}
             placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" data-testid="home-league" />}
           {paste
-            ? <button className="primary" onClick={() => connect()} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import">{busy ? "Importing…" : "Connect"}</button>
-            : <button className="primary" onClick={find} disabled={busy || !username.trim()} data-testid="home-find">{busy ? "Looking…" : "Find my leagues"}</button>}
+            ? <button className="primary" onClick={() => connect()} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import"><Swap>{busy ? "Importing…" : "Connect"}</Swap></button>
+            : <button className="primary" onClick={find} disabled={busy || !username.trim()} data-testid="home-find"><Swap>{busy ? "Looking…" : "Find my leagues"}</Swap></button>}
           {found?.leagues.length > 0 && (
             <div className="home-leagues" data-testid="home-leagues">
               <span className="small muted">Pick your league</span>
@@ -97,7 +100,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
           {found && !found.leagues.length && <div className="small muted home-note">No NBA leagues this season for {username.trim()}. Paste your league link instead.</div>}
           <button className="link small home-paste" onClick={() => setPaste(!paste)} data-testid="home-paste-toggle">
             {paste ? "Find my leagues by username instead" : "Or paste a league ID or link"}</button>
-          {error && <div className="error">{error}</div>}
+          <Err field={paste && !/^No (manager|Sleeper user)/.test(error) ? leagueRef : userRef}>{error}</Err>
           {warn && (
             <div className="home-warn" role="alert" data-testid="home-scoring-warn">
               <span>Your league also scores <strong>{warn.list.join(", ")}</strong>, which this app can't count yet, so its fantasy points will be a little off.</span>

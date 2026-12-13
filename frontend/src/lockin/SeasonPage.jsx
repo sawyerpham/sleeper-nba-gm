@@ -19,6 +19,8 @@ import { fmt, setZone, timeOf, tipInfo, todayIso } from "./tz.js";
 import { markLock } from "./markLock.js";
 import { reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
+import { Num, Swap } from "../core/motion.jsx";
+import SearchInput from "../core/SearchInput.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
 import useBackdrop from "../core/useBackdrop.js";
 import useSwipe from "../core/useSwipe.js";
@@ -156,11 +158,11 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
         <div className="gp-score">
           {g.teams.map((t, i) => (
             <React.Fragment key={t.abbr}>
-              {i === 1 && <div className="gp-status">{g.state !== "in" && g.state !== "post" && mins > 0 && <span className="small muted">TIPS IN</span>}<span className={g.state === "in" ? "gp-live" : ""}>{status}</span><span className="small muted">{when}</span></div>}
+              {i === 1 && <div className="gp-status">{g.state !== "in" && g.state !== "post" && mins > 0 && <span className="small muted">TIPS IN</span>}<Swap as="span" id={g.state} className={g.state === "in" ? "gp-live" : ""}>{status}</Swap><span className="small muted">{when}</span></div>}
               <div className={`gp-team ${i ? "gp-home" : ""}`}>
                 {t.logo && <TeamLink abbr={t.abbr}><img src={t.logo} alt="" width={40} height={40} /></TeamLink>}
                 <div><div className="gp-abbr"><TeamLink abbr={t.abbr} />{g.state !== "pre" && t.record && <span className="gp-rec"> {t.record}</span>}</div>
-                  {g.state === "pre" ? <div className="gp-record">{t.record || "—"}</div> : <div className="gp-pts">{t.score ?? "—"}</div>}</div>
+                  {g.state === "pre" ? <div className="gp-record">{t.record || "—"}</div> : <div className="gp-pts"><Num>{t.score ?? "—"}</Num></div>}</div>
               </div>
             </React.Fragment>
           ))}
@@ -179,10 +181,10 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
                       <GpHead src={r.head} size={34} />
                       <div>
                         <div className={`gp-name ${own?.mine ? "gp-mine-name" : ""}`}>{r.name}{r.jersey && <span className="gp-jersey">#{r.jersey}</span>}</div>
-                        <div className="gp-line"><span className="gp-fp">{fp(r.fp)} FP</span>
-                          {r.min != null && <span><strong>{r.min}</strong> MIN</span>}
-                          {r.lead.map(([k, v]) => <span key={k}><strong>{v}</strong> {k}</span>)}
-                          <span><strong>{r.stats.tpm}/{r.stats.tpa}</strong> 3PT</span></div>
+                        <div className="gp-line"><span className="gp-fp"><Num>{fp(r.fp)}</Num> FP</span>
+                          {r.min != null && <span><strong><Num>{r.min}</Num></strong> MIN</span>}
+                          {r.lead.map(([k, v]) => <span key={k}><strong><Num>{v}</Num></strong> {k}</span>)}
+                          <span><strong><Num>{`${r.stats.tpm}/${r.stats.tpa}`}</Num></strong> 3PT</span></div>
                       </div>
                     </div>
                   );
@@ -208,8 +210,8 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
                             <span className="gp-name">{initialName(r.name)}</span>
                           </span>
                         </td>
-                        <td className="num"><strong>{fp(r.fp)}</strong></td>
-                        {BOX_COLS.map(([h, f]) => <td key={h} className="num">{f(r)}</td>)}
+                        <td className="num"><strong><Num>{fp(r.fp)}</Num></strong></td>
+                        {BOX_COLS.map(([h, f]) => <td key={h} className="num"><Num>{f(r)}</Num></td>)}
                       </tr>
                     );
                   })}</tbody></table>
@@ -245,6 +247,8 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
         const later = games.slice(i + 1).some((x) => x.state !== "pre" || x.fp != null);
         const dead = lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
         const upcoming = g.state === "pre" && !played && !dead;
+        // He plays that day but sits on the bench, so the game can't be locked: a dashed grey outline instead of the blue one.
+        const sits = benched && upcoming && (g.date === day || g.date === today);
         const toggle = !onLock ? null : lockDate === g.date ? "" : !lockDate && g.state === "post" && played && !benched ? g.date : null;
         const lockClick = (e) => { e.stopPropagation(); onLock(toggle); };
         const exp = live && g.pace != null ? g.pace : g.proj;
@@ -254,13 +258,13 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : dead && !toggle && "can't be locked",
+          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : sits ? "on the bench: can't be locked" : dead && !toggle && "can't be locked",
           toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked" : "padlock: lock"),
         ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
-            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
+            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
             {cols && <img className="gch-bg" src={teamLogo(g.opp)} alt="" />}
             <span className="gch-day">{live ? shortQuarter(g.detail) : cols ? `${g.home ? "vs" : "@"} ${g.opp}` : dayName(g.date)} <span className="gch-time">{live ? "LIVE"
@@ -268,8 +272,8 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
               : played ? "final" : timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a")}</span></span>
             {toggle && <button className="gch-lockbtn corner" onClick={lockClick} aria-label="Lock" data-testid="lock-game"><LockIcon open /></button>}
             {toggle === "" && <button className="gch-lockbtn corner unlock" onClick={lockClick} aria-label="Unlock" data-testid="unlock-game"><LockIcon /></button>}
-            {graph ? <><span className="gch-fp">{fp(played ? g.fp : exp)}</span>
-              {live && <span className={`gch-exp ${g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}>{fp(exp)}</span>}</> : <span className="gch-fp">{played ? fp(g.fp) : "—"}<span className={`gch-exp ${live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}>{fp(exp)}</span></span>}
+            {graph ? <><span className="gch-fp"><Num>{fp(played ? g.fp : exp)}</Num></span>
+              {live && <span className={`gch-exp ${g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span>}</> : <span className="gch-fp"><Num>{played ? fp(g.fp) : "—"}</Num><span className={`gch-exp ${live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span></span>}
           </span>
         );
       });
@@ -369,7 +373,7 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, set
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={r.slot === "BN" || r.slot === "IR"} lane={lane} cols={cols}
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={r.slot === "BN" || r.slot === "IR"} lane={lane} cols={cols}
           onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null}
           onLock={setLock ? (date) => setLock(r.sid, date) : null} />
       </div>
@@ -506,7 +510,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
         {arrows && <button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>}
         <div className="mu-team">
           <TeamName t={shown} cls="mc-name" size={34} mine={isMine} />
-          <span className="mu-score">{Math.abs(shown.expected - shown.points) >= 0.005 && <span className="mu-exp-total">{shown.expected}</span>}<span className="mc-points">{fp(shown.points)}</span></span>
+          <span className="mu-score">{Math.abs(shown.expected - shown.points) >= 0.005 && <span className="mu-exp-total"><Num key={shown.roster_id}>{shown.expected}</Num></span>}<span className="mc-points"><Num key={shown.roster_id}>{fp(shown.points)}</Num></span></span>
         </div>
         <div className="mu-mid">
           {!arrows && !mobile && <span className="mu-mid-nav"><button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>
@@ -515,7 +519,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
           {!isMine && <button className="tiny" onClick={() => { setIdx(mineIdx); setPick(plan.roster_id); }}>mine</button>}
         </div>
         {!thin && <div className="mu-team right">
-          {o && <span className="mu-score"><span className="mc-points">{fp(o.points)}</span>{Math.abs(o.expected - o.points) >= 0.005 && <span className="mu-exp-total">{o.expected}</span>}</span>}
+          {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{Math.abs(o.expected - o.points) >= 0.005 && <span className="mu-exp-total"><Num key={shown.roster_id}>{o.expected}</Num></span>}</span>}
           {o && <span className="small muted">{o.locked} locked</span>}
           {o ? <TeamName t={o} cls="mc-name" size={34} /> : <span className="mc-name">no opponent</span>}
         </div>}
@@ -524,7 +528,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
       <div className="mu-scroll">
       {cols && lane && <div className="mu-days" data-testid="mu-days">{[lane.l, lane.r].filter((x) => x != null).map((x, i) => (
         <div key={i} className="mu-days-row" style={{ left: x, width: lane.w, gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
-          {cols.map((d) => <span key={d}>{dayName(d)}</span>)}</div>))}</div>}
+          {cols.map((d) => <span key={d} className={d === data.today ? "is-today" : undefined}>{dayName(d)}</span>)}</div>))}</div>}
       <div className="mu-grid with-arrows" ref={gridRef} style={{ gridTemplateRows: tracks.join(" "), minHeight: minH }}>
         {arrows && <SwapArrows pairs={me.pairs} side="left" gutter={gutter} names={(sid) => data.players[sid]?.name || sid} />}
         {!thin && arrows && <SwapArrows pairs={them.pairs} side="right" gutter={gutter} names={(sid) => data.players[sid]?.name || sid} />}
@@ -782,7 +786,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
     <div className="news-col">
       <div className="panel news-filters" data-testid="news-filters">
         {mobile && <button type="button" onClick={() => setTeamsOpen(true)} data-testid="teams-report-open">Teams Report</button>}
-        <input type="search" placeholder="Search player, team, manager or note…" value={q} onChange={(e) => setQ(e.target.value)} data-testid="news-search" />
+        <SearchInput placeholder="Search player, team, manager or note…" value={q} onChange={setQ} data-testid="news-search" />
         <TeamPick value={nba} onChange={setNba} teams={nbaTeams} />
         {tab === "league" && <select value={mgr} onChange={(e) => setMgr(e.target.value)} data-testid="news-manager"><option value="">All managers</option>{managers.map((m) => <option key={m}>{m}</option>)}</select>}
         <label className="inline"><input type="checkbox" checked={inj} onChange={(e) => setInj(e.target.checked)} data-testid="news-injuries" /> Injuries only</label>
@@ -818,14 +822,14 @@ function BestGames({ leagueId, week, openPid, openGame }) {
               <div className="best-main">
                 <div><strong className={b.player_id && openPid ? "clickable" : ""} onClick={b.player_id && openPid ? () => openPid(b.player_id) : undefined}>{b.name}</strong>
                   {" "}<span className="small muted"><PosList list={b.pos} /></span></div>
-                <div className="small muted best-line">{b.lead.map(([k, v]) => <span key={k}><strong>{v}</strong> {k}</span>)}
-                  <span>{b.fg[0]}/{b.fg[1]} FG</span><span>{b.tp[0]}/{b.tp[1]} 3PT</span><span>{b.ft[0]}/{b.ft[1]} FT</span><span>{b.min} MIN</span></div>
+                <div className="small muted best-line">{b.lead.map(([k, v]) => <span key={k}><strong><Num>{v}</Num></strong> {k}</span>)}
+                  <span><Num>{`${b.fg[0]}/${b.fg[1]}`}</Num> FG</span><span><Num>{`${b.tp[0]}/${b.tp[1]}`}</Num> 3PT</span><span><Num>{`${b.ft[0]}/${b.ft[1]}`}</Num> FT</span><span><Num>{b.min}</Num> MIN</span></div>
               </div>
-              <span className="best-fp">{fp(b.fp)}<small>FP</small></span>
+              <span className="best-fp"><Num>{fp(b.fp)}</Num><small>FP</small></span>
               <div className={`best-gamecard ${g.event && openGame ? "clickable" : ""}`}
                 onClick={g.event && openGame ? () => openGame({ game: g, team: b.team, sid: b.sid, name: b.name }) : undefined}>
                 {[away, home].map(([abbr, pts]) => (
-                  <div key={abbr} className={`best-gc-team ${abbr === b.team ? "his" : ""}`}><TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" width={16} height={16} /></TeamLink> {abbr}<strong>{pts ?? "—"}</strong></div>))}
+                  <div key={abbr} className={`best-gc-team ${abbr === b.team ? "his" : ""}`}><TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" width={16} height={16} /></TeamLink> {abbr}<strong><Num>{pts ?? "—"}</Num></strong></div>))}
                 <div className="best-gc-status"><span className={g.state === "in" ? "gp-live" : ""}>{status}</span> {dayName(g.date)}</div>
               </div>
             </div>
@@ -934,10 +938,10 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
                     onClick={() => show(m.roster_id)} data-tip={openMatchup ? "Jump to this team's matchup" : "Show this team's roster and games"}>
                     <TeamName t={t} size={36} mine={!!t.is_user} />
                     <span className="lm-score">
-                      {!over && w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)">{fp(w.exp)}</span>}
-                      <strong>{fp(m.points || 0)}</strong>
+                      {!over && w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
+                      <strong><Num>{fp(m.points || 0)}</Num></strong>
                     </span>
-                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w && `${Math.round(w.win * 100)}%`}</span>}
+                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w && <Num>{`${Math.round(w.win * 100)}%`}</Num>}</span>}
                   </div>
                 );
               })}

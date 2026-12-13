@@ -74,6 +74,7 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] .ap-sheet :is(.sec, .sp-game) { background: var(--panel-2); border-color: var(--border); }
 :root[data-theme="apple"] .panel.matchup { background: var(--panel); }
 :root[data-theme="apple"] .game-chip.today { background: var(--primary-soft); border-color: transparent; }
+:root[data-theme="apple"] .game-chip.sits { border: 1px dashed var(--muted); }
 :root[data-theme="apple"] .modal-backdrop { background: rgba(0, 0, 0, 0.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 :root[data-theme="apple"] .modal { background: var(--panel); border-radius: 4px; border-color: var(--border-inner); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3); }
 :root[data-theme="apple"] .log-box.even { background: #ffd60a; }

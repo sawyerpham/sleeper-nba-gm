@@ -12,6 +12,7 @@ import Facts from "./Facts.jsx";
 import Icon from "./Icon.jsx";
 import InjuryTag from "./InjuryTag.jsx";
 import { useWatch } from "./watch.js";
+import { Swap } from "./motion.jsx";
 
 const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
 const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["career", "Career"], ["history", "History"]];
@@ -110,7 +111,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
           ["Exp", bio.years_exp != null && (bio.years_exp ? `${bio.years_exp} yr${bio.years_exp > 1 ? "s" : ""}` : "Rookie")]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       </div>
-      {season && <button className={`small watch-btn ${watched.includes(shownId) ? "on" : ""}`} onClick={() => toggleWatch(shownId)} data-testid="watch-btn">{watched.includes(shownId) ? "Unwatch" : "Watch"}</button>}
+      {season && <button className={`small watch-btn ${watched.includes(shownId) ? "on" : ""}`} onClick={() => toggleWatch(shownId)} data-testid="watch-btn"><Swap>{watched.includes(shownId) ? "Unwatch" : "Watch"}</Swap></button>}
       </div>
       {error && <div className="error">{error}</div>}
     </>
@@ -151,7 +152,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
           {TABS.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`profile-${id}`}>{label}</button>)}
         </nav>
         {!ready ? <Skeleton kind={tab === "log" ? "log" : "summary"} />
-          : tab === "summary" ? <SeasonSummary sea={sea} onOpenGame={onOpenGame} onOpenMatchup={onOpenMatchup} />
+          : tab === "summary" ? <SeasonSummary key={sea.player_id} sea={sea} onOpenGame={onOpenGame} onOpenMatchup={onOpenMatchup} />
           : tab === "log" ? <SeasonLog key={sea.player_id} sea={sea} leagueId={leagueId} onOpenGame={onOpenGame} view={view} onView={onView} />
           : tab === "team" ? (teamCard || <div className="small muted">No NBA team.</div>)
           : tab === "career" ? <SeasonCareer key={sea.player_id} sea={sea} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={onSelectPlayer}

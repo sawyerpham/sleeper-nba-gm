@@ -42,7 +42,7 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       - name: Lineup swap checks
-        run: node src/lockin/swaps.check.mjs && node src/lockin/slate.check.mjs
+        run: node src/lockin/swaps.check.mjs && node src/lockin/slate.check.mjs && node src/core/digits.check.mjs
       - name: Build
         run: npm run build
 

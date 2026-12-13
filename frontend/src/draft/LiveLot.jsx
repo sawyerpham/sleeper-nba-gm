@@ -5,6 +5,7 @@ import { PosList, PosTag } from "../core/Pos.jsx";
 import { tierHue } from "../core/Pos.jsx";
 import { CallBadge, Term, TERMS, liveCall } from "../core/Terms.jsx";
 import { bidSound, nominationSound } from "../core/sounds.js";
+import { Num } from "../core/motion.jsx";
 
 export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen }) {
   const [spend, setSpend] = useState(null);
@@ -92,8 +93,8 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         )}
         <div className="live-big" data-tip={TERMS.worth[1]}>
           <div className="bid-label">Worth</div>
-          <div className="live-lot-price" data-testid="live-worth">{spend ? `$${Math.round(spend.fair_value)}` : "—"}</div>
-          <div className="live-big-sub">Max {can ? `$${spend.recommended}` : "—"}</div>
+          <div className="live-lot-price" data-testid="live-worth"><Num key={lot.player_id}>{spend ? `$${Math.round(spend.fair_value)}` : "—"}</Num></div>
+          <div className="live-big-sub">Max <Num key={lot.player_id}>{can ? `$${spend.recommended}` : "—"}</Num></div>
         </div>
         <div key={flash} className={`live-lot-bid ${flash ? "flash" : ""}`} data-testid="live-bid-card" data-tip="Live from Sleeper.">
           <div className="bid-label"><span className="rec-dot" />High bid</div>

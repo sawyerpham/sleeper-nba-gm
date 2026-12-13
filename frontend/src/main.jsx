@@ -6,6 +6,7 @@ import "./ui-apple/apple.css";
 import { startEarly } from "./api.js";
 import { SEASON_VIEWS, startingTab } from "./core/Shell.jsx";
 import keyboardClicks from "./core/keyboardClicks.js";
+import { shake } from "./core/motion.jsx";
 
 // Today's lineup is asked for while the sign-in check is still on its way, when this page opens on a season tab (a refusal just
 // means the check fails too, and the sign-in form shows).
@@ -26,6 +27,9 @@ document.addEventListener("scroll", (e) => {
   clearTimeout(stopTimers.get(el));
   stopTimers.set(el, setTimeout(() => delete el.dataset.scrolling, 700));
 }, { capture: true, passive: true });
+
+// A field the browser itself refuses (a malformed email, a number out of range).
+document.addEventListener("invalid", (e) => shake(e.target), true);
 
 keyboardClicks();
 document.documentElement.dataset.theme = "apple";   // before the sign-in gate, so the login page has the app's theme too

@@ -3,6 +3,7 @@ import Headshot from "./Headshot.jsx";
 import { PosList } from "./Pos.jsx";
 import { api, qs } from "../api.js";
 import Icon from "./Icon.jsx";
+import { ClearSearch } from "./SearchInput.jsx";
 
 export const TEAMS = ("ATL Atlanta Hawks,BOS Boston Celtics,BKN Brooklyn Nets,CHA Charlotte Hornets,CHI Chicago Bulls,CLE Cleveland Cavaliers," +
   "DAL Dallas Mavericks,DEN Denver Nuggets,DET Detroit Pistons,GSW Golden State Warriors,HOU Houston Rockets,IND Indiana Pacers," +
@@ -117,7 +118,7 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
           ))) : rows.map((r) => row(r))}
         </div>
       )}
-      {q && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => { setQ(""); input.current?.focus(); }}><Icon name="x" /></button>}
+      {q && <ClearSearch input={input} onClear={() => setQ("")} />}
     </div>
   );
 }

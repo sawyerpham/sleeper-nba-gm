@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { Err, Swap } from "./motion.jsx";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const localize = (text) => text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+\+00:00/g, (iso) => when(iso));
@@ -10,6 +11,7 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const button = useRef(null);
   const [showAll, setShowAll] = useState(false);
 
   const loadLog = useCallback(() => api.get(`/leagues/${leagueId}/sleeper/changelog`).then(setLog).catch(() => setLog([])), [leagueId]);
@@ -38,12 +40,12 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
       <div className="row">
         <h3 style={{ margin: 0 }}>Sleeper</h3>
         <span className="spacer" />
-        <button className="primary" onClick={sync} disabled={busy} data-testid="sleeper-sync-button"
+        <button ref={button} className="primary" onClick={sync} disabled={busy} data-testid="sleeper-sync-button"
           title="Get the latest managers, rules, keepers and projections">
-          {busy ? "Syncing…" : "Sync from Sleeper"}
+          <Swap>{busy ? "Syncing…" : "Sync from Sleeper"}</Swap>
         </button>
       </div>
-      {error && <div className="error">{error}</div>}
+      <Err field={button}>{error}</Err>
       {result && (
         <div className="sync-result" data-testid="sync-result">
           <div className="bid-label">Synced {when(result.synced_at)}</div>

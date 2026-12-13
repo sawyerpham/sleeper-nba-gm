@@ -1,0 +1,19 @@
+import React, { useRef } from "react";
+import Icon from "./Icon.jsx";
+import { dissolve } from "./motion.jsx";
+
+/** The X at a search bar's right end: dissolves the text, then clears it. input: a ref to the box. */
+export function ClearSearch({ input, onClear }) {
+  return <button type="button" className="search-clear" aria-label="Clear search" onClick={() => { input.current?.focus(); dissolve(input.current, onClear); }}><Icon name="x" /></button>;
+}
+
+/** A search bar with its own clear button. onChange gets the text; the rest goes to the input. */
+export default function SearchInput({ value, onChange, ...rest }) {
+  const input = useRef(null);
+  return (
+    <span className="search-wrap search-box">
+      <input ref={input} type="search" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      {value && <ClearSearch input={input} onClear={() => onChange("")} />}
+    </span>
+  );
+}

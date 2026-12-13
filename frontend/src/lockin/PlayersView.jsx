@@ -7,6 +7,7 @@ import Icon from "../core/Icon.jsx";
 import TeamLink from "../core/TeamLink.jsx";
 import { TeamHeadshot, TeamName, teamLogo } from "./SeasonPage.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
+import SearchInput from "../core/SearchInput.jsx";
 
 const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
 const POS = ["PG", "SG", "SF", "PF", "C"];
@@ -149,7 +150,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
         ))}
       </div>
       <div className="wv-head players-filters">
-            <input type="search" placeholder={view === "players" ? "Search players, Enter to tag" : "Search teams, Enter to tag"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search players"
+            <SearchInput placeholder={view === "players" ? "Search players, Enter to tag" : "Search teams, Enter to tag"} value={q} onChange={setQ} aria-label="Search players"
               onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { add("name", q.trim()); setQ(""); } }} data-testid="players-search" />
             {view === "players" && picker("pos", "Position", POS)}
             {picker("conf", "Conference", Object.keys(DIVISIONS))}

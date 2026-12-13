@@ -1,7 +1,8 @@
 import { loadUiPrefs } from "./uiPrefs.js";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
+import { Err, Swap } from "./motion.jsx";
 
 /** Sign-in gate: uses a ?login=<token> from the emailed link, then shows the app for a signed-in user or the email form. */
 export default function AuthGate({ children }) {
@@ -35,6 +36,7 @@ function Login({ error: initial }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initial);
+  const field = useRef(null);
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError("");
@@ -70,12 +72,12 @@ function Login({ error: initial }) {
           <>
             <p className="muted">Sign in with your email. We'll send you a link, no password needed.</p>
             <label htmlFor="login-email" className="small">Email</label>
-            <input id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
-            <button type="submit" className="primary" disabled={busy || !email.trim()} data-testid="login-submit">{busy ? "Sending…" : "Email me a link"}</button>
+            <input ref={field} id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
+            <button type="submit" className="primary" disabled={busy || !email.trim()} data-testid="login-submit"><Swap>{busy ? "Sending…" : "Email me a link"}</Swap></button>
             <button type="button" onClick={demo} disabled={busy} data-testid="login-demo">Try the demo</button>
           </>
         )}
-        {error && <p className="warn-text small" role="alert">{error}</p>}
+        <Err as="p" className="warn-text small" field={field}>{error}</Err>
       </form>
     </div>
   );

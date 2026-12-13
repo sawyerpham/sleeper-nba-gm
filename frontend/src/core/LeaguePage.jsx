@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import SleeperSync from "./SleeperSync.jsx";
 import SettingsPage from "./SettingsPage.jsx";
 import PlayerSearch from "./PlayerSearch.jsx";
 import useSaveShortcut from "../useSaveShortcut.js";
+import { Err } from "./motion.jsx";
 
 const PACES = ["early", "even", "late"];
 
@@ -209,8 +210,10 @@ function LeagueBody({ league, onDeleted }) {
   const [error, setError] = useState("");
   const loadDoc = useCallback(() => api.get(`/leagues/${leagueId}`).then(setDoc).catch((e) => setError(e.message)), [leagueId]);
   useEffect(() => { loadDoc(); }, [loadDoc]);
+  const button = useRef(null);
   const remove = async () => {
     if (!window.confirm(`Delete ${league.name || leagueId} and everything saved for it?`)) return;
+    setError("");
     try {
       await api.del(`/leagues/${leagueId}`);
       onDeleted(leagueId);
@@ -225,7 +228,7 @@ function LeagueBody({ league, onDeleted }) {
       <ManagersEditor leagueId={leagueId} managers={doc.managers} draftStatus={doc.draft.status} reload={loadDoc} />
       <KeeperHistoryEditor leagueId={leagueId} history={doc.keepers.history} managers={doc.managers} reload={loadDoc} />
       <SettingsPage leagueId={leagueId} />
-      <div className="row"><button className="danger" onClick={remove} data-testid={`delete-league-${leagueId}`}>Delete this league</button>{error && <span className="error">{error}</span>}</div>
+      <div className="row"><button ref={button} className="danger" onClick={remove} data-testid={`delete-league-${leagueId}`}>Delete this league</button><Err as="span" field={button}>{error}</Err></div>
     </>
   );
 }
@@ -252,7 +255,7 @@ export default function LeaguePage({ leagueId, setLeagueId }) {
   };
   return (
     <div>
-      {error && <div className="error">{error}</div>}
+      <Err>{error}</Err>
       {leagues && !leagues.length && <p className="muted">No leagues yet. Import one from Sleeper on the Home tab.</p>}
       {(leagues || []).map((l) => <LeagueSection key={l.league_id} league={l} onDeleted={deleted} />)}
     </div>
