@@ -187,11 +187,11 @@ def test_a_counted_latest_game_is_guessed_locked_when_locking_beats_waiting(fixt
     view["players"]["hot"]["games"][0]["state"] = "post"
     view["teams"][0]["is_user"] = True
     mine = team_plan(s, view)
-    assert mine["points"] == 22.6 and {p["lock_status"] for p in mine["players"]} == {"no"}   # your own team: never guessed
+    assert mine["points"] == 22.6 and {p["lock_status"] for p in mine["players"]} == {"no"}   # your own team: never from one read
 
 
-def test_only_your_answers_lock_your_own_players(fixture_world):
-    """Sleeper counting an earlier game locks a rival's player but never one of yours; your answer does, also once the week is over."""
+def test_one_read_never_locks_your_own_player_and_your_answer_always_wins(fixture_world):
+    """Sleeper counting an earlier game once locks a rival's player, never yours; many reads predict yours; your answer beats both."""
     from app.lockin.service import team_plan
 
     s = make_session(fixture_world)
@@ -209,8 +209,42 @@ def test_only_your_answers_lock_your_own_players(fixture_world):
     assert lock() == ("locked", "2026-10-20")
     view["teams"][0]["is_user"] = True
     assert lock() == ("no", None) and lock({"a": "2026-10-22"}) == ("locked", "2026-10-22")
+    view["matchups"][0][0]["seen_locks"] = {"a": "2026-10-20"}   # many reads agree: predicted, until you answer
+    assert lock() == ("guess", "2026-10-20") and lock({"a": ""}) == ("no", None) and lock({"a": "2026-10-22"}) == ("locked", "2026-10-22")
+    del view["matchups"][0][0]["seen_locks"]
     games[2].update(state="post", fp=7.0)   # the week is done: your answer stays, else his last game
     assert lock({"a": "2026-10-22"}) == ("locked", "2026-10-22") and lock() == ("locked", "2026-10-24")
+
+
+def test_a_lock_is_only_seen_in_many_reads_after_a_later_game_is_over():
+    """Sharpe's 8.45 (2026-12-13): an earlier game counted while his next one is being played is no lock; nor is a split vote."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.lockin.service import seen_lock
+
+    now = datetime.now(timezone.utc)
+    g = lambda hours, fp, st="post": {"date": f"-{hours}h", "fp": fp, "state": st, "tip": (now - timedelta(hours=hours)).isoformat()}
+    reads = lambda *pts: [(now.timestamp() - 60 * i, {"a": x}) for i, x in enumerate(pts)]
+    two = [g(50, 12.75), g(20, 4.3)]
+    assert seen_lock(reads(*[12.75] * 16, *[4.3] * 4), "a", two) == "-50h"
+    assert seen_lock(reads(*[12.75] * 19), "a", two) is None                  # too few reads
+    assert seen_lock(reads(*[12.75] * 14, *[4.3] * 6), "a", two) is None      # no clear majority
+    assert seen_lock(reads(*[4.3] * 30), "a", two) is None                   # his latest: locked or not looks the same
+    live = [g(20, 8.45), g(1, 3.0, "in")]
+    assert seen_lock(reads(*[8.45] * 30), "a", live) is None and seen_lock(reads(*[8.45] * 30), "a", [g(20, 8.45), g(2.5, 3.0)]) is None
+    assert seen_lock([(now.timestamp() - 18 * 3600, {"a": 12.75})] * 30, "a", two) is None   # read before the later game was over
+
+
+def test_a_confirmed_prediction_never_replaces_an_answer(tmp_path):
+    """Looking at Today saves a predicted lock, unless you already said locked or not locked."""
+    from app.lockin.service import read_locks, write_lock
+    from nba_fantasy_shared.storage import JsonStore
+
+    store = JsonStore(tmp_path)
+    write_lock(store, "L", 8, "a", "")
+    write_lock(store, "L", 8, "a", "2026-12-10", auto=True)
+    write_lock(store, "L", 8, "b", "2026-12-10", auto=True)
+    assert read_locks(store, "L", 8) == {"a": "", "b": "2026-12-10"}
 
 
 def test_a_team_with_no_games_left_is_scored_by_sleeper_not_by_lock_answers(fixture_world):

@@ -513,7 +513,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
         {arrows && <button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>}
         <div className="mu-team">
           <TeamName t={shown} cls="mc-name" size={34} mine={isMine} />
-          <span className="mu-score">{Math.abs(shown.expected - shown.points) >= 0.005 && <span className="mu-exp-total"><Num key={shown.roster_id}>{shown.expected}</Num></span>}<span className="mc-points"><Num key={shown.roster_id}>{fp(shown.points)}</Num></span></span>
+          <span className="mu-score">{hasMax(shown) && <span className="mu-exp-total"><Num key={shown.roster_id}>{shown.expected}</Num></span>}<span className="mc-points"><Num key={shown.roster_id}>{fp(shown.points)}</Num></span></span>
         </div>
         <div className="mu-mid">
           {!arrows && !mobile && <span className="mu-mid-nav"><button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>
@@ -522,7 +522,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
           {!isMine && <button className="tiny" onClick={() => { setIdx(mineIdx); setPick(plan.roster_id); }}>mine</button>}
         </div>
         {!thin && <div className="mu-team right">
-          {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{Math.abs(o.expected - o.points) >= 0.005 && <span className="mu-exp-total"><Num key={shown.roster_id}>{o.expected}</Num></span>}</span>}
+          {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{hasMax(o) && <span className="mu-exp-total"><Num key={shown.roster_id}>{o.expected}</Num></span>}</span>}
           {o && <span className="small muted">{o.locked} locked</span>}
           {o ? <TeamName t={o} cls="mc-name" size={34} /> : <span className="mc-name">no opponent</span>}
         </div>}
@@ -569,6 +569,9 @@ export function bestLineup(team, atMs, positions, asIs, games = {}) {
   const rows = players.map((r) => ({ ...r, slot: after[r.sid] }));
   return { seg, rows: asIs ? players : rows, pairs: swapSteps(now, after, pos, !asIs) };
 }
+
+/** Whether a team's expected total is worth showing beside its score: it differs, or games are still to come. */
+const hasMax = (t) => t.games_left > 0 || Math.abs(t.expected - t.points) >= 0.005;
 
 const ROW_MIN = 54;
 const ARROW_GUTTER = 80;

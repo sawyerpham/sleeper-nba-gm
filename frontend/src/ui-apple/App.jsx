@@ -155,7 +155,7 @@ export default function App({ user }) {
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
-        {SEASON_VIEWS[tab] && <AppleSeason leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} onWeek={() => setTab("season")} />}
+        {SEASON_VIEWS[tab] && <AppleSeason leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} onWeek={() => setTab("season")} />}
         </ErrorBoundary>
       </main>
       <SettingsModal app={app} user={user} />
@@ -164,7 +164,9 @@ export default function App({ user }) {
   );
 }
 
-function AppleSeason({ leagueId, leagueName, view, onWeek }) {
+const SEEN_MS = 15000;
+
+function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   const s = useSeason(leagueId, onWeek);
   // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
   useEffect(() => { if (view !== "week") s.clearMatchup(); }, [view]);
@@ -185,6 +187,19 @@ function AppleSeason({ leagueId, leagueName, view, onWeek }) {
     if (focusRid == null || focusRid === myRid || week == null) return;
     api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: focusRid })).then(setOther).catch(() => setOther(null));
   }, [focusRid, myRid, week, leagueId, s.data?.now]);
+  // Predicted locks on your own lineup that you looked at for SEEN_MS and left alone count as right: saved like your own.
+  const guesses = view === "week" && s.week === null && !demo && (focusRid == null || focusRid === myRid)
+    ? (s.plan?.players || []).filter((r) => r.lock_status === "guess").map((r) => `${r.sid} ${r.lock_date}`).join() : "";
+  useEffect(() => {
+    if (!guesses) return undefined;
+    let seen = 0;
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible" || (seen += 1000) < SEEN_MS) return;
+      clearInterval(t);
+      guesses.split(",").forEach((g) => s.setLock(...g.split(" "), true));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [guesses]);
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
   if (s.error && !s.data) return <div className="panel error">{s.error}</div>;
   if (!s.data || !s.plan) return (

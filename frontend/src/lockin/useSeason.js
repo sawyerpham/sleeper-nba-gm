@@ -64,11 +64,12 @@ export default function useSeason(leagueId, onWeek) {
     api.post(`/leagues/${leagueId}/season/sync`, {}).then(() => setTick((t) => t + 1)).catch((e) => setError(e.message)).finally(() => setSyncing(false));
   };
   // Shown at once, saved one at a time in tap order, then the numbers reload (after a failed save too: the padlock goes back).
-  const setLock = (sid, gameDate) => {
+  // auto: a predicted lock seen and left alone; the server keeps any answer already there.
+  const setLock = (sid, gameDate, auto = false) => {
     asked.current += 1;
     saving.current += 1;
     setPlan((p) => markLock(p, sid, gameDate));
-    queue.current = queue.current.then(() => api.post(`/leagues/${leagueId}/season/locks`, { week: data.week, sleeper_id: sid, game_date: gameDate }))
+    queue.current = queue.current.then(() => api.post(`/leagues/${leagueId}/season/locks`, { week: data.week, sleeper_id: sid, game_date: gameDate, auto }))
       .catch((e) => setError(e.message)).finally(() => { saving.current -= 1; if (!saving.current) setTick((t) => t + 1); });
   };
 

@@ -215,17 +215,19 @@ def sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
 
 
 class LockIn(BaseModel):
-    """Body to set a lock answer: week, Sleeper player id and the locked game's date ("" = not locked, null = forget)."""
+    """Body to set a lock answer: week, Sleeper player id and the locked game's date ("" = not locked, null = forget).
+    auto: a predicted lock the user saw on Today and left alone, which never replaces an answer."""
     week: int
     sleeper_id: str
     game_date: str | None
+    auto: bool = False
 
 
 @router.post("/locks")
 def set_lock(league_id: str, body: LockIn, state: AppState = Depends(get_state)) -> dict:
     """Save a lock answer and return the week's locks."""
     _session(state, league_id)
-    write_lock(state.store, league_id, body.week, body.sleeper_id, body.game_date)
+    write_lock(state.store, league_id, body.week, body.sleeper_id, body.game_date, body.auto)
     return {"locks": read_locks(state.store, league_id, body.week)}
 
 
