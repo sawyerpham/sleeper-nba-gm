@@ -739,13 +739,15 @@ def _slot_counts(positions: list[str]) -> dict[str, int]:
 
 
 def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
-    """Build the plan players for one team: games with projections and results, current slots, locks and values, as the week plan needs them."""
+    """Build the plan players for one team: games with projections and results, current slots, locks and values, as the week plan needs them.
+    On your own team only your answers lock a player: nothing is read from Sleeper's counted points or guessed."""
     from .weekplan import Game, PlanPlayer, swing_of, wait_value
 
     positions = view["roster_positions"]
     side = next((m for pair in view["matchups"] for m in pair if m["roster_id"] == team["roster_id"]), {}) or {}
     # Over for this team: the week has ended, or none of its players has a game left, so nothing can change any more.
-    # Then Sleeper's matchup says who started and what each counted, and no lock answer or guess is used.
+    # Then Sleeper's matchup says who started and what each counted, whatever the answers for that team
+    # say. On your own team your answers stay, and a starter without one counts his last game (Sleeper's rule).
     week_games = [g for sid in team["players"] if sid not in (team["reserve"] or []) for g in (view["players"].get(sid) or {}).get("games", [])]
     done = bool(week_games) and all(g["state"] == "post" for g in week_games)
     over = (done or (bool(view["dates"]) and view["today"] > view["dates"][-1])) and bool(side.get("players"))
@@ -756,7 +758,7 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
     def tipped(g: dict) -> bool:
         """Whether the clock says the game has tipped (ESPN's state can lag a minute or two)."""
         return bool(now and g["tip"] and datetime.fromisoformat(g["tip"].replace("Z", "+00:00")) <= now)
-    out, locks = [], {}
+    out, locks, mine = [], {}, bool(team.get("is_user"))
     for sid in roster_ids:
         p = view["players"].get(sid)
         if p is None:
@@ -768,14 +770,14 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
                       proj_min=g.get("proj_min"), period=g.get("period", 0), clock=g.get("clock", 0.0), b2b=g.get("b2b", False), vet=p.get("vet", False))
                  for g in p["games"]]
         swing = swing_of(val.per_game_fpts) if val else swing_of([])
-        status, when = detect_lock(counted.get(sid), p["games"], manual.get(sid)) if slot not in ("BN", "IR") else ("no", None)
-        if status == "maybe" and not team.get("is_user"):
+        status, when = detect_lock(None if mine else counted.get(sid), p["games"], manual.get(sid)) if slot not in ("BN", "IR") else ("no", None)
+        if status == "maybe":
             then = next(g for g in p["games"] if g["date"] == when)
             final = then["state"] == "post"
             status = "guess" if final and then["fp"] >= wait_value([g for g in games if not g.started], swing, p["injury"]) else "maybe"
         locked = next((g["fp"] for g in p["games"] if g["date"] == when), None) if status in ("locked", "guess") else None
-        if over and slot not in ("BN", "IR"):
-            pts = counted.get(sid)
+        if over and slot not in ("BN", "IR") and not (mine and locked is not None):
+            pts = None if mine else counted.get(sid)
             same = [g for g in p["games"] if pts is not None and g["fp"] is not None and abs(g["fp"] - pts) < 0.06]
             last = (same or p["games"] or [None])[-1]
             status, when = "locked", last["date"] if last else None

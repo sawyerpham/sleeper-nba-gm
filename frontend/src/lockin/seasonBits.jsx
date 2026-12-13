@@ -2,7 +2,7 @@ import React from "react";
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
-import { GamePanel, TeamPanel, bestLineup } from "./SeasonPage.jsx";
+import { GamePanel, TeamPanel, bestLineup, shortQuarter } from "./SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { timeOf } from "./tz.js";
 import { swapText } from "./swaps.js";
@@ -82,9 +82,12 @@ export function callsOf(data, plan) {
   const swaps = pairs.filter((p) => !(plan.today?.watch || []).some((w) => same(p, w))).map((p) => ({
     key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sub: swapOdds(p, pairs, rows, plan.today?.odds, name), sid: p.in, sid2: p.out, tone: "even",
   }));
+  // Beside a check on a game being played: its quarter and clock. A swap or keep that rests on a finished game is for now.
+  const clock = (w) => w.kind === "swap" && w.decision === "PENDING" && games[w.sid]?.find((g) => g.state === "in");
+  const due = (w) => (made(w) || (w.decision === "KEEP" && w.final) ? "now" : w.alarm);
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
-      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: made(w) ? "now" : w.alarm, sid: w.sid, sid2: w.backup_sid,
+      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: due(w), clock: clock(w) ? shortQuarter(clock(w).detail) : undefined, sid: w.sid, sid2: w.backup_sid,
       tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
     }));
   const r = plan.roster;

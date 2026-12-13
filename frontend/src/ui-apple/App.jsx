@@ -325,7 +325,7 @@ function Calls({ data, plan }) {
           <span className="ap-call-icon"><Icon name={CALL_ICON[c.kind] || "alert"} /></span>
           <span className="ap-call-body"><strong>{liveWords(c.title)}</strong>{c.line && <strong>{liveWords(c.line)}</strong>}
             {c.sub?.map((x, i) => <span key={i} className="small muted">{liveWords(x)}</span>)}</span>
-          <Swap as="span" className="ap-call-when">{!c.when || c.when === "now" ? "Now" : timeOf(c.when)}</Swap>
+          <Swap as="span" className="ap-call-when">{c.clock ?? (!c.when || c.when === "now" ? "Now" : timeOf(c.when))}</Swap>
         </div>
       ))}
     </section>

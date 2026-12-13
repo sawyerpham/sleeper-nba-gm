@@ -57,6 +57,9 @@ def test_calls_read_the_same_on_telegram_as_on_the_today_page():
     pending = {"kind": "swap", "decision": "PENDING", "name": "A", "slot": "PF", "backup": "Domantas Sabonis", "alarm": "2026-12-03T01:55Z",
                "options": [{"name": "Walker Kessler", "slot": "C", "keep_if": 11.5}, {"name": "Jaime Jaquez Jr.", "slot": "PF", "keep_if": 10.3}]}
     assert msg(pending) == ("Check Domantas Sabonis @ 7:55 PM")
+    assert msg({**won, "decision": "PENDING"}) == "Check what A PF scores\nA is on pace for ~6.2 FP, B ~10.5 FP if you swap him in later"
+    assert msg({**won, "decision": "SWAP", "final": True, "beat": 0.78}) == (
+        "Start B for A PF\nA scored 6.2 FP, B is expected to score ~10.5 FP\nB: 78% chance to beat A's 6.2 FP")
     swap = {"kind": "swap", "decision": "SWAP", "name": "A", "slot": "PF", "backup": "B", "est": 6.2, "swap": 10.5, "win_swap": 0.41, "win_keep": 0.35}
     assert msg(swap) == "Start B for A PF\nA is expected to finish ~6.2 FP, B ~10.5 FP\n41% WP swapping vs 35% WP keeping"
     assert body({"kind": "status", "text": "B is now Out"}, tz) == "B is now Out"

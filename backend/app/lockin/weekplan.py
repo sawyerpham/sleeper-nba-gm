@@ -411,7 +411,8 @@ def _by_tip(ps: list[PlanPlayer], game) -> list[PlanPlayer]:
 def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: str, now: str | None = None, judge=None) -> TodayLineup:
     """Plan today's lineup: pin locked and in-progress players, then seat everyone who plays today (LOCK players first, then by projection), then players by next tip, with moves from the current Sleeper lineup.
     A SWAP call joins the lineup only from its check-in (`now` ≥ the backup's tip - CHECK_LEAD_MIN): until then the starter's game can still turn.
-    `judge` decides the swap calls by win chance (today_watch), so the lineup and the calls never disagree."""
+    `judge` decides the swap calls by win chance (today_watch), so the lineup and the calls never disagree: before that
+    check-in a call on a game still being played is only a check (_unsettled)."""
     playing = {id(p) for p in players if _today(p, today) and _today(p, today).started and not sits_out(p, _today(p, today))}
     live_today = {id(p) for p in players if id(p) in playing and _today(p, today).live}
     pinned = [p for p in players if p.slot in slot_counts and (p.locked is not None or id(p) in playing)]
@@ -451,6 +452,7 @@ def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: st
         today_seat = {id(p): p.seat for p in players}
     for p in players:
         p.seat = plan_seat[id(p)]
+    watch = [_unsettled(w) if w["kind"] == "swap" and now and _minutes(now) < _minutes(w["by"]) - CHECK_LEAD_MIN else w for w in watch]
 
     moves = []
     for p in players:
@@ -461,6 +463,16 @@ def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: st
                           "by": g.tip if g and not g.started else None})
     moves.sort(key=lambda m: (m["by"] or "~", m["to"] == "BN"))
     return TodayLineup(seats={s: [p.sid for p in ps] for s, ps in seats.items()}, moves=moves, watch=watch)
+
+
+def _unsettled(w: dict) -> dict:
+    """A swap line before the backup's check-in: KEEP / SWAP only once the game it rests on is over, else PENDING with the
+    live estimates kept. A SWAP rests on the starter it benches; a KEEP on every starter he could replace, so it
+    waits on the one still playing whom the swap is worth most against."""
+    playing = [o for o in w["options"] if not o["final"] and (w["decision"] != "SWAP" or o["sid"] == w["sid"])]
+    if w["decision"] == "PENDING" or not playing:
+        return w
+    return {**w, **max(playing, key=lambda o: o["gain"]), "decision": "PENDING"}
 
 
 GAME_SECONDS, QUARTER_SECONDS, OT_SECONDS = 48 * 60, 12 * 60, 5 * 60
@@ -565,7 +577,7 @@ def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
     (mu_b, sd_b), p_b = game_dist(gb, b.swing), play_chance(gb, b.injury, True)
     swap, swap_m2 = _then(mu_b, sd_b, p_b, bar, bar_m2, last=not later)
     now = replace(gs, live=True) if gs.started and not gs.final and gs.period else gs
-    sd_s = 0.0
+    sd_s, final = 0.0, False   # final: his game is over, or he is out of it
     if not gs.started:
         est = None
         keep, keep_m2 = _then(*game_dist(gs, s.swing), play_chance(gs, s.injury, True), bar, bar_m2, last=not later)
@@ -576,10 +588,10 @@ def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
         est = None
         keep, keep_m2 = _then(*game_dist(now, s.swing), 1.0, bar, bar_m2, last=not later)
     else:
-        est = gs.fp or 0.0
+        est, final = gs.fp or 0.0, True
         keep, keep_m2 = (est, est * est) if est >= bar else (bar, bar_m2)
     out = {"swap": round(swap, 1), "bar": round(bar, 1), "keep_if": round(swap, 1), "swap_mean": swap, "keep_mean": keep,
-           "open": est is not None and (est <= mu_b or not later),
+           "open": est is not None and (est <= mu_b or not later), "final": final,
            "gain": round(swap - keep, 2), "swap_var": max(0.0, swap_m2 - swap * swap), "keep_var": max(0.0, keep_m2 - keep * keep)}
     if est is None:
         return {"decision": "PENDING", "est": None, "keep": None, **out}

@@ -186,7 +186,31 @@ def test_a_counted_latest_game_is_guessed_locked_when_locking_beats_waiting(fixt
     assert {p["sid"]: p["lock_status"] for p in team_plan(s, view, roster_id=1)["players"]}["hot"] == "maybe"
     view["players"]["hot"]["games"][0]["state"] = "post"
     view["teams"][0]["is_user"] = True
-    assert team_plan(s, view)["points"] == 22.6
+    mine = team_plan(s, view)
+    assert mine["points"] == 22.6 and {p["lock_status"] for p in mine["players"]} == {"no"}   # your own team: never guessed
+
+
+def test_only_your_answers_lock_your_own_players(fixture_world):
+    """Sleeper counting an earlier game locks a rival's player but never one of yours; your answer does, also once the week is over."""
+    from app.lockin.service import team_plan
+
+    s = make_session(fixture_world)
+    g = lambda d, fp, st="post": {"date": d, "proj": 10.0, "fp": fp, "state": st, "tip": None, "min": None}
+    games = [g("2026-10-20", 18.0), g("2026-10-22", 5.0), g("2026-10-24", None, "pre")]
+    view = {"today": "2026-10-23", "dates": ["2026-10-20", "2026-10-24"], "roster_positions": ["PG"], "reserve_slots": 0,
+            "matchups": [[{"roster_id": 1, "points": 18.0, "starters": ["a"], "players": ["a"], "players_points": {"a": 18.0}}]],
+            "players": {"a": {"player_id": None, "name": "a", "team": "DEN", "pos": ["PG"], "injury": "healthy", "injury_note": "", "retired": False, "games": games}},
+            "teams": [{"roster_id": 1, "name": "t", "is_user": False, "players": ["a"], "starters": ["a"], "reserve": []}]}
+
+    def lock(manual=None):
+        """His (lock status, locked game) in the team's plan."""
+        p = team_plan(s, view, roster_id=1, manual=manual)["players"][0]
+        return p["lock_status"], p["lock_date"]
+    assert lock() == ("locked", "2026-10-20")
+    view["teams"][0]["is_user"] = True
+    assert lock() == ("no", None) and lock({"a": "2026-10-22"}) == ("locked", "2026-10-22")
+    games[2].update(state="post", fp=7.0)   # the week is done: your answer stays, else his last game
+    assert lock({"a": "2026-10-22"}) == ("locked", "2026-10-22") and lock() == ("locked", "2026-10-24")
 
 
 def test_a_team_with_no_games_left_is_scored_by_sleeper_not_by_lock_answers(fixture_world):

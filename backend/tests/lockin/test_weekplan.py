@@ -155,6 +155,29 @@ def test_six_pm_player_starts_over_a_645_one_and_the_live_game_decides_the_swap(
         assert w["decision"] == want, (fp_now, w)
 
 
+def test_an_afternoon_game_only_becomes_a_swap_or_keep_call_once_it_is_over():
+    """Sharpe at 2 PM, Sabonis at 8 PM (2026-12-13): a check on Sharpe's score while he plays, then start Sabonis or keep
+    Sharpe by what he scored. Still playing at Sabonis's check-in (a long delay), the call is made on where he is headed."""
+    from app.lockin.calls import plain, words
+    from app.lockin.weekplan import plan_today
+
+    today = "2026-12-13"
+
+    def call(now, **game):
+        """(decision, title) of the swap line at `now`."""
+        sharpe = pp("Sharpe", ["C"], "C", [Game(today, 8.5, tip="2026-12-13T20:00Z", proj_min=24, **game)])
+        players = [sharpe, pp("Sabonis", ["C"], "BN", [Game(today, 11, tip="2026-12-14T02:00Z", proj_min=34)])]
+        plan_week(players, {"C": 1})
+        w = next(x for x in plan_today(players, {"C": 1}, today, now=now).watch if x["kind"] == "swap")
+        return w["decision"], plain(words(w)["title"], None)
+    for fp in (2.0, 14.0):
+        playing = dict(fp=fp, started=True, live=True, min=12, period=2, clock=60)
+        assert call("2026-12-13T21:00Z", **playing) == ("PENDING", "Check what Sharpe C scores")
+        assert call("2026-12-14T01:50Z", **playing)[0] == ("SWAP" if fp == 2.0 else "KEEP")
+    assert call("2026-12-13T22:30Z", fp=6.0, started=True, final=True) == ("SWAP", "Start Sabonis for Sharpe C")
+    assert call("2026-12-13T22:30Z", fp=15.0, started=True, final=True) == ("KEEP", "Keep Sharpe C over Sabonis")
+
+
 def test_a_live_starter_headed_past_the_backups_projection_keeps_his_slot():
     """Okongwu live, headed for a bit more than Sharpe's pre-game 12: the swap is off, even where the option math
     (Sharpe's game plus the chance to pass on it for Okongwu's later games) would still say swap."""
@@ -184,7 +207,7 @@ def test_the_starter_headed_lowest_tonight_sits_for_the_later_player_not_the_one
     plan_week(players, pf)
     t = plan_today(players, pf, today, now="2026-10-22T00:30Z")
     w = next(x for x in t.watch if x["kind"] == "swap")
-    assert (w["decision"], w["name"], w["backup"]) == ("SWAP", "wiggins", "sabonis")
+    assert (w["decision"], w["name"], w["backup"]) == ("PENDING", "wiggins", "sabonis")   # he is still playing
     assert t.moves == []
     t = plan_today(players, pf, today, now="2026-10-22T02:15Z")
     assert sorted(t.seats["PF"]) == ["grant", "sabonis"]
@@ -198,7 +221,7 @@ def test_the_starter_headed_lowest_tonight_sits_for_the_later_player_not_the_one
 
 def test_a_finished_week_auto_locks_the_last_game_of_every_unlocked_starter():
     """A finished week shows the lineup it had (Sleeper's matchup, not today's roster), and a starter nobody locked
-    counts his last game: 0 when he sat it out. Sleeper's final count wins over your answers."""
+    counts his last game: 0 when he sat it out. On your own team your answer stays; on a rival's Sleeper's final count wins over it."""
     from app.lockin.service import _plan_players
 
     g = lambda d, fp: {"date": d, "fp": fp, "proj": 10.0, "tip": None, "state": "post", "b2b": False}
@@ -216,6 +239,8 @@ def test_a_finished_week_auto_locks_the_last_game_of_every_unlocked_starter():
     assert (by["a"].locked, by["b"].locked, by["c"].locked) == (8.0, 0.0, None)
     view["matchups"][0][0]["players_points"] = {"a": 20.0}
     players, _, _ = _plan_players(session, view, team, {"a": "2026-11-01"})
+    assert next(p for p in players if p.sid == "a").locked == 8.0
+    players, _, _ = _plan_players(session, view, {**team, "is_user": False}, {"a": "2026-11-01"})
     assert next(p for p in players if p.sid == "a").locked == 20.0
 
 

@@ -1,7 +1,7 @@
 """A call's short wording (a Today watch line: OUT, GTD, lock, swap check), built once here: the Today page draws it
 with colours, Telegram sends it as text. words() gives {"title": segs, "line": segs | None, "sub": [segs, ...]}: the
-title (and a second white line) say what to do, never an "if": a check or a GTD tag stays one line, and
-the swap or start gets its own words once it is the call; the grey `sub` lines only add the numbers, assuming the title was read.
+title (and a second white line) say what to do, never an "if": while the starter's game is being played the call is to
+check what he scores, and the swap or keep gets its own words once that is settled (weekplan._unsettled); the grey `sub` lines only add the numbers, assuming the title was read.
 A seg is a plain string or {"name": ...}, {"pos": ...}, {"status": word, "out": bool} or {"time": iso} (the reader
 formats it in the league's time zone).
 
@@ -42,7 +42,14 @@ def odds_line(w: dict) -> list:
     if w.get("beat") is None:
         return []
     later = [f", {_pct(w['beat_later'])} with his games still to come"] if w.get("beat_later") is not None else []
-    return [[{"name": w["backup"]}, f": {_pct(w['beat'])} chance to beat ", {"name": w["name"]}, f"'s ~{_n(w['est'])} FP", *later]]
+    return [[{"name": w["backup"]}, f": {_pct(w['beat'])} chance to beat ", {"name": w["name"]}, f"'s {'' if w.get('final') else '~'}{_n(w['est'])} FP", *later]]
+
+
+def fp_line(w: dict) -> list:
+    """The grey line with both players' FP: the starter's score once his game is over, else where it is headed."""
+    if w.get("final"):
+        return [{"name": w["name"]}, f" scored {_n(w['est'])} FP, ", {"name": w["backup"]}, f" is expected to score ~{_n(w['swap'])} FP"]
+    return [{"name": w["name"]}, f" is expected to finish ~{_n(w['est'])} FP, ", {"name": w["backup"]}, f" ~{_n(w['swap'])} FP"]
 
 
 def words(w: dict, tag: str | None = None) -> dict:
@@ -61,15 +68,18 @@ def words(w: dict, tag: str | None = None) -> dict:
     odds = w.get("win_swap") is not None and w.get("win_keep") is not None and not decided(w["win_swap"], w["win_keep"])
     if decision == "SWAP":
         return {"title": ["Start ", backup, " for ", name, " ", at], "line": None,
-                "sub": [[name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"]]
+                "sub": [fp_line(w)]
                 + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if odds else [])
                 + odds_line(w)}
     if decision == "KEEP":
-        if w.get("win_keep") is not None:
+        if w.get("win_keep") is not None or w.get("final"):
             return {"title": ["Keep ", name, " ", at, " over ", backup], "line": None,
                     "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"] if odds else
-                            [name, f" is expected to finish ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP"], *odds_line(w)]}
+                            fp_line(w), *odds_line(w)]}
         return {"title": ["No swap for ", backup], "line": None, "sub": [["No starter he could replace is expected to finish low enough"]]}
+    if w.get("est") is not None:
+        return {"title": ["Check what ", name, " ", at, " scores"], "line": None,
+                "sub": [[name, f" is on pace for ~{_n(w['est'])} FP, ", backup, f" ~{_n(w['swap'])} FP if you swap him in later"]]}
     return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None, "sub": []}
 
 
