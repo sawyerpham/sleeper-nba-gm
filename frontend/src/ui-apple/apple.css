@@ -121,7 +121,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-flash { animation: ap-flash 1.2s ease-in-out 1; }
 .ap-face-pic { overflow: hidden; clip-path: circle(50%); background: color-mix(in srgb, var(--primary) 14%, var(--panel-2, var(--panel))); border-radius: 50%; }
 .ap-game-status { font-size: var(--fs-md); color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.ap-game.in .ap-game-status { color: var(--live); font-weight: 700; }
+.ap-game.in .ap-game-status { font-weight: 700; } .ap-game-status .live-dot { background: var(--live); animation: none; }
 
 .ap-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 28px; background: hsl(240 40% 4% / 0.6); /* a dim, no blur */
   animation: ap-fade 0.2s ease-out; }

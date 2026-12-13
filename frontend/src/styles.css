@@ -671,7 +671,7 @@ table.depth-grid td, table.depth-grid th { padding: 3px 4px; }
 .game-chip.dead { --x: color-mix(in srgb, var(--muted) 55%, transparent);
   background-image: linear-gradient(to top right, transparent calc(50% - 1px), var(--x) calc(50% - 1px), var(--x) calc(50% + 1px), transparent calc(50% + 1px)),
                     linear-gradient(to bottom right, transparent calc(50% - 1px), var(--x) calc(50% - 1px), var(--x) calc(50% + 1px), transparent calc(50% + 1px)); }
-.game-chip.live .gch-time { color: var(--danger); font-weight: 800; font-size: calc(1em - 1px); }
+.game-chip.live .gch-time { color: var(--muted); font-weight: 800; font-size: calc(1em - 1px); }
 .game-chip.locked { border: 1px solid color-mix(in srgb, var(--ok) 75%, transparent); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
 .game-chip.locked.guess { border-style: dashed; }
 .gch-lock { width: 9px; height: 11px; margin-left: 2px; vertical-align: -1px; color: var(--ok); }
@@ -881,7 +881,7 @@ tr.log-break td { padding: 10px 0 6px; background: none; }
 @media (max-width: 359px) { .gp-score, .gp-team { gap: 6px; } }
 .gp-abbr { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); } .gp-pts { font-size: var(--fs-4xl); font-weight: 900; line-height: 1; }
 .gp-status { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 700; text-align: center; }
-.gp-live { color: var(--danger); }
+.gp-live { color: var(--muted); }
 .gp-actions { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .gp-watch { font-size: var(--fs-xs); font-weight: 700; padding: 4px 10px; border-radius: 4px; background: var(--primary-soft); color: var(--text); text-decoration: none; }
 .gp-section { margin-top: 14px; }
