@@ -41,6 +41,7 @@ POLL_S = 60
 QUIET_S = 15 * 60
 HOT_BEFORE_S = 2 * 3600
 MOVE_LEAD_MIN = 30
+LOCKS_SETTLE = timedelta(minutes=2)
 TELEGRAM = "https://api.telegram.org/bot{}/{}"
 BOT_POLL_S = 50
 DOUBT_TAGS = {"GTD", "DTD", "Questionable", "Doubtful"}
@@ -305,6 +306,16 @@ def only_benches(moves: list[tuple[str, dict]], alone: set[str]) -> bool:
     return all(m["to"] == "BN" and m["sid"] in alone for _, m in moves)
 
 
+def locks_settling(store) -> bool:
+    """Whether a lock answer was saved in the last LOCKS_SETTLE: the plan may predate it, or you may still be marking the
+    rest. Seen 2026-12-12: "Harden BN → PG" went out 0.3 s after the lock that ruled it out was saved."""
+    from .lockin.service import LOCKS_FILE
+
+    # ponytail: one lock file for every league, so anyone's save holds everyone's moves; go per league if many users mark locks
+    age = store.age(LOCKS_FILE)
+    return age is not None and age < LOCKS_SETTLE
+
+
 def covered_sids(watch: list[dict], date: str, lid: str, sent: set[str]) -> set[str]:
     """The players an OUT / GTD / SWAP message already sent today told you to move (the starter and his backup): a lineup-move
     message would only repeat them."""
@@ -533,7 +544,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         moves = due(mv, date, now, sent, lid)
         sent.update(k for k, m in moves if m["sid"] in done)
         moves = [(k, m) for k, m in moves if m["sid"] not in done]
-        if only_benches(moves, alone):
+        if only_benches(moves, alone) or (moves and locks_settling(state.store)):   # held moves are due again next poll
             moves = []
         free = [m for m in today.get("moves", []) if not m.get("by") and m["sid"] not in done]
         if moves and send(moves_text([m for _, m in moves], free, ZoneInfo(view["tz"])), chat, accounts):

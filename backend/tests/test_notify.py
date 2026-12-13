@@ -181,6 +181,40 @@ def test_one_injury_is_one_message_through_the_watcher(monkeypatch):
     assert len(msgs) == 1
 
 
+def test_lineup_moves_wait_until_the_locks_settle(monkeypatch, tmp_path):
+    """Replay of 12-12: a poll planned from locks saved halfway sent a move the last lock ruled out. Moves wait until no lock
+    was saved for LOCKS_SETTLE, then go out if they still stand."""
+    import os
+    import time
+    from types import SimpleNamespace
+
+    from app import notify
+    from app.core.api import deps
+    from app.lockin import service
+    from nba_fantasy_shared.storage.json_store import JsonStore
+
+    moves = [{"sid": "1", "name": "James Harden", "from": "BN", "to": "PG", "by": "2099-01-01T00:00Z"}]
+    plan = {"players": [{"sid": "1"}], "today": {"date": "2026-12-12", "watch": [], "moves": moves}}
+    view = {"today": "2026-12-12", "tz": "America/Chicago", "week": 8, "players": {"1": {"name": "James Harden"}}}
+    monkeypatch.setattr(deps, "_session", lambda *a: None)
+    monkeypatch.setattr(service, "week_view", lambda *a, **k: view)
+    monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
+    monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
+    monkeypatch.setattr(service, "espn_injuries", lambda *a: {})
+    monkeypatch.setattr(notify, "read_prefs", lambda accounts, uid: {**notify.NotifyPrefs().model_dump(), "moves_lead": 60 * 24 * 365 * 100})
+    msgs = []
+    monkeypatch.setattr(notify, "send", lambda text, chat, accounts=None: msgs.append(text) or True)
+    store = JsonStore(tmp_path)
+    state = SimpleNamespace(store=store, platform=None, leagues=SimpleNamespace(list_ids=lambda: ["lg"]), accounts=linked_owner())
+    service.write_lock(store, "lg", 8, "2", "2026-12-10")
+    notify.watch_once(state, sent := set(), {})
+    assert not msgs and not sent
+    old = time.time() - notify.LOCKS_SETTLE.total_seconds() - 1
+    os.utime(store.path(service.LOCKS_FILE), (old, old))
+    notify.watch_once(state, sent, {})
+    assert len(msgs) == 1 and "James Harden: BN → PG" in msgs[0]
+
+
 def test_two_copies_of_one_sleeper_league_alert_once(monkeypatch):
     """Replay of 11-22: an owner had "tobedecided" and a re-imported "sleeper-1" on the same Sleeper league, and every
     alert arrived twice. Only the sleeper-<id> copy is watched; a different Sleeper league of the same owner still is."""
