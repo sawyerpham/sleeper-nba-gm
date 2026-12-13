@@ -314,10 +314,16 @@ def origin(school: str | None) -> tuple[str | None, str | None]:
     """A drafted player's college, school or club by its official name, and its logo (ESPN image path): a college's own, a
     club's country's flag ("Real Madrid Baloncesto (Spain)"), None when there is none."""
     if school in ORIGINS["schools"]:
-        return tuple(ORIGINS["schools"][school])
+        return tuple(ORIGINS["schools"][school][:2])
     club = re.fullmatch(r"(.+?) \(([^()]+)\)", school or "")
     flag = ORIGINS["countries"].get(club[2]) if club else ORIGINS["clubs"].get(school)
     return (club[1] if club and flag else school or None), flag and f"countries/500/{flag}"
+
+
+def school_short(school: str | None) -> str | None:
+    """The short form of origin's name: a college's ESPN code (UCLA), or the NBA's name for one without a code. Others keep theirs."""
+    _, _, *code = ORIGINS["schools"].get(school) or (None, None, origin(school)[0])
+    return code[0] if code else re.sub(r" \([^()]+\)$", "", school).replace("Community College", "CC")
 
 
 def _averages(row) -> dict | None:
@@ -350,7 +356,7 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
             espn, *college = (db.execute("SELECT * FROM college WHERE year = ? AND pick = ?", (year, p["pick"])).fetchone() or (None,) * 3)[2:]
             p["college"] = _averages(college)
             attended = p["school"] in ORIGINS["schools"]
-            p["school"], p["logo"] = origin(p["school"])
+            p["school_short"], (p["school"], p["logo"]) = school_short(p["school"]), origin(p["school"])
             p["conference"] = conferences.get((p["logo"] or "").split("/")[-1], "other") if attended and conferences and not (p["logo"] or "").startswith("countries") else None
             p["career"] = _averages((db.execute("SELECT * FROM careers WHERE player_id = ?", (p["player_id"],)).fetchone() or (None,))[1:])
             listed, height = db.execute("SELECT position, height FROM players WHERE player_id = ?", (p["player_id"],)).fetchone() or (None, None)

@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.history import career, career_id, college_averages, connect, depth_chart, draft_class, drafted_position, origin, player_log, player_seasons, store
+from app.history import career, career_id, college_averages, connect, depth_chart, draft_class, drafted_position, origin, player_log, player_seasons, school_short, store
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -139,3 +139,5 @@ def test_where_a_player_came_from_by_its_official_name():
     assert origin("Ignite (G League)") == ("Ignite (G League)", None)
     assert origin("Princeton High School") == ("Princeton High School", None) and origin("Princeton")[0] == "Princeton University"
     assert origin("") == (None, None)
+    assert [school_short(s) for s in ("California-Los Angeles", "Albany State (GA)", "Indian Hills Community College", "Real Madrid Baloncesto (Spain)", "Princeton High School", "", None)] == [
+        "UCLA", "Albany State", "Indian Hills CC", "Real Madrid Baloncesto", "Princeton High School", None, None]

@@ -79,7 +79,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
           <button key={k} role="tab" aria-selected={view === k} className={view === k ? "active" : ""} onClick={() => setView(k)} data-testid={`players-view-${k}`}>{l}</button>
         ))}
       </div>
-      {view === "drafts" ? <NbaDrafts leagueId={leagueId} openPid={openPid} players={res.players} /> : <>
+      {view === "drafts" ? <NbaDrafts leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} /> : <>
       <TagBar filter={filter} searches={`Search ${isPlayers ? "players" : "teams"}, Enter to tag`} pickers={pickers} label={tagLabel} />
       {isPlayers ? (
           <div className="players-scroll">

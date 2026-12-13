@@ -8,7 +8,7 @@ export default function StatTable({ className = "", children, ...rest }) {
   useEffect(() => {
     const heads = [...ref.current.tHead.rows[0].cells].map((c) => c.textContent.replace(/ [▲▼]$/, ""));
     for (const row of ref.current.tBodies[0].rows) [...row.cells].forEach((c, i) => {
-      if (c.colSpan > 1 || c.matches(".players-owner, .nd-from, :has(.wv-player, .gp-player, .tp-player)")) c.dataset.full = "";
+      if (c.colSpan > 1 || c.matches(".players-owner, .nd-by, .nd-from, :has(.wv-player, .gp-player, .tp-player)")) c.dataset.full = "";
       else c.dataset.l = heads[i];
     });
   });
