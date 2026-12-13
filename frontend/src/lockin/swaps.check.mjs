@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fits, reseat, swapSteps, swapText } from "./swaps.js";
+import { canStart, fits, reseat, swapSteps, swapText } from "./swaps.js";
 
 function replay(before, after, pos) {
   const cur = { ...before }, steps = swapSteps(before, after, pos);
@@ -34,3 +34,11 @@ const named = swapSteps({ coward: "SG", wiggins: "PF", sabonis: "BN", grant: "PF
   .map((s) => swapText(s, (sid) => sid));
 assert.deepEqual(named, ["Swap wiggins (PF) for sabonis", "Swap coward (SG) for wiggins"]);
 assert.equal(swapText({ in: "a", out: "b", from: "PG", to: "SG" }, (x) => x), "Swap a (PG) and b (SG)");
+
+// A bench player can still start while a slot he fits isn't locked; with every one locked he's stuck, and IR always is.
+const line = ["PF", "C", "C", "BN"], c = (lock_status) => ({ slot: "C", lock_status }), big = { slot: "BN", pos: ["C"] };
+assert.equal(canStart(big, [c("locked"), c(null)], line), true);
+assert.equal(canStart(big, [c("locked")], line), true);   // an empty slot
+assert.equal(canStart(big, [c("locked"), c("guess")], line), false);
+assert.equal(canStart({ ...big, pos: ["PF", "C"] }, [c("locked"), c("locked"), { slot: "PF" }], line), true);
+assert.equal(canStart({ ...big, slot: "IR" }, [], line), false);

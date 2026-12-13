@@ -17,7 +17,7 @@ import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
 import { fmt, setZone, timeOf, tipInfo, todayIso } from "./tz.js";
 import { markLock } from "./markLock.js";
-import { reseat, swapSteps, swapText } from "./swaps.js";
+import { canStart, isLocked, reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { hang } from "../core/hang.js";
 import StatTable from "../core/StatTable.jsx";
@@ -241,7 +241,7 @@ export const lockableOf = (p) => {
 };
 export const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 
-function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, lane, cols, team, onOpen, onLock }) {
+function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck, day, lane, cols, team, onOpen, onLock }) {
   const graph = useNarrow();
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
@@ -249,8 +249,8 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
         const later = games.slice(i + 1).some((x) => x.state !== "pre" || x.fp != null);
         const dead = lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
         const upcoming = g.state === "pre" && !played && !dead;
-        // He plays that day but sits on the bench, so the game can't be locked: a dashed grey outline instead of the blue one.
-        const sits = benched && upcoming && (g.date === day || g.date === today);
+        // He plays that day but no swap can get him off the bench, so the game can't be locked: a dashed grey outline instead of the blue one.
+        const sits = stuck && upcoming && (g.date === day || g.date === today);
         const toggle = !onLock ? null : lockDate === g.date ? "" : !lockDate && g.state === "post" && played && !benched ? g.date : null;
         const lockClick = (e) => { e.stopPropagation(); onLock(toggle); };
         const exp = live && g.pace != null ? g.pace : g.proj;
@@ -260,7 +260,7 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, day, 
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : sits ? "on the bench: can't be locked" : dead && !toggle && "can't be locked",
+          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : sits ? `can't be locked: ${stuck}` : dead && !toggle && "can't be locked",
           toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked" : "padlock: lock"),
         ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
@@ -358,12 +358,12 @@ export function TeamHeadshot({ sid, src, name, team, size, tip }) {
   );
 }
 
-const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, setLock, mine, side, day, lane, cols }) {
+const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, setLock, mine, stuck, side, day, lane, cols }) {
   const nicks = useUiPref("nicknames");
   if (!r) return <div className={`mu-card empty ${side}`}><span className="muted small">empty</span></div>;
   const p = data.players[r.sid] || { games: [] };
   const starter = r.slot !== "BN" && r.slot !== "IR";
-  const locked = r.lock_status === "locked" || r.lock_status === "guess";
+  const locked = isLocked(r);
   return (
     <div className={`mu-card ${side} ${starter ? "" : "bench"} ${locked ? "done" : ""} ${isOut(p.injury_tag) ? "out" : isDoubt(p.injury_tag) ? "doubt" : ""}`} data-testid={`mu-${r.sid}`}>
       <div className="mu-top">
@@ -375,7 +375,7 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, set
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={r.slot === "BN" || r.slot === "IR"} lane={lane} cols={cols}
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={!starter} stuck={stuck} lane={lane} cols={cols}
           onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null}
           onLock={setLock ? (date) => setLock(r.sid, date) : null} />
       </div>
@@ -495,11 +495,12 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
   const tracks = [...Array(L.lines.length).fill(rowT), ...(nBench ? [`${SPACER}px`, ...Array(nBench).fill(rowT)] : []),
     ...(irRows ? [`${SPACER}px`, ...Array(irRows).fill(rowT)] : [])];
   const minH = allRows * ROW_MIN + (tracks.length - allRows) * SPACER + (tracks.length - 1) * 5;
+  const stuck = (r, rows) => (r?.slot === "IR" ? "he's on IR" : r?.slot === "BN" && !canStart(r, rows, data.roster_positions) ? "every slot he fits is locked" : "");
   const row = (l, r, key, slot, first, gr) => (
     <React.Fragment key={key}>
-      <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} setLock={setLock} mine={isMine} side="left" day={seg?.date} lane={xs} cols={cols} /></div>
+      <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} setLock={setLock} mine={isMine} stuck={stuck(l?.r, me.rows)} side="left" day={seg?.date} lane={xs} cols={cols} /></div>
       <div className={`mu-slot ${first ? "first" : ""}`} style={{ gridRow: gr }}><PosTag text={slot} /></div>
-      {!thin && <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={r?.r} open={open} openGame={openGame} setLock={setLock} side="right" day={them.seg?.date} lane={xs} cols={cols} /></div>}
+      {!thin && <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={r?.r} open={open} openGame={openGame} setLock={setLock} stuck={stuck(r?.r, them.rows)} side="right" day={them.seg?.date} lane={xs} cols={cols} /></div>}
     </React.Fragment>
   );
   const benchAt = L.lines.length + 2, irAt = benchAt + nBench + (nBench ? 1 : 0);
@@ -562,7 +563,7 @@ export function bestLineup(team, atMs, positions, asIs, games = {}) {
     const tip = Date.parse(g.tip);
     return tip <= atMs && g.state !== "post" && (g.state === "in" || atMs < tip + GAME_MS);
   });
-  const fixed = new Set(players.filter((r) => r.lock_status === "locked" || r.lock_status === "guess"
+  const fixed = new Set(players.filter((r) => isLocked(r)
     || (r.slot === "BN" && playing(r.sid))).map((r) => r.sid));
   const after = reseat(now, Object.fromEntries(players.map((r) => [r.sid, best[r.sid] || (r.slot === "IR" ? "IR" : "BN")])), pos, positions, fixed);
   const rows = players.map((r) => ({ ...r, slot: after[r.sid] }));

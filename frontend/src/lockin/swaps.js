@@ -2,6 +2,14 @@
 export const fits = (pos, slot) => slot === "BN" || slot === "UTIL" ? true : slot === "G" ? pos.some((p) => p === "PG" || p === "SG")
   : slot === "F" ? pos.some((p) => p === "SF" || p === "PF") : pos.includes(slot);
 
+/** Whether the lock status says his slot is taken for the week: locked, or probably so. */
+export const isLocked = (r) => r.lock_status === "locked" || r.lock_status === "guess";
+
+/** Whether a bench player can still be swapped into the lineup: some slot he fits isn't held by a locked player, since
+ *  anyone else there can be benched for him. Sliding other starters never opens more: a locked one keeps his slot. */
+export const canStart = (r, rows, positions) => r.slot === "BN" && positions.some((slot) => slot !== "BN" && slot !== "IR" && fits(r.pos || [], slot)
+  && positions.filter((s) => s === slot).length > rows.filter((x) => x.slot === slot && isLocked(x)).length);
+
 export function reseat(before, after, pos, positions, fixed = new Set()) {
   const seats = positions.filter((s) => s !== "BN" && s !== "IR"), who = Array(seats.length).fill(null);
   const starts = (slot) => slot && slot !== "BN" && slot !== "IR";
