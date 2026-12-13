@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { PosTag } from "./Pos.jsx";
 import { api } from "../api.js";

@@ -162,11 +162,10 @@ about 0.03 from sample noise alone), and real margins still run wider than the p
 
 ## Testing and CI
 
-- 374 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
+- 434 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
   the engine, the API, reconciliation, scoring, the week plan and the Telegram watcher.
 - `frontend/src/lockin/swaps.check.mjs` replays every lineup swap the UI can propose and asserts each step is legal.
-- Playwright end-to-end scripts in `frontend/e2e`: a mock auction draft driven entirely through the browser, and
-  screenshot / computed-style diffs for CSS refactors.
+- A Playwright end-to-end script in `frontend/e2e`: a mock auction draft driven entirely through the browser.
 - GitHub Actions runs `ruff`, the test suite, the swap checks, the production build and the Docker build on every push,
   and deploys `main` when they pass.
 

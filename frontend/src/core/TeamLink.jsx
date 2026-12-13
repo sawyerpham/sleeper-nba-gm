@@ -1,12 +1,14 @@
-import React, { createContext, useContext } from "react";
+import { createContext, useContext } from "react";
 
 export const TeamLinkContext = createContext(null);
+
+export const teamLogo = (abbr) => `https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`;
 
 export function TeamTag({ abbr }) {
   if (!abbr) return null;
   return (
     <span className="team-tag">
-      <TeamLink abbr={abbr}><img src={`https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /></TeamLink>
+      <TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /></TeamLink>
       <TeamLink abbr={abbr} />
     </span>
   );

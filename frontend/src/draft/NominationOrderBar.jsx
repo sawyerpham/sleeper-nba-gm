@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import NeonArrow from "../core/NeonArrow.jsx";
 
 export default function NominationOrderBar({ managers, order, nextNominator, live, onReorder, onMakeNext }) {

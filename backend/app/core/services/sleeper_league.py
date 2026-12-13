@@ -154,8 +154,6 @@ def tendencies(details: dict | None) -> dict[str, dict]:
             "season": season["league"].get("season"),
             "top_buys": [{"name": n, "price": a} for a, n in buys[:3]],
             "top3_share": round(share, 2),
-            "max_price": buys[0][0] if buys else 0,
-            "dollar_picks": sum(1 for a, _ in buys if a <= 1),
             "style": style,
         }
     return out
@@ -283,13 +281,6 @@ def write_profiles(store: JsonStore) -> dict:
     }
     store.write_json(PROFILES_REL, doc)
     return doc
-
-
-def manager_tendency(details: dict | None, manager: Manager) -> dict | None:
-    """A manager's drafting tendencies from the details (None without a linked Sleeper user)."""
-    if not manager.sleeper_user_id:
-        return None
-    return tendencies(details).get(manager.sleeper_user_id)
 
 
 def current_keepers(
@@ -519,7 +510,6 @@ def sync_picks(platform: Any, session: Any, sleeper_draft_id: str) -> dict:
         "live": live,
         "draft_id": sleeper_draft_id,
         "sleeper_status": draft.get("status"),
-        "sleeper_picks": len(picks),
         "added": added,
         "errors": errors,
         "seconds_since_last_sleeper_pick": round((now_ms - last_picked) / 1000, 1) if last_picked else None,

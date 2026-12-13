@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { teamLogo } from "./TeamLink.jsx";
+import { useEffect, useState } from "react";
 import { CANADA, MAP_H, MAP_W, OUTLINE, PINS, STATES } from "./mapData.js";
 
 const LOGO = 30, IMG = 22;
@@ -7,7 +8,6 @@ const NUDGE = {
   GSW: [-28, 14], SAC: [22, -28], LAL: [-26, 24], LAC: [28, 26],
 };
 const ABBRS = Object.keys(PINS);
-const logo = (a) => `https://sleepercdn.com/images/team_logos/nba/${a.toLowerCase()}.png`;
 const arc = ([x1, y1], [x2, y2]) => `M${x1},${y1} Q${(x1 + x2) / 2},${(y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.3} ${x2},${y2}`;
 
 export default function TeamMap() {
@@ -38,7 +38,7 @@ export default function TeamMap() {
             <circle cx={x} cy={y} r="2.5" className="tm-dot" />
             <circle cx={x + dx} cy={y + dy} r={LOGO / 2 + 2} className="tm-ring" />
             <circle cx={x + dx} cy={y + dy} r={LOGO / 2 + 2} className="tm-disc" />
-            <image href={logo(a)} x={x + dx - IMG / 2} y={y + dy - IMG / 2} width={IMG} height={IMG} />
+            <image href={teamLogo(a)} x={x + dx - IMG / 2} y={y + dy - IMG / 2} width={IMG} height={IMG} />
             <title>{a}</title>
           </g>
         );

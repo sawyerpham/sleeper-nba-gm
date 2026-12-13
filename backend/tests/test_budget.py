@@ -23,7 +23,6 @@ def test_default_league_has_15_mandatory_and_2_ir_slots():
     """Default league has 15 mandatory and 2 ir slots."""
     lg = league()
     assert lg.mandatory_slot_count() == 15
-    assert lg.total_slot_count() == 17
 
 
 @pytest.mark.parametrize(

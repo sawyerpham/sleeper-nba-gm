@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import Skeleton from "../core/Skeleton.jsx";
 import { api, getKeep, peek, qs } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
-import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
+import TeamLink, { TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import { fmt, tipInfo, todayIso } from "./tz.js";
 import DragScroll from "../core/DragScroll.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
@@ -22,7 +22,7 @@ const quarters = (d) => (d || "").replace(/^(.+) - (\d)(?:st|nd|rd|th)$/, "Q$2 $
 function TeamSide({ abbr, line, cls, right }) {
   return (
     <div className={`gp-team ${right ? "gp-home" : ""}`}>
-      <TeamLink abbr={abbr}><img src={`https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`} alt="" width={40} height={40} /></TeamLink>
+      <TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" width={40} height={40} /></TeamLink>
       <div><div className="gp-abbr"><TeamLink abbr={abbr} /></div><div className={cls}>{line}</div></div>
     </div>
   );
@@ -40,7 +40,7 @@ function Averages({ a }) {
 
 /** The team or teams of a season: logo and full name, in the order he played for them. */
 const Teams = ({ list }) => list.map((t) => <span key={t} className="team-tag season-team">
-  <img src={`https://sleepercdn.com/images/team_logos/nba/${t.toLowerCase()}.png`} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />{teamName(t)}</span>);
+  <img src={teamLogo(t)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />{teamName(t)}</span>);
 
 export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
   const g = sea.last_game, a = sea.averages, live = g?.state === "in";
@@ -110,7 +110,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
         </div>
       </div>
       {sea.news.length > 0 && (
-        <DragScroll vertical className="sec news-scroll">
+        <DragScroll className="sec news-scroll">
           <div className="bid-label sp-head">Latest news</div>
           {sea.news.map((n, i) => (
             <div key={i} className="news-item small">

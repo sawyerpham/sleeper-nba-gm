@@ -135,14 +135,6 @@ def _cdf(z: float) -> float:
     return 0.5 * (1 + math.erf(z / math.sqrt(2)))
 
 
-def expected_max(mu: float, sigma: float, v: float) -> float:
-    """E[max(X, v)] for X ~ Normal(mu, sigma)."""
-    if sigma <= 0:
-        return max(mu, v)
-    d = (mu - v) / sigma
-    return v + (mu - v) * _cdf(d) + sigma * _phi(d)
-
-
 def open_slot(p: PlanPlayer, players: list[PlanPlayer], sit=frozenset()) -> tuple[float, list[tuple[str, str]], float, float]:
     """(value, whose game each look is, variance, chance of nothing; `sit`: player ids left out): what his slot is worth left open (not locking him): one look at every remaining tip, his games or a bench
     player's who fits the slot and isn't seated in the plan, earliest first, with the option to keep the best one
@@ -590,7 +582,7 @@ def swap_call(s: PlanPlayer, b: PlanPlayer, today: str) -> dict:
     else:
         est, final = gs.fp or 0.0, True
         keep, keep_m2 = (est, est * est) if est >= bar else (bar, bar_m2)
-    out = {"swap": round(swap, 1), "bar": round(bar, 1), "keep_if": round(swap, 1), "swap_mean": swap, "keep_mean": keep,
+    out = {"swap": round(swap, 1), "bar": round(bar, 1), "swap_mean": swap, "keep_mean": keep,
            "open": est is not None and (est <= mu_b or not later), "final": final,
            "gain": round(swap - keep, 2), "swap_var": max(0.0, swap_m2 - swap * swap), "keep_var": max(0.0, keep_m2 - keep * keep)}
     if est is None:
@@ -657,7 +649,7 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
         if s.injury == "day_to_day" and fits and not gs.started:
             backup = max(fits, key=lambda b: _today(b, today).proj or 0)
             lines.append({"kind": "gtd", "sid": s.sid, "name": s.name, "slot": slot, "by": gs.tip,
-                          "alarm": _minus_minutes(gs.tip, 30), "backup": backup.name, "backup_sid": backup.sid, "backup_tip": _today(backup, today).tip})
+                          "alarm": _minus_minutes(gs.tip, 30), "backup": backup.name, "backup_sid": backup.sid})
         for b in (b for b in bench if can_replace(s, b)):
             if _minutes(_today(b, today).tip) - _minutes(gs.tip) <= CLOSE_TIPS_MIN:
                 continue

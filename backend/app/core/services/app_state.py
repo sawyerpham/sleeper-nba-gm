@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Iterable
 
 from nba_fantasy_shared.models.export import DraftExport
@@ -21,7 +21,7 @@ from ...accounts import Accounts
 from ...history import DB_NAME, career_id
 from ..engine.session import DraftSession
 from .league_repository import LeagueRepository, new_document
-from .pull_service import PlayerDetailCache, PullService, PullStatus, load_overrides, load_projections, load_records, load_schedule, save_overrides
+from .pull_service import PlayerDetailCache, PullService, PullStatus, load_overrides, load_projections, load_records, load_schedule
 from .sleeper_league import load_details, sleeper_record
 from .valuation_service import ValuationService
 
@@ -188,30 +188,6 @@ class AppState:
         }
 
 
-    def save_overrides(self) -> None:
-        """Save the overrides and push them into every open session."""
-        with self._lock:
-            save_overrides(self.store, self.overrides)
-            for session in self.sessions.values():
-                session.overrides = self.overrides
-                session.invalidate()
-
-    def update_override(self, player_id: int, changes: dict) -> PlayerOverrides:
-        """The user's notes (eligibility and injury always come from Sleeper)."""
-        if player_id not in self.players:
-            raise KeyError(player_id)
-        now = datetime.now(timezone.utc)
-        current = self.overrides.get(player_id) or PlayerOverrides(player_id=player_id, updated_at=now)
-        data = current.model_dump()
-        if "notes" in changes:
-            data["notes"] = changes["notes"]
-        data["updated_at"] = now
-        updated = PlayerOverrides.model_validate(data)
-        self.overrides[player_id] = updated
-        self.save_overrides()
-        return updated
-
-
     def _injury_map(self) -> dict:
         """The Sleeper injury-tag map from any open session's ranking settings (the defaults when none is open)."""
         for session in self.sessions.values():
@@ -263,12 +239,6 @@ class AppState:
         if wait:
             thread.join()
         return self.pull_status()
-
-    def join_pull(self, timeout: float | None = None) -> None:
-        """Wait for the pull thread to finish (up to `timeout` seconds)."""
-        if self._pull_thread is not None:
-            self._pull_thread.join(timeout)
-
 
     def list_leagues(self, ids: list[str] | None = None) -> list[dict]:
         """Summaries of the given leagues (default: every league)."""

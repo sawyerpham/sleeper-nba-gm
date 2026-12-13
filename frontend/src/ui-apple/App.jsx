@@ -14,13 +14,13 @@ import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
 import useSwipe from "../core/useSwipe.js";
-import TeamLink, { TeamLinkContext } from "../core/TeamLink.jsx";
+import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
 import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
 import { signOut } from "../core/Auth.jsx";
 import { useNBAMatches, findMatch, watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
-import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, teamLogo, untilText } from "../lockin/SeasonPage.jsx";
+import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, untilText } from "../lockin/SeasonPage.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
 
 
@@ -239,7 +239,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
           </div>
         )}
         {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={s.tick} /></div>}
-        {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} open={s.open} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
+        {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
         {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} /></div>}
         {view === "players" && <div className="ap-scroll"><PlayersView leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
       </div>

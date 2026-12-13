@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../core/Icon.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 

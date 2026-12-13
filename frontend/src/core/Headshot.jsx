@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 export default function Headshot({ sleeperId, name = "", size = 32, large = false, src }) {
   const [failed, setFailed] = useState(false);

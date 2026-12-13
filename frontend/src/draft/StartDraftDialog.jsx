@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Dialog from "../core/Dialog.jsx";
 import { api } from "../api.js";
 import PlayerSearch from "../core/PlayerSearch.jsx";

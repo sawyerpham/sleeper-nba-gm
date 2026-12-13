@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.services.app_state import AppState
+from app.core.services.pull_service import save_overrides
 from app.main import create_app
 from nba_fantasy_shared.models.export import DraftExport
 from nba_fantasy_shared.providers.fixture_provider import FixturePlatformProvider, FixtureStatsProvider
@@ -34,7 +35,7 @@ def pulled(env):
     client, state, *_ = env
     r = client.post("/api/data/pull", json={})
     assert r.status_code == 202 and r.json()["state"] in ("running", "done")
-    state.join_pull(timeout=30)
+    state._pull_thread.join(30)
     status = client.get("/api/data/pull/status").json()
     assert status["state"] == "done", status
     return env
@@ -109,18 +110,6 @@ def test_player_detail_with_valuation_and_history(pulled):
     no_hist = client.get(f"/api/players/{S_CURRY}", params={"include_history": "false"}).json()
     assert no_hist["detail"] is None and no_hist["valuation"]["games_played"] > 0
     assert client.get("/api/players/1").status_code == 404
-
-
-def test_only_notes_are_editable_eligibility_and_injury_come_from_sleeper(pulled):
-    """Only notes are editable eligibility and injury come from sleeper."""
-    client, state, *_ = pulled
-    r = client.patch(f"/api/players/{BUTLER}/overrides", json={"notes": "watch his knee"})
-    assert r.status_code == 200 and r.json()["notes"] == "watch his knee"
-    assert r.json()["injury_source"] == "sleeper" and r.json()["eligibility_source"] == "sleeper"
-    assert json.loads(state.store.path("player_overrides.json").read_text(encoding="utf-8"))[str(BUTLER)]["notes"] == "watch his knee"
-    assert client.patch(f"/api/players/{BUTLER}/overrides", json={"injury_status": "out_long_term"}).status_code == 400
-    assert client.post(f"/api/players/{BUTLER}/overrides/reset", json={"fields": ["injury"]}).status_code in (404, 405)
-    assert client.patch("/api/players/1/overrides", json={"notes": "x"}).status_code == 404
 
 
 def test_create_list_get_delete_league(pulled):
@@ -277,7 +266,7 @@ def test_full_draft_flow_over_the_api(pulled):
     assert client.get("/api/leagues/lg-draft/rankings", params={"limit": 1}).json()[0]["player_id"] == JOKIC
     r = client.post("/api/leagues/lg-draft/draft/pick", json={"player_id": JOKIC, "manager_id": "m1", "price": 70, "slot": "UTIL"})
     assert r.json()["picks"][-1]["slot"] == "UTIL"
-    r = client.post("/api/leagues/lg-draft/draft/reassign", json={"pick_number": 2, "slot": "C"})
+    r = client.patch("/api/leagues/lg-draft/draft/picks/2", json={"slot": "C"})
     assert r.json()["picks"][-1]["slot"] == "C"
     r = client.post("/api/leagues/lg-draft/draft/pick", json={"player_id": BUTLER, "manager_id": "m2", "price": 12})
     assert r.json()["next_nominator"] == "m3" and r.json()["progress"] == pytest.approx(2 / 179, abs=1e-4)
@@ -379,7 +368,8 @@ def test_gate_export_round_trips_with_no_data_loss(pulled):
     """Gate export round trips with no data loss."""
     client, state, store, _ = pulled
     league(client, "lg-export", "Export League")
-    client.patch(f"/api/players/{S_CURRY}/overrides", json={"notes": "watch minutes"})
+    state.overrides[S_CURRY].notes = "watch minutes"
+    save_overrides(store, state.overrides)
     r = client.post("/api/leagues/lg-export/draft/start", json={"keepers": [{"manager_id": "m3", "player_id": DONCIC, "cost": 50}]})
     assert r.status_code == 200
     for pid, mgr, price in [(JOKIC, "m1", 70), (BUTLER, "m2", 12), (S_CURRY, "m1", 25), (WALKER, "m4", 1)]:
@@ -405,7 +395,7 @@ def test_gate_export_round_trips_with_no_data_loss(pulled):
     assert [k.player_id for k in exported.keepers.current] == [DONCIC]
     assert exported.keepers.history[0].player_id == DONCIC and exported.keepers.history[0].season == "2026-27"
     assert [p.player_id for p in exported.draft.picks] == [DONCIC, JOKIC, BUTLER, S_CURRY, WALKER]
-    assert exported.league.mandatory_slot_count() == 15 and exported.league.total_slot_count() == 17
+    assert exported.league.mandatory_slot_count() == 15
 
     assert _comparable(DraftExport.model_validate(store.read_json("leagues/lg-export.json"))) == _comparable(exported)
     fresh = AppState(store, state.stats, state.platform)
@@ -419,13 +409,29 @@ def test_gate_export_round_trips_with_no_data_loss(pulled):
     assert lonely.engine.budget("m3").remaining == 150
 
 
+def test_team_card_ranks_are_this_seasons(pulled, monkeypatch):
+    """Record, overall and fantasy ranks come from this season's team table, not last season's standings or projections."""
+    from app.core.api import players
+
+    client, *_ = pulled
+    league(client, "lg-now", "Now League")
+    row = lambda w, lo, fp: {"wins": w, "losses": lo, "diff": 1.0, "fp": fp}  # noqa: E731
+    monkeypatch.setattr(players, "season_teams", lambda *_: {"SAS": row(20, 6, 74.2), "DEN": row(19, 5, 72.2), "UTA": row(3, 20, 75.0)})
+    team = client.get(f"/api/players/{JOKIC}?league_id=lg-now&include_history=false").json()["team"]
+    assert (team["record"], team["overall_rank"], team["fp_rank"], team["fpg"], team["teams"]) == ("19-5", 1, 3, 72.2, 3)
+    assert not team["fp_projected"]
+    monkeypatch.setattr(players, "season_teams", lambda *_: None)   # Sleeper doesn't answer: no record beats last season's
+    team = client.get(f"/api/players/{JOKIC}?league_id=lg-now&include_history=false").json()["team"]
+    assert team["record"] is None and team["overall_rank"] is None and team["fp_projected"]
+
+
 def test_player_detail_has_his_team_with_teammates_and_ranks(pulled):
     """Player detail has his team with teammates and ranks."""
     client, *_ = pulled
     league(client, "lg-team", "Team League")
     team = client.get(f"/api/players/{JOKIC}?league_id=lg-team&include_history=false").json()["team"]
     assert team["abbr"] == "DEN" and team["logo"].endswith("/den.png")
-    assert team["player_rank"] == 1 and 1 <= team["talent_rank"] <= team["teams"]
+    assert 1 <= team["fp_rank"] <= team["teams"] and team["fp_projected"]
     role = team["role"]
     assert role["star"] and role["rank"] == 1 and role["label"].startswith("Clear #1") or role["label"] == "#1 option (shared)"
     assert 0 < role["share"] < 1 and role["vs"]["fpg"] <= role["fpg"]

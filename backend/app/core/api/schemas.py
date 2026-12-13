@@ -20,11 +20,6 @@ class PullRequest(BaseModel):
     skip_game_logs: bool = False
 
 
-class OverridePatch(BaseModel):
-    """Body for patching a player's overrides (his notes)."""
-    notes: str | None = Field(None, max_length=2000)
-
-
 class CreateLeague(BaseModel):
     """Body to create a league, optionally with settings and managers."""
     league_id: str = Field(max_length=64)
@@ -82,12 +77,6 @@ class PickIn(BaseModel):
     manager_id: str
     price: int
     slot: SlotType | None = None
-
-
-class ReassignIn(BaseModel):
-    """Body to move a recorded pick to another roster slot."""
-    pick_number: int
-    slot: SlotType
 
 
 class EditPickIn(BaseModel):

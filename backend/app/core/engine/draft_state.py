@@ -233,10 +233,6 @@ class DraftEngine:
         self.draft.current_nomination = None
         return last
 
-    def reassign_slot(self, pick_number: int, slot: str) -> Pick:
-        """Move a pick to another slot."""
-        return self.edit_pick(pick_number, slot=slot)
-
     def edit_pick(
         self, pick_number: int, manager_id: str | None = None, price: int | None = None, slot: str | None = None
     ) -> Pick:

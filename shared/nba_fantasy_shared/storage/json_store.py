@@ -79,15 +79,6 @@ class JsonStore:
         """Write a pydantic model as JSON."""
         return self.write_json(rel, model.model_dump(mode="json"), indent=indent)
 
-    def read_models(self, rel: str, model_cls: type[M]) -> list[M]:
-        """Read a JSON list and validate each item as `model_cls`."""
-        return [model_cls.model_validate(item) for item in self.read_json(rel)]
-
-    def write_models(self, rel: str, models: list[BaseModel], indent: int | None = None) -> Path:
-        """Write a list of pydantic models as a JSON list."""
-        return self.write_json(rel, [m.model_dump(mode="json") for m in models], indent=indent)
-
-
 def _replace(src: str, dst: Path, attempts: int = 10, wait_s: float = 0.05) -> None:
     """os.replace, retried briefly: on Windows it fails with 'Access is denied' while another process (an antivirus
     scan, a second server reading the same data folder) has the target open for a moment."""

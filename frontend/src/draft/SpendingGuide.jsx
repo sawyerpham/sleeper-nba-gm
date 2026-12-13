@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { PosTag } from "../core/Pos.jsx";
 import { api } from "../api.js";
 import { CallBadge, Term, TERMS, liveCall } from "../core/Terms.jsx";

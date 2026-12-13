@@ -244,20 +244,6 @@ def test_undo_restores_availability_budget_and_pointer_but_not_keepers():
     assert e.draft.status == "setup" and e.draft.picks == [] and e.is_available(1)
 
 
-def test_reassign_slot():
-    """Reassign slot."""
-    e = engine()
-    e.start()
-    p = e.pick(2, "m1", 5)
-    assert p.slot == "PG"
-    assert e.reassign_slot(p.pick_number, "BN").slot == "BN"
-    assert e.open_slots("m1")["PG"] == 1
-    with pytest.raises(DraftError, match="not eligible"):
-        e.reassign_slot(p.pick_number, "C")
-    with pytest.raises(DraftError, match="cannot be drafted into"):
-        e.reassign_slot(p.pick_number, "IR")
-
-
 def test_progress_and_keeper_records():
     """Progress and keeper records."""
     e = engine()

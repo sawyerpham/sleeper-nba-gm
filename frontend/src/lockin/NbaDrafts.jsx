@@ -5,9 +5,9 @@ import Icon from "../core/Icon.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import StatTable, { useSort } from "../core/StatTable.jsx";
-import TeamLink, { TeamTag } from "../core/TeamLink.jsx";
+import TeamLink, { TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
-import { TeamHeadshot, TeamName, teamLogo } from "./SeasonPage.jsx";
+import { TeamHeadshot, TeamName } from "./SeasonPage.jsx";
 import TagBar, { useTags } from "./TagBar.jsx";
 
 /** Today's code for a team (the NBA's old lists say PHL, SAN); undefined when it has since moved or changed its name, so no logo or card. */
@@ -31,7 +31,7 @@ function OriginLogo({ path, size = 44 }) {
 }
 
 const POS = ["PG", "SG", "SF", "PF", "C"];
-const KINDS = ["name", "pos", "team", "from", "conf"];   // tag groups, shown in this order
+const KINDS = ["name", "pos", "team", "from", "conf", "owner"];   // tag groups, shown in this order
 const fold = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();   // "doncic" finds Dončić
 /** The teams of a pick as tag values, today's code or the name of one that is gone: who drafted him and who he first played for. */
 const teamsOf = (p) => [codeNow(p.team, p.team_name) || p.team_name, p.first_team && (codeNow(p.first_team) || p.first_team)].filter(Boolean);
@@ -57,8 +57,8 @@ export function withSeason(career, season) {
  *  Players tab's: photo with the logo of the team he plays for now, name, team and positions. Then the team that picked him,
  *  with an arrow to the one he first played for when it was another (a draft-night trade), the college or club he came from,
  *  who has him in this fantasy league (nothing once he is out of the NBA), and his averages: an NBA line, and a college line in its own color when there is one. The filter bar is the Players tab's; its
- *  tags stay when the year changes. Every column sorts; stat columns by the line chosen in the label column's header. players: the Players tab's rows, for this season's games and who has him; teamOf: the fantasy teams by roster id. A player in this season's pool opens his card. */
-export default function NbaDrafts({ leagueId, openPid, players, teamOf }) {
+ *  tags stay when the year changes. Every column sorts; stat columns by the line chosen in the label column's header. players: the Players tab's rows, for this season's games and who has him; teamOf: the fantasy teams by roster id; owners: that tab's Fantasy team filter (its menu, tag label and test). A player in this season's pool opens his card. */
+export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }) {
   const [year, setYear] = useState("");   // "" = the newest class
   const d = useGet(`/leagues/${leagueId}/season/nba-draft` + (year ? qs({ year }) : ""), { fallback: { error: "Couldn't load the draft." } });
   const filter = useTags(KINDS), { th, order, sort } = useSort();
@@ -68,15 +68,18 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf }) {
   if (d && !d.error && !d.years.length) return <div className="muted nd-none">No drafts stored yet.</div>;
   const seasonOf = d?.add_season ? Object.fromEntries(players.map((p) => [p.player_id, p.season])) : {};
   const ownerOf = Object.fromEntries(players.map((p) => [p.player_id, teamOf[p.owner]]));
+  // A player out of the NBA is no free agent: he matches no Fantasy team tag.
+  const test = { ...TEST, owner: (p, v) => !!(ownerOf[p.player_id] || p.team_now) && owners.fits({ owner: ownerOf[p.player_id]?.roster_id }, v) };
   const num = (row, k) => (row?.[k] == null ? "-" : k === "gp" ? row.gp : row[k].toFixed(1));
   const all = (d?.picks || []).map((p) => ({ ...p, career: withSeason(p.career, seasonOf[p.player_id]) })), note = collegeNote(Number(year || years[0]));
-  const picks = order(all.filter((p) => filter.fits(p, TEST)), (p, k) => ({ pick: p.pick, name: p.name, team: codeNow(p.team, p.team_name) || p.team, from: p.school_short || null, owner: ownerOf[p.player_id]?.name ?? null })[k] ?? p[line]?.[k]);
+  const picks = order(all.filter((p) => filter.fits(p, test)), (p, k) => ({ pick: p.pick, name: p.name, team: codeNow(p.team, p.team_name) || p.team, from: p.school_short || null, owner: ownerOf[p.player_id]?.name ?? null })[k] ?? p[line]?.[k]);
   const rounds = !sort || sort.k === "pick";   // any other order mixes the rounds, so no dividers
   const uniq = (list) => [...new Set(list.filter(Boolean))].sort((a, b) => teamName(a).localeCompare(teamName(b)));
   const conferences = uniq(all.map((p) => p.conference)), divisionOne = conferences.filter((c) => c !== "other");
   const logos = Object.fromEntries(all.map((p) => [p.school, p.logo]));
   const tagLabel = ({ kind, value }) => {
     if (kind === "pos") return <PosTag text={value} />;
+    if (kind === "owner") return owners.label({ kind, value });
     if (kind === "conf") return value !== "other" ? value : Number(year || years[0]) < 2002 ? "Other colleges" : "Below Division I";
     if (kind === "team") return <>{TEAM_NAME[value] && <img className="pl-logo" src={teamLogo(value)} alt="" width={20} height={20} />}{teamName(value)}</>;
     return <>{logos[value] && <OriginLogo path={logos[value]} size={20} />}{value}</>;
@@ -85,7 +88,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf }) {
     <div data-testid="nba-drafts">
       <TagBar filter={filter} searches="Search players or colleges, Enter to tag" label={tagLabel}
         pickers={[["pos", "Position", POS], ["team", "Team", uniq(all.flatMap(teamsOf))], ["from", "From", uniq(all.map((p) => p.school))],
-          ...(conferences.length ? [["conf", "College conference", [{ head: "Division I", group: divisionOne }, ...divisionOne, ...conferences.filter((c) => c === "other")]]] : [])]} />
+          ...(conferences.length ? [["conf", "College conference", [{ head: "Division I", group: divisionOne }, ...divisionOne, ...conferences.filter((c) => c === "other")]]] : []), owners.pick]} />
       {years.length > 0 && (
         <div className="log-head">
           <select className="log-season" value={year || years[0]} onChange={(e) => setYear(e.target.value)} aria-label="Draft class" data-testid="draft-year">

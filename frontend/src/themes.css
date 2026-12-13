@@ -1,13 +1,12 @@
-:root[data-theme="apple"] :is(
-  .panel h2, .panel h3, .guide-head h3, .guide h4, .gp-section h4, .panel h4[class^="health-"], .wv-head h3, .news-teams h3, .dg-side h3,
-  .modal > h3:first-child, .guide-card > .bid-label, .guide-chips .bid-label, header.top nav button, header.top nav button.active,
-  .pos-c, .mu-slot span, .season-week, .team-name-tag.is-me .team-user, .team-name-tag.is-me .team-name-lines > :first-child) { text-shadow: none; }
+:root[data-theme="apple"] :is(.panel h2, .panel h3, .guide h4, .gp-section h4, .panel h4[class^="health-"], .wv-head h3, .news-teams h3, .dg-side h3,
+  .modal > h3:first-child, header.top nav button, header.top nav button.active, .pos-c, .mu-slot span,
+  .team-name-tag.is-me .team-user, .team-name-tag.is-me .team-name-lines > :first-child) { text-shadow: none; }
 :root[data-theme="apple"] :is(.neon-arrow svg, header.top .icon-btn) { filter: none; }
-:root[data-theme="apple"] .matchup .mu-team { box-shadow: none; }
-:root[data-theme="apple"] :is(.panel h2, .panel h3, .guide-head h3, .guide h4, .wv-head h3,
-  .news-teams h3, .dg-side h3, .modal > h3:first-child):not(.tp-name, :has(img, .headshot)) { color: var(--text); }
+:root[data-theme="apple"] :is(.panel h2, .panel h3, .guide h4, .wv-head h3, .news-teams h3, .dg-side h3, .modal > h3:first-child):not(.tp-name, :has(img, .headshot)) { color: var(--text); }
+/* Two greys only: --panel / --panel-solid (the surface) and --panel-2 (a tile on it). --panel-2 is solid, so a tile inside a tile
+   stays the same shade. Buttons and inputs use --input-bg. */
 html:root[data-theme="apple"] {
-  --page: #f2f2f7; --bg: #f2f2f7; --panel: rgba(255, 255, 255, 0.72); --panel-2: rgba(120, 120, 128, 0.10); --panel-solid: #ffffff; --header: rgba(246, 246, 250, 0.72);
+  --page: #f2f2f7; --bg: #f2f2f7; --panel: rgba(255, 255, 255, 0.72); --panel-2: #f2f2f4; --panel-solid: #ffffff; --header: rgba(246, 246, 250, 0.72);
   --border: rgba(60, 60, 67, 0.14); --border-inner: rgba(60, 60, 67, 0.08); --input-bg: rgba(120, 120, 128, 0.10); --input-border: rgba(60, 60, 67, 0.18);
   --hover: rgba(120, 120, 128, 0.10); --selected: rgba(0, 122, 255, 0.12); --badge: rgba(120, 120, 128, 0.14); --badge-text: #3a3a3c; --progress: rgba(120, 120, 128, 0.2);
   --text: #1d1d1f; --muted: #5f5f66;
@@ -28,8 +27,8 @@ html:root[data-theme="apple"] {
 }
 @media (prefers-color-scheme: dark) {
 html:root[data-theme="apple"] {
-    --page: #000; --bg: #000; --panel: rgba(44, 44, 46, 0.62); --panel-2: rgba(120, 120, 128, 0.24); --panel-solid: #1c1c1e; --header: rgba(28, 28, 30, 0.7);
-    --border: rgba(255, 255, 255, 0.12); --border-inner: rgba(255, 255, 255, 0.07); --input-bg: rgba(120, 120, 128, 0.24); --input-border: rgba(255, 255, 255, 0.14);
+    --page: #000; --bg: #000; --panel: hsl(240 20% 6% / 0.75); --panel-2: hsl(240 14% 9.5%); --panel-solid: hsl(240 20% 6%); --header: hsl(240 20% 6% / 0.75);
+    --border: rgba(255, 255, 255, 0.12); --border-inner: rgba(255, 255, 255, 0.07); --input-bg: hsl(240 10% 70% / 0.12); --input-border: rgba(255, 255, 255, 0.14);
     --hover: rgba(255, 255, 255, 0.07); --selected: rgba(10, 132, 255, 0.22); --badge: rgba(255, 255, 255, 0.12); --badge-text: #e5e5ea; --progress: rgba(255, 255, 255, 0.16);
     --text: #f5f5f7; --muted: #98989f;
     --primary: #0a84ff; --accent2: #bf5af2; --info-t: hsl(210 100% 70%); --primary-soft: rgba(10, 132, 255, 0.2);
@@ -49,12 +48,13 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] :is(.badge, .verdict, .tier-cell, .tier-tag, .role-tag, .inj, .toast-tag, .chips .chip) { box-shadow: none; }
 :root[data-theme="apple"] :is(.tier-cell, .tier-tag) { color: hsl(var(--h, 230) 65% 40%); background: hsl(var(--h, 230) 75% 50% / 0.14); }
 :root[data-theme="apple"] :is(h2, h3, strong) { letter-spacing: -0.02em; }
-:root[data-theme="apple"] :is(.panel h3, .panel h2, .guide-head h3, .wv-head h3, .news-teams h3, .dg-side h3):not(.tp-name, :has(img, .headshot)) { font-weight: 700; }
+:root[data-theme="apple"] :is(.panel h3, .panel h2, .wv-head h3, .news-teams h3, .dg-side h3):not(.tp-name, :has(img, .headshot)) { font-weight: 700; }
 :root[data-theme="apple"] :is(.bid-label, .sp-head, th) { text-transform: none; letter-spacing: 0; font-weight: 600; }
 :root[data-theme="apple"] th { background: var(--panel-solid); }   /* solid: rows scroll under a sticky header */
 :root[data-theme="apple"] .panel { border-color: var(--border-inner); }
 :root[data-theme="apple"] :is(.room-card:not(.user, .next), .dg-rank > .block-bar) { border-color: var(--border-inner); }
-:root[data-theme="apple"] button { border-radius: 4px; border-color: transparent; background: var(--panel-2); font-weight: 500; transition: background 0.15s, transform 0.1s; }
+:root[data-theme="apple"] button { border-radius: 4px; border-color: transparent; background: var(--input-bg); font-weight: 500; transition: background 0.15s, transform 0.1s; }
+:root[data-theme="apple"] button:is(.ap-lock, .wr-tile) { background: var(--panel-2); border-color: var(--border-inner); }   /* tiles that happen to be buttons */
 :root[data-theme="apple"] button:hover { filter: none; background: color-mix(in srgb, var(--text) 12%, transparent); }
 :root[data-theme="apple"] button:active:not(:disabled) { transform: scale(0.97); }
 :root[data-theme="apple"] button.primary { background: var(--primary); color: var(--on-primary); }
@@ -71,11 +71,9 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] .profile-tabs { background: var(--panel-2); border-radius: 4px; padding: 2px; }
 :root[data-theme="apple"] .profile-tabs button { border-radius: 4px; background: transparent; }
 :root[data-theme="apple"] .profile-tabs button.active { background: var(--panel-solid); color: var(--text); box-shadow: 0 1px 3px hsl(240 40% 4% / 0.16); }
-:root[data-theme="apple"] .matchup .mu-team { background: var(--panel-solid); border: 1px solid var(--border-inner); box-shadow: var(--shadow); }
+:root[data-theme="apple"] .matchup .mu-team { background: var(--panel-2); border: 1px solid var(--border-inner); box-shadow: var(--shadow); }
 :root[data-theme="apple"] .matchup .mu-team:not(.right) { border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); }
-:root[data-theme="apple"] :is(.mu-card, .sec, .guide-card, .sp-game, .timeline, .tl-next, .game-chip, .sp-stat) { border-radius: 4px; border-color: var(--border-inner); }
-:root[data-theme="apple"] :is(.mu-card, .sec, .guide-card, .sp-game, .timeline) { background: var(--panel-solid); }
-:root[data-theme="apple"] .ap-sheet :is(.sec, .sp-game) { background: var(--panel-2); border-color: var(--border); }
+:root[data-theme="apple"] :is(.mu-card, .sec, .sp-game, .timeline, .tl-next, .game-chip, .sp-stat) { border-radius: 4px; border-color: var(--border-inner); }
 :root[data-theme="apple"] .panel.matchup { background: var(--panel); }
 :root[data-theme="apple"] .game-chip.today { background: var(--primary-soft); border-color: transparent; }
 :root[data-theme="apple"] .game-chip.sits { border: 1px dashed var(--muted); }
@@ -86,20 +84,10 @@ html:root[data-theme="apple"] {
 .wv-table tbody { counter-reset: claim; }
 .wv-table tbody tr { counter-increment: claim; }
 .wv-table tbody td:first-child .wv-player::before { content: counter(claim); flex: none; min-width: 1.4em; text-align: center; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
-:root[data-theme="apple"] :is(.st-table, .wv-table) thead th { border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
-:root[data-theme="apple"] .st-rank b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--panel-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
-:root[data-theme="apple"] .st-1 .st-rank b { background: #ffcc00; color: #5c4400; }
-:root[data-theme="apple"] .st-2 .st-rank b { background: #c7c7cc; color: #3a3a3c; }
-:root[data-theme="apple"] .st-3 .st-rank b { background: #ff9f0a; color: #4a2a00; }
-:root[data-theme="apple"] .st-team { background-image: linear-gradient(var(--primary), var(--primary)); background-repeat: no-repeat; background-position: 12px calc(100% - 7px); background-size: calc((100% - 24px) * var(--pct)) 4px; }
-:root[data-theme="apple"] .st-row.you-need td { background-color: var(--primary-soft); }
+:root[data-theme="apple"] :is(.wv-table) thead th { border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
 :root[data-theme="apple"] .wv-table tbody td:first-child .wv-player::before { font-weight: 600; font-size: var(--fs-xs); }
-:root[data-theme="apple"] .wv-bid { background: var(--primary); color: #fff; font-weight: 600; }
-:root[data-theme="apple"] .wv-chip { background: var(--panel-2); }
 :root[data-theme="apple"] .wv-next { background: var(--primary-soft); color: var(--info-t); }
-:root[data-theme="apple"] .wv-drop { border-radius: 4px; }
-:root[data-theme="apple"] :is(.wv-meter, .wv-bar) { height: 6px; border-radius: 4px; }
-:root[data-theme="apple"] .wv-bar > span { border-radius: 4px; background: var(--ok); }
+:root[data-theme="apple"] :is(.wv-meter) { height: 6px; border-radius: 4px; }
 :root[data-theme="apple"] .tr-team { border-radius: 4px; padding: 9px 8px; }
 :root[data-theme="apple"] .tr-counts span { padding: 1px 9px; border-radius: 4px; }
 :root[data-theme="apple"] .tr-counts .health-out { background: var(--bad); }
@@ -121,8 +109,8 @@ html:root[data-theme="apple"] {
 :root[data-theme="apple"] .dg-cell.self { background: var(--primary-soft); color: var(--info-t); }
 /* Every grey surface gets the panels' hairline edge (--border-inner), not only the panels. :where keeps this weak, so an
    element's own coloured or state border still wins. Buttons, avatars and tiny badges stay borderless. */
-:root[data-theme="apple"] :where(.week-nav, .season-wk, .ap-who, .chips, .profile-tabs, header.top nav, .block-bar, .timeline,
-  .mu-card, .sp-stat, .lm-card, .bid-cell, .live-big, .live-card, .nom-ideas, .sync-box, .sync-result, .section-card .panel,
-  .wv-chip, .team-ranks-side, .room-slot.filled, .notif-pop .panel, pre) { border: 1px solid var(--border-inner); }
+:root[data-theme="apple"] :where(.week-nav, .ap-who, .chips, .profile-tabs, header.top nav, .block-bar, .timeline, .mu-card, .sp-stat, .lm-card, .bid-cell,
+  .live-big, .live-card, .nom-ideas, .sync-box, .sync-result, .section-card .panel, .wv-chip, .team-ranks-side,
+  .room-slot.filled, pre) { border: 1px solid var(--border-inner); }
 /* Card-shaped buttons (tonight's game rows, lockable-game cards) are grey surfaces too: the button reset above blanks them. */
 :root[data-theme="apple"] .ap :is(.ap-game, .ap-lock) { border-color: var(--border-inner); }

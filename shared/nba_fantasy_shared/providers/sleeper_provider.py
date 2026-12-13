@@ -14,11 +14,11 @@ from typing import Any, Callable
 import requests
 
 from ..models.league import PlatformLeague, PlatformState
-from ..models.players import ALL_POSITIONS, FantasyAttributes, PlayerBio, PlayerRef
+from ..models.players import ALL_POSITIONS, FantasyAttributes, PlayerBio
 from ..reconcile.names import normalize_name
 from ..storage.json_store import JsonStore
 from .base import CallFailed, CallRunner, FetchReport, ProgressCallback, as_int, emit, make_report, utcnow
-from .nba_api_provider import parse_height, search_refs
+from .nba_api_provider import parse_height
 from .sleeper_limit import LimitedSession
 
 log = logging.getLogger(__name__)
@@ -27,9 +27,6 @@ SLEEPER_BASE_URL = "https://api.sleeper.app/v1"
 PLAYERS_CACHE_REL = "cache/sleeper_players.json"
 STATE_CACHE_REL = "cache/sleeper_state.json"
 PLAYERS_CACHE_MAX_AGE = timedelta(hours=24)
-
-ROSTERED_STATUSES = {"ACT", "TWO-WAY", "SUS", "NWT"}
-
 
 def is_placeholder(entry: dict[str, Any]) -> bool:
     """DEF team-defense rows, DUP rows and 'duplicate player' stubs carry no real player."""
@@ -249,14 +246,6 @@ class SleeperProvider:
             log.warning("Sleeper players cache unreadable (%s); will re-fetch", exc)
             return None
 
-    def cache_age(self) -> timedelta | None:
-        """How old the players cache is, or None when there is none."""
-        cached = self._read_cache()
-        if cached is None:
-            return None
-        return self._now() - cached[1]
-
-
     def fetch_player_pool(
         self,
         roster_season: str,
@@ -353,21 +342,3 @@ class SleeperProvider:
         league = platform_league_from_json(data)
         self.store.write_json(f"cache/sleeper_league_{sleeper_league_id}.json", data)
         return league
-
-    def search_players(self, query: str, limit: int = 20) -> list[PlayerRef]:
-        """Search the cached Sleeper pool by name (negative ids; empty when nothing is cached)."""
-        cached = self._read_cache()
-        if cached is None:
-            return []
-        refs = [
-            PlayerRef(
-                player_id=-int(e["player_id"]) if str(e["player_id"]).isdigit() else 0,
-                full_name=e.get("full_name") or f"{e.get('first_name', '')} {e.get('last_name', '')}".strip(),
-                first_name=e.get("first_name") or "",
-                last_name=e.get("last_name") or "",
-                is_active=bool(e.get("active")),
-            )
-            for e in cached[0].values()
-            if isinstance(e, dict) and not is_placeholder(e)
-        ]
-        return search_refs(refs, query, limit)

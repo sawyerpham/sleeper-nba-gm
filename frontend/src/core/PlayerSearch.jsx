@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Headshot from "./Headshot.jsx";
 import { PosList } from "./Pos.jsx";
+import { teamLogo } from "./TeamLink.jsx";
 import { api, qs } from "../api.js";
 import Icon from "./Icon.jsx";
 import { ClearSearch } from "./SearchInput.jsx";
@@ -25,7 +26,7 @@ const slim = ({ roster_id, user, name, abbr, player_id, sleeper_id, full_name, t
 
 /** Search box over players, plus NBA teams (with onSelectTeam) and the league's managers (managers = data.teams, with onSelectManager).
     recent: a magnifying glass in the box, and while nothing is typed the last RECENT_MAX results opened (per league, in this browser). */
-export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, managers, onSelectManager, testId = "search-input", autoFocus = false, recent = false }) {
+export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, managers, onSelectManager, testId = "search-input", recent = false }) {
   const [past, setPast] = useState(() => (recent ? readRecent()[leagueId] || [] : []));
   useEffect(() => { if (recent) setPast(readRecent()[leagueId] || []); }, [recent, leagueId]);
   const savePast = (rows) => {
@@ -74,11 +75,13 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   /** One result: a manager, an NBA team or a player. `extra`: what goes at its right end. */
   const row = (r, extra) => r.roster_id != null ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-manager-${r.roster_id}`}>
-      <span className="search-name">{r.user || r.name} <span className="muted">{r.user && r.name !== r.user ? `${r.name} ` : ""}matchup</span></span>{extra}
+      <Headshot src={managers?.find((m) => m.roster_id === r.roster_id)?.avatar} name={r.user || r.name} size={28} />
+      <span className="search-name">{r.user || r.name} {r.user && r.name !== r.user && <span className="muted">{r.name}</span>}</span>{extra}
     </div>
   ) : r.abbr ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-team-${r.abbr}`}>
-      <span className="search-name">{r.name} <span className="muted">{r.abbr} team card</span></span>{extra}
+      <img className="search-logo" src={teamLogo(r.abbr)} alt="" width={28} height={28} />
+      <span className="search-name">{r.name} <span className="muted">{r.abbr}</span></span>{extra}
     </div>
   ) : (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
@@ -99,7 +102,6 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
         placeholder="Search"
         aria-label={recent ? "Search players, teams and managers" : "Search players"}
         autoComplete="off"
-        autoFocus={autoFocus}
         data-testid={testId}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}

@@ -93,7 +93,6 @@ def test_admin_only_routes_and_the_admin_takes_over_old_leagues(app):
     sign_in(fan, "fan@test.local")
     assert fan.post("/api/data/pull", json={}).status_code == 403
     assert fan.get("/api/admin/stats").status_code == 403
-    assert fan.patch("/api/players/1/overrides", json={}).status_code == 403
     assert fan.get("/api/leagues/old").status_code == 404
     admin = TestClient(app)
     assert sign_in(admin)["admin"] is True

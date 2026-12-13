@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 export const TERMS = {
   worth: ["Worth", "What he's worth in this room: $1 + his value above replacement × the room's $ per point of value. Same for every manager; shifts as money and talent leave. Bid up to this freely."],

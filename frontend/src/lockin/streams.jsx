@@ -104,14 +104,6 @@ export function watchUrl(m) {
   return uri ? `${SITE}/live/${uri}` : `${SITE}/`;
 }
 
-export async function embedUrl(m) {
-  const raw = String(m?.iframe || (m?.substreams || []).find((s) => s?.iframe)?.iframe || "").trim();
-  if (!raw) return null;
-  const src = raw.match(/src\s*=\s*["']([^"']+)["']/i);
-  if (src) return src[1];
-  return /^https?:\/\//i.test(raw) ? raw : null;
-}
-
 let cache = { at: 0, list: [], error: "" };
 let hosts = { at: 0, list: [] };
 let inflight = null;

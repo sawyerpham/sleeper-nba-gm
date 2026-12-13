@@ -1,7 +1,7 @@
 
 import pytest
 
-from app.lockin.weekplan import PROJ_SCALE, Game, PlanPlayer, expected_max, plan_week, swing_of, wait_value
+from app.lockin.weekplan import PROJ_SCALE, Game, PlanPlayer, plan_week, swing_of, wait_value
 
 SLOTS = {"PG": 2, "SG": 2}
 
@@ -16,10 +16,8 @@ def future(*projs):
     return [Game(date=f"2026-10-2{i + 2}", proj=p) for i, p in enumerate(projs)]
 
 
-def test_expected_max_and_wait_value_math():
-    """Expected max and wait value math."""
-    assert expected_max(0, 1, 0) == pytest.approx(0.3989, abs=1e-4)
-    assert expected_max(10, 0, 12) == 12
+def test_wait_value_math():
+    """Wait value math."""
     assert wait_value(future(20), 0.3, "healthy") == pytest.approx(0.97 * 20 * PROJ_SCALE)
     two = wait_value(future(20, 20), 0.3, "healthy")
     assert two > 20 * PROJ_SCALE

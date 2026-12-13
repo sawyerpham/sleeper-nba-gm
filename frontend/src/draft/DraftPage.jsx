@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "../core/Skeleton.jsx";
 import { posClass } from "../core/Pos.jsx";
 import { api, qs } from "../api.js";
@@ -203,7 +203,6 @@ export default function DraftPage({ leagueId, leagueName }) {
   };
 
   const onSort = (key) => setSort((s) => ({ key, dir: s.key === key ? (s.dir === "asc" ? "desc" : "asc") : (["rank", "full_name", "team_abbr", "injury_status", "pos"].includes(key) ? "asc" : "desc") }));
-  const onOverridesChanged = () => { loadRankings(); loadView(); };
   const nominated = view.current_nomination;
   const nominatedName = nominated ? (rankings.find((r) => r.player_id === nominated.player_id)?.full_name || `#${nominated.player_id}`) : null;
   const markDrafted = (
@@ -375,7 +374,7 @@ export default function DraftPage({ leagueId, leagueName }) {
         </section>
         <section className="dg-side">
           <div className="dg-pane">
-          <PlayerSidebar leagueId={leagueId} playerId={selected ?? (sync ? liveLot?.player_id : null)} live={live} refreshKey={refreshKey} onOverridesChanged={onOverridesChanged} userName={userName} onSelectPlayer={setSelected}
+          <PlayerSidebar leagueId={leagueId} playerId={selected ?? (sync ? liveLot?.player_id : null)} live={live} refreshKey={refreshKey} userName={userName} onSelectPlayer={setSelected}
             onBlock={nominated?.player_id === selected} rankings={rankings} />
           </div>
         </section>

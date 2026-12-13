@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import SleeperSync from "./SleeperSync.jsx";
@@ -157,7 +157,6 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
       setMsg(e.message);
     }
   };
-  const managerName = (id) => managers.find((m) => m.manager_id === id)?.name || id;
   return (
     <div className="panel" data-testid="keepers-section">
       <h3>Keeper history (prior seasons) <span className="muted small">— what each keeper cost in that season; this year's keepers and their prices are entered when you start the draft</span></h3>

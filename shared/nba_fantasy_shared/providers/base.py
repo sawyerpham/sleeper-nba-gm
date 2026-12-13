@@ -141,10 +141,6 @@ class PlayerDataProvider(Protocol):
     ) -> tuple[list[PlayerBio], FetchReport]:
         """The player pool for a roster season as PlayerBios, with a report of the fetch."""
 
-    def search_players(self, query: str, limit: int = 20) -> list[PlayerRef]:
-        """Search players by name."""
-
-
 class StatsProvider(PlayerDataProvider, Protocol):
     """nba_api: static reference data, game logs, career detail."""
 

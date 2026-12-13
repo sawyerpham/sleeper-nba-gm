@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { PosList, PosTag, posClass, tierHue } from "./Pos.jsx";
 import { api, getKeep, peek, qs } from "../api.js";
@@ -15,7 +15,7 @@ import { Swap } from "./motion.jsx";
 
 const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
 const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["career", "Career"], ["history", "History"]];
-export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, plan, onClose, onOpenGame, onOpenMatchup, view, onView }) {
+export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, onClose, onOpenGame, onOpenMatchup, view, onView }) {
   const [watched, toggleWatch] = useWatch(leagueId);
   const playerUrl = `/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null });
   const seasonUrl = `/leagues/${leagueId}/season/player/${playerId}`;
@@ -61,7 +61,6 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
   const bio = rec_.bio;
   const ov = data.overrides || { eligibility: [], eligibility_source: "none", injury_status: "healthy", injury_source: "none" };
   const val = data.valuation;
-  const fantasy = rec_.fantasy;
   const ranks = sea?.player_id === shownId ? sea : null;   // "—" until his season loads
 
 
@@ -118,7 +117,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
 
   const teamCard = data.team && (
     <div className="team-card" data-testid="team-card">
-      <TeamSummary t={data.team} record={sea?.team_record} />
+      <TeamSummary t={data.team} />
       {season && sea?.team_ranks && <TeamRanks r={sea.team_ranks} />}
       {season && data.team.depth_grid ? <DepthGrid grid={data.team.depth_grid} onSelectPlayer={onSelectPlayer} /> : (
       <div className="teammates">
@@ -286,20 +285,19 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
   );
 }
 
-/** The team summary box (logo, name and record, then a row of ranks: overall, conference, projected fantasy points), shared by the team panel and a player's Team tab. `record` overrides the standings record; `link` makes the name open the team. */
-export function TeamSummary({ t, record, link = true }) {
-  const rec = record ?? t.record;
+/** The team summary box (logo, name and record, then a row of ranks: overall, conference, fantasy points), shared by the team panel and a player's Team tab. `link` makes the name open the team. */
+export function TeamSummary({ t, link = true }) {
   return (
     <div className="tp-head sec" data-testid="team-summary">
       <TeamLink abbr={link ? t.abbr : null}><img src={t.logo} alt="" width={52} height={52} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /></TeamLink>
       <div className="tp-title">
         <h3 className="tp-name">{link ? <TeamLink abbr={t.abbr}>{t.name}</TeamLink> : t.name}
-          {rec && <span className="tp-rec muted" data-testid="team-nba-record">{rec}</span>}</h3>
+          {t.record && <span className="tp-rec muted" data-testid="team-nba-record">{t.record}</span>}</h3>
       </div>
       <div className="tp-places" data-testid="team-places">
         {t.conf_rank && <div><strong>#{t.overall_rank}</strong><span>Overall</span></div>}
         {t.conf_rank && <div><strong>#{t.conf_rank}</strong><span className={`conf conf-${t.conference}`}>{t.conference}</span></div>}
-        <div data-tip={`Its top 8 players' projected FP/G added up (${t.talent_fpg}), ranked among ${t.teams} teams`}><strong>#{t.talent_rank}</strong><span>Fantasy points</span></div>
+        <div data-tip={`${t.fp_projected ? "Its top 8 players' projected FP/G added up" : "Fantasy points its players score per game this season"} (${t.fpg.toFixed(1)}), ranked among ${t.teams} teams`}><strong>#{t.fp_rank}</strong><span>Fantasy points</span></div>
       </div>
     </div>
   );

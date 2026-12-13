@@ -73,7 +73,8 @@ def test_override_edit_propagates_into_rankings_and_recommendation(fixture_world
     s.start([])
     before = s.recommend(JOKIC).fair_value
     edited = s.overrides[JOKIC].model_copy(update={"injury_status": "out_season", "injury_source": "manual"})
-    s.set_override(edited)
+    s.overrides[JOKIC] = edited
+    s.invalidate()
     assert s.rankings()[0].player_id != JOKIC
     assert s.recommend(JOKIC).fair_value < before and s.recommend(JOKIC).fair_value == 1.0
 

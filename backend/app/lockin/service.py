@@ -539,15 +539,15 @@ def lead_stats(stats: dict, scoring) -> list[list]:
     return [[label, int(stats.get(k, 0))] for label, k in [LEAD_STATS[0], *rest]]
 
 
-def team_stat_rows(fetch: Fetch, year: str) -> tuple[list[dict], set[str]]:
-    """This season's per-game Sleeper rows (every week that has a finished game) and the finished games' ids: what
-    team_ranks reads."""
+def team_stat_rows(fetch: Fetch, year: str) -> tuple[list[dict], set[str], list[dict]]:
+    """This season's per-game Sleeper rows (every week that has a finished game), the finished games' ids (what
+    team_ranks reads) and the schedule they come from."""
     schedule = fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
     last = max((int(g["week"]) for g in schedule if g.get("status") == "complete"), default=0)
     rows = [e for w in range(1, last + 1)
             for e in week_stats(fetch, year, w, w == last)]
-    return rows, done
+    return rows, done, schedule
 
 
 def game_detail(session, fetch: Fetch, event: str) -> dict:
@@ -563,7 +563,7 @@ def game_detail(session, fetch: Fetch, event: str) -> dict:
     st = (comp.get("status") or {}).get("type") or {}
     year = session.league.roster_season.split("-")[0]
     now = (comp.get("date") or "9999")[:10] >= f"{year}-08-01"  # a past season's game: no ranks or depth chart (they're this season's)
-    rows, done = team_stat_rows(fetch, year) if now else ([], set())
+    rows, done, _ = team_stat_rows(fetch, year) if now else ([], set(), [])
     box = {ESPN_TEAM.get(t["team"]["abbreviation"], t["team"]["abbreviation"]): t
            for t in (data.get("boxscore") or {}).get("players") or []}
     teams = []
@@ -1126,12 +1126,6 @@ def team_schedule(schedule: list[dict], abbr: str) -> list[dict]:
     return out
 
 
-def _record(games: list[dict]) -> str | None:
-    """'W-L' of a team_schedule's finished games, None before the first."""
-    res = [g["result"] for g in games if g["result"]]
-    return f"{res.count('W')}-{res.count('L')}" if res else None
-
-
 def team_player_stats(session, rows: list[dict], done: set[str], abbr: str) -> list[dict]:
     """The Team card's Stats tab: every player's per-game line for this team (Sleeper's per-game rows, finished games
     only; a traded player counts only his games here): MIN PTS REB AST FG% FT% 3P% STL BLK TO PF, most minutes first.
@@ -1510,7 +1504,6 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
             "retired": me.get("retired", False), "game_log": log[:GAME_LOG], "overall_rank": overall, "pos_rank": pos_rank,
             "team_ranks": team_ranks(season_rows, team_abbr, {g.get("game_id") for g in schedule if g.get("status") == "complete"})
             if team_abbr else None,
-            "team_record": _record(team_schedule(schedule, team_abbr)) if team_abbr else None,
             "acquired": acquired, "next_keeper_price": next_keeper_price(session, fetch, acquired) if owner else None,
             "season_log": season_log, "averages": averages, "games_played": len(done), "last_game": last, "next_game": next_game,
             "owned": research.get("owned"), "started": research.get("started"),
@@ -1735,7 +1728,7 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
         if r:
             out.append({"player_id": pid, "sleeper_id": r.sleeper_id, "name": r.full_name, "team": r.team_abbr,
                         "pos": r.eligibility, "owned": res.get("owned"), "started": res.get("started"),
-                        "proj_fpg": r.proj_fpts, "injury": r.injury_status,
+                        "injury": r.injury_status,
                         "injury_tag": view.get("injury_tags", {}).get(r.sleeper_id), "season": avg.get(r.sleeper_id),
                         "games_left": after.get((r.team_abbr, week), 0), "games_next": after.get((r.team_abbr, week + 1), 0)})
     budget = view.get("faab_budget", FAAB_TOTAL)

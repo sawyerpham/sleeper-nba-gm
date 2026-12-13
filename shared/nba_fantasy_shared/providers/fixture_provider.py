@@ -31,7 +31,6 @@ from .nba_api_provider import (
     game_line_from_row,
     player_ref_from_static,
     previous_season,
-    search_refs,
     sort_game_lines,
     team_ref_from_static,
 )
@@ -76,10 +75,6 @@ class FixtureStatsProvider:
     def list_teams(self) -> list[TeamRef]:
         """The static team list."""
         return [team_ref_from_static(r) for r in _load(self.root / "static_teams.json")]
-
-    def search_players(self, query: str, limit: int = 20) -> list[PlayerRef]:
-        """Search the static player list by name."""
-        return search_refs(self.list_players(active_only=False), query, limit)
 
     def fetch_player_pool(
         self, roster_season: str, on_progress: ProgressCallback | None = None
@@ -187,18 +182,3 @@ class FixturePlatformProvider:
             if str(data.get("league_id")) == str(sleeper_league_id):
                 return platform_league_from_json(data)
         return None
-
-    def search_players(self, query: str, limit: int = 20) -> list[PlayerRef]:
-        """Search the Sleeper pool by name."""
-        refs = [
-            PlayerRef(
-                player_id=-int(e["player_id"]),
-                full_name=e.get("full_name") or f"{e.get('first_name', '')} {e.get('last_name', '')}".strip(),
-                first_name=e.get("first_name") or "",
-                last_name=e.get("last_name") or "",
-                is_active=bool(e.get("active")),
-            )
-            for e in self._payload().values()
-            if isinstance(e, dict) and not is_placeholder(e) and str(e["player_id"]).isdigit()
-        ]
-        return search_refs(refs, query, limit)

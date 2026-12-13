@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import useGet from "../core/useGet.js";
 import Skeleton from "../core/Skeleton.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import StatTable, { useSort } from "../core/StatTable.jsx";
-import TeamLink from "../core/TeamLink.jsx";
-import { TeamHeadshot, TeamName, teamLogo } from "./SeasonPage.jsx";
+import TeamLink, { teamLogo } from "../core/TeamLink.jsx";
+import { TeamHeadshot, TeamName } from "./SeasonPage.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
 import TagBar, { useTags } from "./TagBar.jsx";
 import NbaDrafts from "./NbaDrafts.jsx";
@@ -23,6 +23,7 @@ const DIVISIONS = {
 };
 const DIV = Object.assign({}, ...Object.values(DIVISIONS));
 const CONF_OF = Object.fromEntries(Object.entries(DIVISIONS).flatMap(([c, ds]) => Object.values(ds).flat().map((a) => [a, c])));
+const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 const inDiv = (abbr, div) => DIV[div].includes(abbr);
 
 /** After the draft: every player and every NBA team, sortable by their season numbers, and past NBA draft classes; a player opens his card. */
@@ -56,8 +57,8 @@ export default function PlayersView({ leagueId, data, openPid }) {
   const named = (r, w) => `${r.abbr} ${teamName(r.abbr)}`.toLowerCase().includes(w.toLowerCase());
   const teamFits = (r) => (!confTags.length || confTags.some((t) => CONF_OF[r.abbr] === t.value)) && (!divTags.length || divTags.some((t) => inDiv(r.abbr, t.value)))
     && (!nameTags.length || nameTags.some((t) => named(r, t.value))) && (!q || named(r, q));
-  const nbaRows = ts.order([...(res.nba_teams || [])].filter(teamFits).sort((x, y) => y.wins - x.wins || y.diff - x.diff),
-    (r, k) => (k === "name" ? teamName(r.abbr) : k === "wins" ? r.wins - r.losses : r[k]));
+  const nbaRows = ts.order([...(res.nba_teams || [])].filter(teamFits).sort((x, y) => winPct(y) - winPct(x) || y.diff - x.diff),
+    (r, k) => (k === "name" ? teamName(r.abbr) : k === "wins" ? winPct(r) : r[k]));
   const tagLabel = ({ kind, value }) => {
     if (kind === "pos") return <PosTag text={value} />;
     if (kind === "conf") return <><span className={`conf conf-${value}`}>{value[0]}</span>{value}</>;
@@ -67,10 +68,10 @@ export default function PlayersView({ leagueId, data, openPid }) {
     const t = teamOf[value];
     return <>{t?.avatar && <img src={t.avatar} alt="" width={18} height={18} />} {t?.name ?? value}</>;
   };
-  const isPlayers = view === "players";
+  const isPlayers = view === "players", ownerPick = ["owner", "Fantasy team", [FREE, TAKEN, ...standing.map((t) => String(t.roster_id))]];
   const pickers = [isPlayers && ["pos", "Position", POS], ["conf", "Conference", Object.keys(DIVISIONS)],
     ["div", "Division", Object.entries(DIVISIONS).flatMap(([c, ds]) => [{ head: c, group: Object.keys(ds) }, ...Object.keys(ds)])],
-    isPlayers && ["owner", "Fantasy team", [FREE, TAKEN, ...standing.map((t) => String(t.roster_id))]]].filter(Boolean);
+    isPlayers && ownerPick].filter(Boolean);
 
   return (
     <div className="panel waivers players-tab" data-testid="players-tab">
@@ -79,7 +80,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
           <button key={k} role="tab" aria-selected={view === k} className={view === k ? "active" : ""} onClick={() => setView(k)} data-testid={`players-view-${k}`}>{l}</button>
         ))}
       </div>
-      {view === "drafts" ? <NbaDrafts leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} /> : <>
+      {view === "drafts" ? <NbaDrafts leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={{ pick: ownerPick, label: tagLabel, fits: test.owner }} /> : <>
       <TagBar filter={filter} searches={`Search ${isPlayers ? "players" : "teams"}, Enter to tag`} pickers={pickers} label={tagLabel} />
       {isPlayers ? (
           <div className="players-scroll">

@@ -248,25 +248,6 @@ def team_ref_from_static(row: dict[str, Any]) -> TeamRef:
     )
 
 
-def search_refs(refs: Iterable[PlayerRef], query: str, limit: int = 20) -> list[PlayerRef]:
-    """Accent/punctuation-insensitive search; prefix matches rank above substring matches."""
-    q = normalize_name(query)
-    if not q:
-        return []
-    prefix: list[PlayerRef] = []
-    inner: list[PlayerRef] = []
-    for ref in refs:
-        name = normalize_name(ref.full_name)
-        if name.startswith(q) or any(part.startswith(q) for part in name.split()):
-            prefix.append(ref)
-        elif q in name:
-            inner.append(ref)
-    ordered = sorted(prefix, key=lambda r: (not r.is_active, r.full_name)) + sorted(
-        inner, key=lambda r: (not r.is_active, r.full_name)
-    )
-    return ordered[:limit]
-
-
 def apply_ages(bios: list[PlayerBio], age_rows: list[dict[str, Any]], season_offset: int) -> int:
     """Attach LeagueDashPlayerBioStats AGE (+ offset seasons) to bios by player id. Returns count set."""
     ages = {int(r["PLAYER_ID"]): r.get("AGE") for r in age_rows if r.get("PLAYER_ID") is not None}
@@ -327,11 +308,6 @@ class NbaApiProvider:
 
             self._static_teams = [team_ref_from_static(r) for r in static_teams.get_teams()]
         return list(self._static_teams)
-
-    def search_players(self, query: str, limit: int = 20) -> list[PlayerRef]:
-        """Search the static player list by name."""
-        return search_refs(self.list_players(active_only=False), query, limit)
-
 
     def _timeout(self) -> float:
         """The per-call timeout from the retry policy."""

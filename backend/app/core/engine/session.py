@@ -76,11 +76,6 @@ class DraftSession:
         self.league = league
         self.invalidate()
 
-    def set_override(self, override: PlayerOverrides) -> None:
-        """Set one player's override and invalidate cached rankings."""
-        self.overrides[override.player_id] = override
-        self.invalidate()
-
     def set_valuations(self, valuations: Mapping[int, PlayerValuation]) -> None:
         """Replace the valuations and invalidate cached rankings."""
         self.valuations = dict(valuations)

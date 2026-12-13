@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api.js";
 import TeamMap from "./TeamMap.jsx";
 import { Err, Swap, shake } from "./motion.jsx";

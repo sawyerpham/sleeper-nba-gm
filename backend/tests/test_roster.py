@@ -27,7 +27,6 @@ def test_default_league_capacity_is_17_slots_15_mandatory():
     lg = LeagueSettings(league_id="L", name="L")
     caps = roster.slot_capacity(lg)
     assert caps == {"PG": 1, "SG": 1, "SF": 1, "PF": 1, "C": 1, "UTIL": 2, "BN": 8, "IR": 2}
-    assert roster.open_mandatory_count(lg, []) == 15
     assert sum(caps.values()) == 17
 
 
@@ -43,7 +42,6 @@ def test_greedy_assignment_fills_position_then_util_then_bench_never_ir():
     assert roster.assign_slot(lg, picks, ["PG", "SG"]) is None
     assert roster.assign_slot(lg, picks, ["C"]) == "C"
     assert roster.open_slots(lg, picks)["IR"] == 2
-    assert roster.open_mandatory_count(lg, picks) == 3
 
 
 def test_is_rosterable_false_when_only_non_fitting_position_slots_remain():

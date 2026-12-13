@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
@@ -7,15 +7,14 @@ import { api, getKeep, peek, qs } from "../api.js";
 import useGet from "../core/useGet.js";
 import Headshot from "../core/Headshot.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
-import PlayerSidebar, { DepthGrid, RosterStatus, TeamRanks, TeamSummary } from "../core/PlayerSidebar.jsx";
-import TeamLink, { TeamLinkContext } from "../core/TeamLink.jsx";
-import PlayerSearch from "../core/PlayerSearch.jsx";
+import { DepthGrid, RosterStatus, TeamRanks, TeamSummary } from "../core/PlayerSidebar.jsx";
+import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
 import NeonArrow from "../core/NeonArrow.jsx";
 import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
 import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
-import { fmt, setZone, timeOf, tipInfo, todayIso } from "./tz.js";
+import { fmt, timeOf, tipInfo, todayIso } from "./tz.js";
 import { markLock } from "./markLock.js";
 import { canStart, isLocked, reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
@@ -65,7 +64,6 @@ export function TeamName({ t, cls = "", size = 24, record = true, rank = true, m
 
 
 const TEAM_TABS = [["roster", "Roster"], ["schedule", "Schedule"], ["stats", "Stats"], ["news", "News"]];
-export const teamLogo = (abbr) => `https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`;
 const shortName = (n) => { const [first, ...rest] = (n || "").split(" "); return rest.length ? `${first[0]}. ${rest.join(" ")}` : n; };
 export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
   const teamUrl = `/leagues/${leagueId}/season/team` + qs({ abbr });
@@ -77,17 +75,16 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
   useEffect(() => {
     if (tab === "news" && !news) api.get(`/leagues/${leagueId}/season/team/news` + qs({ abbr })).then((x) => setNews(x.news)).catch(() => setNews([]));
   }, [tab, news, leagueId, abbr]);
-  const results = (t?.schedule || []).map((g) => g.result).filter(Boolean);
   return (
     <div className="panel scroll team-panel" data-testid="team-panel">
       <button className="sidebar-close" onClick={onClose} title="Close team" data-testid="team-close" aria-label="Close team"><Icon name="x" /></button>
       {!t ? error ? <div className="muted">{error}</div> : <Skeleton kind="team" label={`Loading ${abbr}`} /> : <>
-        <TeamSummary t={t} link={false} record={results.length ? `${results.filter((r) => r === "W").length}-${results.filter((r) => r === "L").length}` : null} />
+        <TeamSummary t={t} link={false} />
         <nav className="profile-tabs" data-testid="team-tabs">
           {TEAM_TABS.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`team-tab-${id}`}>{label}</button>)}
         </nav>
         {tab === "schedule" && (
-          <DragScroll vertical className="tp-schedule sec news-scroll" data-testid="team-schedule">{t.schedule.map((g) => (
+          <DragScroll className="tp-schedule sec news-scroll" data-testid="team-schedule">{t.schedule.map((g) => (
             <div key={g.date} className={`tp-game ${Math.floor((Date.parse(g.date) / 864e5 + 3) / 7) % 2 ? "wk-alt" : ""} ${g.date === todayIso() ? "is-today" : ""}`}>
               <span className="small muted tp-date">{dayName(g.date)} {md(g.date)}</span>
               <span className="muted tp-at">{g.home ? "vs" : "@"}</span>
@@ -115,7 +112,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
             ))}</tbody>
           </StatTable></div>
         )}
-        {tab === "news" && <DragScroll vertical className="sec news-scroll">{news ? (news.length ? news.map((n, i) => <NewsNote key={i} n={n} open={onOpenPid} />) : <div className="muted">No recent notes on this team's players.</div>)
+        {tab === "news" && <DragScroll className="sec news-scroll">{news ? (news.length ? news.map((n, i) => <NewsNote key={i} n={n} open={onOpenPid} />) : <div className="muted">No recent notes on this team's players.</div>)
           : <Skeleton kind="notes" />}</DragScroll>}
         {tab === "roster" && (
           <RosterStatus injuries={t.injuries} onOpenPid={onOpenPid} />
@@ -478,12 +475,6 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
     : [...new Set([...games(shown?.players || []), ...games(shown?.opponent?.players || [])].map((g) => g[1]))].sort()), [shown, data.players, tableView, mobile]);
   const n = data.matchups.length;
   const step = (d) => setIdx((i) => (i + d + n) % n);
-  const nav = (
-    <>
-      <button className="mu-arrow neon-arrow left" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>
-      <button className="mu-arrow neon-arrow right" onClick={() => step(1)} data-tip="Next matchup" aria-label="Next matchup" data-testid="mu-next"><NeonArrow dir="right" /></button>
-    </>
-  );
   if (!shown) return <Skeleton kind="matchup" label={`Loading matchup ${idx + 1} of ${n}`} />;
   const o = shown.opponent;
   const L = bySlot(me.rows, data.roster_positions, data.reserve_slots);
@@ -652,17 +643,6 @@ function Timeline({ tl, nowMs, atMs, setAt, view, setView, differs }) {
           <span className="tl-time" style={{ left: at(atMs) }} data-testid="timeline-time">{fmt(atMs, { hour: "numeric", minute: "2-digit" })}</span>
         </div>
       </div>
-    </div>
-  );
-}
-
-function TeamColumn({ data, team, open }) {
-  const { lines, bench, ir } = bySlot(team.players, data.roster_positions, data.reserve_slots);
-  return (
-    <div className="team-col">
-      {[...lines, ...bench, ...ir].map((line, i) => (
-        <div key={i} className="team-col-row"><div className="mu-slot"><PosTag text={line.slot} /></div><PlayerCard data={data} r={line.r} open={open} side="left" /></div>
-      ))}
     </div>
   );
 }
@@ -907,11 +887,8 @@ function AiBrief({ leagueId }) {
   );
 }
 
-export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchup, Standings }) {
+export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Standings }) {
   const team = Object.fromEntries(data.teams.map((t) => [t.roster_id, t]));
-  const [shown, setShown] = useState(null);
-  const show = (rid) => (openMatchup ? openMatchup(rid) : api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: rid })).then(setShown).catch(() => setShown(null)));
-  const standings = [...data.teams].sort((a, b) => b.wins - a.wins || b.fpts - a.fpts);
   const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // a finished week: winner bold white, loser grey
   // Each manager's chance to win this week and expected final FP: one plan per matchup (your own without roster_id, so it
   // matches Today's numbers), at most once a minute: that is 5 plans for the server.
@@ -941,7 +918,7 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
                 const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m), w = wp[m.roster_id];
                 return (
                   <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
-                    onClick={() => show(m.roster_id)} data-tip={openMatchup ? "Jump to this team's matchup" : "Show this team's roster and games"}>
+                    onClick={() => openMatchup(m.roster_id)} data-tip="Jump to this team's matchup">
                     <TeamName t={t} size={36} mine={!!t.is_user} />
                     <span className="lm-score">
                       {!over && w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
@@ -955,24 +932,9 @@ export function LeagueView({ data, leagueId, open, openPid, openGame, openMatchu
           ))}
         </div>
       </div>
-      {shown && (
-        <div className="panel" data-testid="team-roster">
-          <h3><TeamName t={shown} size={28} /> <span className="small muted">expected {shown.expected} FP this week, {shown.games_left} games left</span>
-            <button className="small ghost" style={{ marginLeft: 8 }} onClick={() => setShown(null)}>close</button></h3>
-          <TeamColumn data={data} team={shown} open={open} />
-        </div>
-      )}
       <BestGames leagueId={leagueId} week={data.week} openPid={openPid} openGame={openGame} />
-      {Standings ? <Standings data={data} onPick={show} /> : <div className="panel">
-        <h3>Standings</h3>
-        <table className="small st-table" data-testid="standings">
-          <thead><tr><th>#</th><th>Team</th><th className="num">W</th><th className="num">L</th><th className="num">PF</th><th className="num">FAAB left</th></tr></thead>
-          <tbody>{standings.map((t, i) => (
-            <tr key={t.roster_id} className={`${t.is_user ? "you-need" : ""} st-row st-${i + 1}`} style={{ "--pct": t.wins + t.losses ? t.wins / (t.wins + t.losses) : 0 }}><td className="st-rank"><b>{i + 1}</b></td><td className="clickable st-team" onClick={() => show(t.roster_id)}><TeamName t={t} size={22} record={false} /></td><td className="num">{t.wins}</td><td className="num">{t.losses}</td>
-              <td className="num">{fp(t.fpts)}</td><td className="num">{data.waiver ? `$${(data.faab_budget ?? 100) - (t.faab_used || 0)}` : "?"}</td></tr>))}</tbody>
-        </table>
-      </div>}
-      <WeekReport data={data} leagueId={leagueId} onPick={show} />
+      <Standings data={data} onPick={openMatchup} />
+      <WeekReport data={data} leagueId={leagueId} onPick={openMatchup} />
     </>
   );
 }

@@ -5,7 +5,6 @@ import { api } from "../api.js";
 let prefs = { swap_arrows: true, nicknames: true, timeline: true, table_view: false };
 const listeners = new Set();
 
-export const getUiPref = (key) => prefs[key];
 /** Take the settings the server sent (and tell the pages showing them). */
 export function loadUiPrefs(ui) {
   prefs = { ...prefs, ...ui };

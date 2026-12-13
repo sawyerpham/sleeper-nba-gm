@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import Headshot from "../core/Headshot.jsx";
 import { tierHue } from "../core/Pos.jsx";

@@ -331,7 +331,7 @@ def _diffs(session, league, mapping, budget: int | None = None) -> list[dict]:
     specs, unknown = _roster_specs(_sleeper_positions(league))
     if {s.slot: s.count for s in specs} != roster.slot_capacity(current):
         diffs.append({"field": "roster_slots", "current": roster.slot_capacity(current),
-                      "sleeper": {s.slot: s.count for s in specs}, "unknown_positions": unknown})
+                      "sleeper": {s.slot: s.count for s in specs}})
     if league.total_rosters and league.total_rosters != len(session.managers):
         diffs.append({"field": "num_managers", "current": len(session.managers), "sleeper": league.total_rosters})
     waivers = sleeper_waiver_schedule(league.settings, ZoneInfo(current.timezone))

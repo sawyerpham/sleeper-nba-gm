@@ -8,9 +8,9 @@ export const posClass = (text) => {
   return m ? `pos-c pos-${m[0]}` : "";
 };
 
-export function PosList({ list, sep = " " }) {
+export function PosList({ list }) {
   return (list || []).map((p, i) => (
-    <React.Fragment key={p}>{i > 0 && sep}<span className={posClass(p)}>{p}</span></React.Fragment>
+    <React.Fragment key={p}>{i > 0 && " "}<span className={posClass(p)}>{p}</span></React.Fragment>
   ));
 }
 

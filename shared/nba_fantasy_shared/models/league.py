@@ -198,11 +198,6 @@ class LeagueSettings(BaseModel):
         """Slots that must be filled by draft's end (everything except IR). Decision 10."""
         return sum(s.count for s in self.roster_slots if s.slot != "IR")
 
-    def total_slot_count(self) -> int:
-        """All roster slots, IR included."""
-        return sum(s.count for s in self.roster_slots)
-
-
 class PlatformState(BaseModel):
     """Normalized Sleeper /v1/state/nba."""
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** A table that restacks instead of scrolling sideways: on a narrow screen each row becomes a block of numbers (styles.css,
  *  "Stat tables"). This copies every column's header onto its cells, for the label each number then shows; a cell that names

@@ -3,15 +3,14 @@ from __future__ import annotations
 
 from difflib import SequenceMatcher
 
+import requests
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from nba_fantasy_shared.models.scoring import ScoringSettings
 from nba_fantasy_shared.reconcile.names import normalize_name
 
-from ...auth import require_admin
 from ..services.app_state import AppState
 from .deps import get_state
-from .schemas import OverridePatch
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -138,19 +137,6 @@ def player_detail(
     }
 
 
-@router.patch("/{player_id}/overrides", dependencies=[Depends(require_admin)])
-def patch_overrides(player_id: int, body: OverridePatch, state: AppState = Depends(get_state)) -> dict:
-    """Save the notes on a player (admins only: the notes are shared by every user)."""
-    changes = body.model_dump(exclude_none=True)
-    if not changes:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "nothing to change")
-    try:
-        updated = state.update_override(player_id, changes)
-    except KeyError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown player {player_id}") from exc
-    return updated.model_dump(mode="json")
-
-
 ROTATION = 8
 
 
@@ -170,8 +156,7 @@ def team_rosters(session) -> tuple[dict[str, list[tuple[float, int]]], dict[str,
 
 
 def _team_block(state: AppState, session, player_id: int) -> dict:
-    """His NBA team: logo, his rank on the team, the team's projected-fantasy-talent rank (sum of the top 8
-    players' projected FP/G, 1 = most), and the top teammates with photos. Not a win projection."""
+    """His NBA team: the card head (team_header), his rank on the team and the top teammates with photos."""
     drafted = {p.player_id: p.manager_id for p in session.draft.picks}
     names = {m.manager_id: m.name for m in session.managers}
     rosters = team_rosters(session)
@@ -207,7 +192,6 @@ def _team_block(state: AppState, session, player_id: int) -> dict:
     inj = live_injuries(state)
     return {
         **team_header(state, session, abbr, rosters),
-        "player_rank": next((i for i, (_, pid) in enumerate(roster, 1) if pid == player_id), None),
         "teammates": [mate(fpg_of.get(pid, 0.0), pid) for pid in shown],
         "depth_grid": depth_grid(session, roster, player_id, inj=inj),
         "injuries": team_injuries(session, inj, abbr),
@@ -223,17 +207,24 @@ def team_injuries(session, inj: dict, abbr: str) -> list[dict]:
 
 
 def team_header(state: AppState, session, abbr: str, rosters=None) -> dict:
-    """An NBA team's card head: name, conference, logo, its projected-fantasy-talent rank (sum of the top 8 players'
-    projected FP/G, 1 = most; not a win projection) and Sleeper's depth chart. rosters: team_rosters(session), if
-    already made. Shared by the player profile's Team tab and the season Team card."""
+    """An NBA team's card head: name, logo, record, overall / conference / fantasy ranks and Sleeper's depth chart. The
+    record and ranks are this season's, from the Research tab's team table (season_teams), so the two always agree. Before
+    the first game: last season's standings and the projected FP/G of its top 8 players (fp_projected). rosters:
+    team_rosters(session), if already made. Shared by the player profile's Team tab and the season Team card."""
     from ... import config
 
     by_team, talent = rosters or team_rosters(session)
-    order = sorted(talent, key=lambda t: -talent[t])
     team_ref = next((t for t in state.stats.list_teams() if t.abbreviation == abbr), None) if hasattr(state.stats, "list_teams") else None
     rel = config.standings_rel(session.league.stats_season)
     standings = state.store.read_json(rel)["teams"] if state.store.exists(rel) else {}
     conference = (standings.get(abbr) or {}).get("conference")
+    now = season_teams(state, session)
+    if now is None:
+        standings = {}
+    elif now:
+        standings = {t: {**s, "conference": (standings.get(t) or {}).get("conference")} for t, s in now.items()}
+    projected = not now or abbr not in now
+    fp = talent if projected else {t: s["fp"] for t, s in now.items()}
 
     def place(pool: dict) -> int | None:
         """His 1-based place among `pool` by win % (ties broken by point differential)."""
@@ -245,9 +236,23 @@ def team_header(state: AppState, session, abbr: str, rosters=None) -> dict:
             "overall_rank": place(standings),
             "record": f"{standings[abbr]['wins']}-{standings[abbr]['losses']}" if abbr in standings else None,
             "logo": f"https://sleepercdn.com/images/team_logos/nba/{abbr.lower()}.png",
-            "talent_rank": order.index(abbr) + 1 if abbr in talent else None, "teams": len(order),
-            "talent_fpg": round(talent.get(abbr, 0.0), 1),
+            "fp_rank": sum(v > fp[abbr] for v in fp.values()) + 1 if abbr in fp else None, "teams": len(fp),
+            "fpg": round(fp.get(abbr, 0.0), 1), "fp_projected": projected,
             "depth_grid": depth_grid(session, sorted(by_team.get(abbr, []), reverse=True), inj=live_injuries(state))}
+
+
+def season_teams(state: AppState, session) -> dict[str, dict] | None:
+    """This season's numbers per NBA team (lockin nba_team_stats: W-L, diff, FP per game ...); {} before the first
+    finished game or without Sleeper, None when Sleeper doesn't answer."""
+    from ...lockin.service import http_fetch, nba_team_stats, team_stat_rows
+
+    if state.platform is None or not hasattr(state.platform, "session"):
+        return {}
+    try:
+        rows, done, schedule = team_stat_rows(http_fetch(state.platform), session.league.roster_season.split("-")[0])
+    except requests.RequestException:
+        return None
+    return {t["abbr"]: t for t in nba_team_stats(rows, schedule, done, session.league.scoring, {})}
 
 
 def live_injuries(state: AppState) -> dict[str, dict]:

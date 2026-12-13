@@ -39,11 +39,6 @@ def open_slots(league: LeagueSettings, picks: Iterable[Pick]) -> dict[str, int]:
     return {slot: max(0, cap - used.get(slot, 0)) for slot, cap in slot_capacity(league).items()}
 
 
-def open_mandatory_count(league: LeagueSettings, picks: Iterable[Pick]) -> int:
-    """How many mandatory (non-IR) slots are still open."""
-    return sum(n for slot, n in open_slots(league, picks).items() if slot != "IR")
-
-
 def slot_accepts(slot: str, eligibility: Iterable[str]) -> bool:
     """Whether a slot can hold a player with this eligibility (UTIL and BN take anyone)."""
     accepted = SLOT_ACCEPTS.get(slot)

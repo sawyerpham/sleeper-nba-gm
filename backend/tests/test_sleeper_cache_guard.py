@@ -129,13 +129,3 @@ def test_league_404_returns_none_and_state_parses(tmp_path, payload):
     assert provider.fetch_league("1") is None
     state = provider.fetch_platform_state()
     assert state.season == "2026" and state.previous_season == "2025"
-
-
-def test_search_uses_cached_payload_only(tmp_path, payload):
-    """Search uses cached payload only."""
-    provider, session, _ = make(tmp_path, payload)
-    assert provider.search_players("jokic") == []
-    provider.fetch_player_pool("2026-27")
-    hits = provider.search_players("jokic")
-    assert hits and hits[0].full_name == "Nikola Jokić" and hits[0].player_id == -1658
-    assert len(session.calls) == 1

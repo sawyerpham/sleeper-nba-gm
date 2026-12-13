@@ -17,9 +17,7 @@ from ..core.api.players import _team_role, team_rosters
 from ..core.services.app_state import AppState
 from ..history import DB_NAME, career, depth_chart, draft_class, log_averages, player_log, player_seasons
 from .service import (
-    DAY_TTL,
     LIMITER,
-    SLEEPER,
     _cache,
     best_games,
     find_event,
@@ -161,17 +159,17 @@ def best(league_id: str, week: int | None = Query(None, ge=1), state: AppState =
 
 @router.get("/team")
 def team(league_id: str, abbr: str = Query(..., pattern=r"^[A-Z]{2,4}$"), state: AppState = Depends(get_state)) -> dict:
-    """One NBA team for the Team card: name, logo, fantasy-talent rank, offense / defense ranks and depth chart."""
+    """One NBA team for the Team card: name, logo, record and ranks, offense / defense ranks and depth chart."""
     from ..core.api.players import team_header, team_injuries
 
     session = _session(state, league_id)
     head = team_header(state, session, abbr)
-    if head["talent_rank"] is None:
+    if head["fp_rank"] is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown team {abbr}")
     fetch, year = _fetch(state), session.league.roster_season.split("-")[0]
-    rows, done = team_stat_rows(fetch, year)
+    rows, done, schedule = team_stat_rows(fetch, year)
     return {**head, "ranks": team_ranks(rows, abbr, done), "names": _team_names(state),
-            "schedule": team_schedule(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or [], abbr),
+            "schedule": team_schedule(schedule, abbr),
             "stats": team_player_stats(session, rows, done, abbr),
             "injuries": team_injuries(session, sleeper_injuries(fetch), abbr)}
 

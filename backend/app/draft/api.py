@@ -6,7 +6,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ..core.api.deps import _session, get_state
-from ..core.api.schemas import EditPickIn, NextNominatorIn, NominateIn, NominationOrderIn, PickIn, ReassignIn, StartDraft
+from ..core.api.schemas import EditPickIn, NextNominatorIn, NominateIn, NominationOrderIn, PickIn, StartDraft
 from ..core.engine.draft_state import DraftError, KeeperAssignment
 from ..core.services.app_state import AppState
 
@@ -95,12 +95,6 @@ def pick(league_id: str, body: PickIn, state: AppState = Depends(get_state)) -> 
 def undo(league_id: str, state: AppState = Depends(get_state)) -> dict:
     """Undo the last pick."""
     return _mutate(state, league_id, lambda s: s.engine.undo())
-
-
-@router.post("/draft/reassign")
-def reassign(league_id: str, body: ReassignIn, state: AppState = Depends(get_state)) -> dict:
-    """Move a recorded pick to another roster slot."""
-    return _mutate(state, league_id, lambda s: s.engine.reassign_slot(body.pick_number, body.slot))
 
 
 @router.patch("/draft/picks/{pick_number}")

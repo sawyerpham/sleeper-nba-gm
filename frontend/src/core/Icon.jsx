@@ -1,5 +1,3 @@
-import React from "react";
-
 const PATHS = {
   x: ["M18 6 6 18", "m6 6 12 12"],
   search: ["circle:11,11,8", "m21 21-4.3-4.3"],
