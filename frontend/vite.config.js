@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import colors from "./src/colors.js";
 
 const target = process.env.DA_API_TARGET || "http://127.0.0.1:8000";
 
@@ -20,9 +21,22 @@ const pxToRem = {
   },
 };
 
+/** src/colors.js as the stylesheet "virtual:colors.css" (light values, then dark ones), and its page color as the phone browser's bar.
+    The config imports colors.js, so the dev server restarts and reloads the page when a color changes. */
+const colorsCss = () => {
+  const ID = "/__colors.css", mode = (i) => Object.entries(colors).map(([name, v]) => `--${name}: ${[v].flat().at(i)};`).join("\n");
+  const bar = (i) => { let v = [colors.page].flat().at(i), m; while ((m = v.match(/^var\(--(.+)\)$/))) v = [colors[m[1]]].flat().at(i); return v; };
+  return {
+    name: "colors",
+    resolveId: (id) => (id === "virtual:colors.css" ? ID : undefined),
+    load: (id) => (id === ID ? `:root {\n${mode(0)}\n}\n@media (prefers-color-scheme: dark) {\n:root {\n${mode(-1)}\n}\n}` : undefined),
+    transformIndexHtml: () => ["light", "dark"].map((m, i) => ({ tag: "meta", attrs: { name: "theme-color", content: bar(-i), media: `(prefers-color-scheme: ${m})` } })),
+  };
+};
+
 export default defineConfig({
   css: { postcss: { plugins: [pxToRem] } },
-  plugins: [react()],
+  plugins: [react(), colorsCss()],
   server: {
     port: 5173,
     strictPort: true,

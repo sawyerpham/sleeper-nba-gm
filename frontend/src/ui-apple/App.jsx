@@ -24,9 +24,9 @@ import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekVi
 import { fmt, timeOf } from "../lockin/tz.js";
 
 
-const SIDE = [["season", "calendar", "Today", "#007aff"], ["standings", "trophy", "League", "#ff9500"], ["news", "news", "News", "#ff3b30"], ["waivers", "user-plus", "Waivers", "#34c759"], ["draft", "gavel", "Draft", "#af52de"]];
+const SIDE = [["season", "calendar", "Today", "var(--nav-today)"], ["standings", "trophy", "League", "var(--nav-league)"], ["news", "news", "News", "var(--nav-news)"], ["waivers", "user-plus", "Waivers", "var(--nav-waivers)"], ["draft", "gavel", "Draft", "var(--nav-research)"]];
 const TITLES = { week: "Today", league: "League", news: "News", waivers: "Waivers", players: "Research" };
-const PLAYERS_TAB = ["players", "users", "Research", "#af52de"];
+const PLAYERS_TAB = ["players", "users", "Research", "var(--nav-research)"];
 
 /** Whether the league's Sleeper draft is over (Sleeper's league status), remembered per league so the menu doesn't flicker. */
 function useDrafted(leagueId) {
@@ -113,7 +113,7 @@ export default function App({ user }) {
   const drafted = useDrafted(leagueId);
   useEffect(() => { if (drafted && tab === "draft") setTab("players"); }, [drafted, tab]);
   const tabs = drafted ? SIDE.map((e) => (e[0] === "draft" ? PLAYERS_TAB : e)) : SIDE;
-  const side = user.admin ? [...tabs, ["admin", "shield", "Admin", "#5856d6"]] : tabs;
+  const side = user.admin ? [...tabs, ["admin", "shield", "Admin", "var(--nav-admin)"]] : tabs;
   // Fetched ahead once the first screen is up, so these tabs open with their data already there (useGet / peek).
   useEffect(() => {
     if (!leagueId) return undefined;
@@ -139,7 +139,7 @@ export default function App({ user }) {
         <span className="ap-gap" />
         {health && !health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> Can't connect</span>}
         <nav className="ap-nav">
-          <button className={app.settingsOpen ? "active" : ""} onClick={() => app.setSettingsOpen(true)} data-testid="tab-settings" style={{ "--c": "#8e8e93" }}>
+          <button className={app.settingsOpen ? "active" : ""} onClick={() => app.setSettingsOpen(true)} data-testid="tab-settings" style={{ "--c": "var(--nav-settings)" }}>
             <span className="ap-tile"><Icon name="settings" /></span>Settings
           </button>
         </nav>

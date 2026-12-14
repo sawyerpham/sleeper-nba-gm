@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./ui-apple/App.jsx";
 import AuthGate from "./core/Auth.jsx";
+import "virtual:colors.css";   // colors.js as CSS (vite.config.js)
 import "./ui-apple/apple.css";
 import { startEarly } from "./api.js";
 import { SEASON_VIEWS, startingTab } from "./core/Shell.jsx";

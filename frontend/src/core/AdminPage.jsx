@@ -240,7 +240,7 @@ function UserRing({ n, of, label, tone = "" }) {
 
 /** How many accounts there are of each type, as a ring of parts with the total inside and the counts beside it. */
 function TypesRing({ st }) {
-  const parts = [["User", st.users - st.premium - st.admins, "#0a84ff"], ["Premium", st.premium, "#12a594"], ["Admin", st.admins, "#e0700a"]];
+  const parts = [["User", st.users - st.premium - st.admins, "var(--role-user)"], ["Premium", st.premium, "var(--role-premium)"], ["Admin", st.admins, "var(--role-admin)"]];
   const shown = parts.filter(([, n]) => n > 0), gap = shown.length > 1 ? 1.5 : 0;
   let at = 0;
   return (

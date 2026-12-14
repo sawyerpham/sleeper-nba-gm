@@ -1,4 +1,4 @@
-// Conferences and their divisions (2025-26). A division's color is its .div-Name class in styles.css.
+// Conferences and their divisions (2025-26). Their colors are in colors.js.
 export const DIVISIONS = {
   East: { Atlantic: ["BOS", "BKN", "NYK", "PHI", "TOR"], Central: ["CHI", "CLE", "DET", "IND", "MIL"], Southeast: ["ATL", "CHA", "MIA", "ORL", "WAS"] },
   West: { Northwest: ["DEN", "MIN", "OKC", "POR", "UTA"], Pacific: ["GSW", "LAC", "LAL", "PHX", "SAC"], Southwest: ["DAL", "HOU", "MEM", "NOP", "SAS"] },

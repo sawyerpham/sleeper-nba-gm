@@ -165,8 +165,9 @@ about 0.03 from sample noise alone), and real margins still run wider than the p
 - 437 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
   the engine, the API, reconciliation, scoring, the week plan and the Telegram watcher.
 - `frontend/src/lockin/swaps.check.mjs` replays every lineup swap the UI can propose and asserts each step is legal.
+- `frontend/src/colors.check.mjs` fails if a color is written anywhere but `frontend/src/colors.js`.
 - A Playwright end-to-end script in `frontend/e2e`: a mock auction draft driven entirely through the browser.
-- GitHub Actions runs `ruff`, the test suite, the swap checks, the production build and the Docker build on every push,
+- GitHub Actions runs `ruff`, the test suite, the swap and color checks, the production build and the Docker build on every push,
   and deploys `main` when they pass.
 
 ## Production
@@ -200,7 +201,8 @@ backend/tests/      pytest suite; fixtures/ holds captured API responses
 frontend/src/
   core/      shell, settings, player sidebar and search, shared widgets
   draft/     the Draft tab          lockin/   the Season views, swaps.js, time zone helpers
-  ui-apple/  the app shell and its styles (the only UI)    themes.css  the Apple light / dark tokens
+  ui-apple/  the app shell and its styles (the only UI)    themes.css  fonts and shadows
+  colors.js  every color in the app, light and dark, with what each is for: change one here and it changes everywhere
 shared/nba_fantasy_shared/   models, providers, reconcile, scoring, storage
 ```
 

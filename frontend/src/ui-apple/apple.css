@@ -6,9 +6,9 @@
 .ap-side > * { position: relative; }
 .ap .ap-brand { display: flex; align-items: center; gap: 12px; margin: 10px 10px 12px; padding: 8px; border-radius: 4px; background: transparent; text-align: left; }
 :root[data-theme] .ap .ap-brand { background: none; border: 0; box-shadow: none; }
-.ap-brand-icon { flex: none; width: 42px; height: 42px; display: grid; place-items: center; font-size: var(--fs-2xl); border-radius: 4px; color: #fff;
-  background: var(--logo); box-shadow: 0 4px 12px hsl(28 100% 44% / 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-:root[data-theme] .ap button.ap-brand-icon { padding: 0; border: 0; background: var(--logo); box-shadow: 0 4px 12px hsl(28 100% 44% / 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.ap-brand-icon { flex: none; width: 42px; height: 42px; display: grid; place-items: center; font-size: var(--fs-2xl); border-radius: 4px; color: var(--white);
+  background: var(--logo); box-shadow: 0 4px 12px color-mix(in srgb, var(--logo-bottom) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--white) 35%, transparent); }
+:root[data-theme] .ap button.ap-brand-icon { padding: 0; border: 0; background: var(--logo); box-shadow: 0 4px 12px color-mix(in srgb, var(--logo-bottom) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--white) 35%, transparent); }
 .ap-brand-text { position: relative; min-width: 0; flex: 1; line-height: 1.2; }
 :root[data-theme] .ap button.ap-league-btn { border: 0; box-shadow: none; display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
 :root[data-theme] .ap button.ap-league-btn:hover { background: var(--hover); }
@@ -24,8 +24,8 @@
 .ap .ap-nav button { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 4px; background: transparent; color: var(--text); font-size: var(--fs-md); font-weight: 500; text-align: left; }
 .ap .ap-nav button:hover { background: var(--hover); }
 .ap .ap-nav button.active { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--text); font-weight: 600; }
-.ap-tile { width: 30px; height: 30px; display: grid; place-items: center; font-size: var(--fs-lg); border-radius: 4px; color: #fff; background: var(--c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 3px color-mix(in srgb, var(--c) 55%, transparent); }
+.ap-tile { width: 30px; height: 30px; display: grid; place-items: center; font-size: var(--fs-lg); border-radius: 4px; color: var(--white); background: var(--c);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--white) 30%, transparent), 0 1px 3px color-mix(in srgb, var(--c) 55%, transparent); }
 .ap-gap { flex: 1; }
 .ap-health { margin: 0 14px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; background: var(--bad); color: var(--bad-t); }
 main.ap-main { min-width: 0; padding: 0; max-width: none; margin: 0; }
@@ -38,7 +38,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-title { margin: 0; display: flex; flex-direction: column; min-width: 0; font-family: var(--font-display); font-size: var(--fs-6xl); font-weight: 800; line-height: 1.05; letter-spacing: -0.035em; white-space: nowrap; }
 .ap-title span { font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 500; letter-spacing: 0; color: var(--muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
 .week-nav { display: flex; align-items: center; gap: 2px; flex: none; padding: 3px; border-radius: 4px; background: var(--panel-2); }.ap .week-nav button { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; background: transparent; }
-.week-nav-name { min-width: 92px; text-align: center; padding: 4px 12px; border-radius: 4px; background: var(--panel-solid); box-shadow: 0 1px 3px hsl(240 40% 4% / 0.14); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; }
+.week-nav-name { min-width: 92px; text-align: center; padding: 4px 12px; border-radius: 4px; background: var(--panel-solid); box-shadow: 0 1px 3px color-mix(in srgb, var(--shade) 14%, transparent); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; }
 .season-tools-x { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(420px, 40%); flex: none; }
 .season-tools-x .season-search { flex: 1; min-width: 0; }
 .season-tools-x .season-search :is(.search-wrap, input) { width: 100%; min-width: 0; }
@@ -84,7 +84,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-empty { color: var(--muted); font-size: var(--fs-sm); }
 .ap-call { --st: var(--muted); }
 .ap-call.bad { --st: var(--danger); } .ap-call.even { --st: var(--q); } .ap-call.good { --st: var(--ok); }
-.ap-call-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; font-size: var(--fs-lg); border-radius: 4px; color: #fff; background: var(--st); }
+.ap-call-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; font-size: var(--fs-lg); border-radius: 4px; color: var(--white); background: var(--st); }
 .ap-call-body { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .ap-call-more { margin-left: 6px; vertical-align: -2px; color: var(--muted); transition: transform 0.15s; } .ap-call-more.open { transform: rotate(180deg); }
 .ap-call-when { flex: none; font-size: var(--fs-md); font-weight: 700; color: var(--text); }
@@ -111,7 +111,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 /* Hovered: the last photo stays put and the others slide left of it, over the teams, on a backdrop that keeps the pointer inside. */
 .ap-mine { position: relative; --step: min(62px, 290px / var(--n)); }
 .ap-mine::before { content: ""; position: absolute; right: calc((39px - var(--step)) / 2); top: 50%; width: calc(var(--n) * var(--step)); height: 74px; transform: translateY(-50%);
-  border-radius: var(--radius); background: var(--panel-solid, var(--panel-2)); box-shadow: 0 2px 10px hsl(240 40% 4% / 0.35); opacity: 0; pointer-events: none; }
+  border-radius: var(--radius); background: var(--panel-solid, var(--panel-2)); box-shadow: 0 2px 10px color-mix(in srgb, var(--shade) 35%, transparent); opacity: 0; pointer-events: none; }
 .ap-face-name { position: absolute; top: calc(100% + 2px); left: 50%; width: calc(var(--step) - 2px); transform: translateX(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: var(--fs-3xs); font-weight: 600; line-height: 1.2; opacity: 0; pointer-events: none; }
 .ap-mine:is(:hover, :focus-within) { z-index: 3; }
 .ap-mine:is(:hover, :focus-within)::before { opacity: 1; pointer-events: auto; }
@@ -123,7 +123,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-game-status { font-size: var(--fs-md); color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ap-game.in .ap-game-status { font-weight: 700; } .ap-game-status .live-dot { background: var(--live); animation: none; }
 
-.ap-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 28px; background: hsl(240 40% 4% / 0.6); /* a dim, no blur */
+.ap-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 28px; background: color-mix(in srgb, var(--shade) 60%, transparent); /* a dim, no blur */
   animation: ap-fade 0.2s ease-out; }
 .ap-sheet { position: relative; width: min(100%, 880px); height: 90svh; max-height: 100%; display: flex; flex-direction: column; border-radius: 4px; background: var(--panel-solid); border: 1px solid var(--border-inner); padding-top: 54px; /* the arrows' and close button's own strip, so nothing scrolls under them */
   animation: ap-pop 0.28s cubic-bezier(0.32, 0.72, 0, 1); overflow: hidden; }
@@ -233,10 +233,10 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap .ap-mascot-row { justify-content: center; background: none; }
 .ap-mascot { margin: 0; flex: none; font: 600 var(--fs-2xs)/1.15 var(--font-code); color: var(--muted); white-space: pre; background: none; border: 0 !important; }
 .ap-rec { flex: none; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ap-who { display: inline-flex; gap: 0; padding: 0; overflow: hidden; border-radius: 4px; background: var(--panel-solid); box-shadow: 0 1px 3px hsl(240 40% 4% / 0.14); }
+.ap-who { display: inline-flex; gap: 0; padding: 0; overflow: hidden; border-radius: 4px; background: var(--panel-solid); box-shadow: 0 1px 3px color-mix(in srgb, var(--shade) 14%, transparent); }
 :root[data-theme] .ap-who button { max-width: 150px; padding: 7px 18px; border: 0; border-radius: 0; background: var(--panel-2); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 :root[data-theme] .ap-who button:hover { color: var(--text); background: var(--panel-2); }
-:root[data-theme] .ap-who button.on, :root[data-theme] .ap-who button.on:hover { background: var(--primary); color: var(--on-primary, #fff); }
+:root[data-theme] .ap-who button.on, :root[data-theme] .ap-who button.on:hover { background: var(--primary); color: var(--on-primary); }
 
 /* Sign-in (core/Auth.jsx) */
 .ap-login { min-height: 100svh; display: grid; place-items: center; padding: 16px; }
@@ -274,10 +274,10 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-admin-bot { display: flex; gap: 8px; flex-wrap: wrap; }
 .ap-admin-bot input { flex: 1; min-width: 220px; }
 .ap-role { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; background: var(--badge); }
-.ap-role.admin { background: color-mix(in srgb, #5856d6 22%, transparent); }
-.ap-role.owner { background: color-mix(in srgb, #ff9500 24%, transparent); }
+.ap-role.admin { background: color-mix(in srgb, var(--role-admin) 24%, transparent); }
+.ap-role.owner { background: color-mix(in srgb, var(--role-owner) 24%, transparent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.ap-role.premium { background: color-mix(in srgb, #34c759 24%, transparent); }
+.ap-role.premium { background: color-mix(in srgb, var(--role-premium) 24%, transparent); }
 .ap-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px 10px 14px; border-radius: var(--radius); font-weight: 600;
   background: color-mix(in srgb, var(--primary) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
 .ap-banner > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
