@@ -68,6 +68,32 @@ def find_sleeper_leagues(username: str = Query(..., pattern=SLEEPER_USERNAME), s
     return {"user_id": uid, "leagues": leagues}
 
 
+@router.get("/sleeper/member", dependencies=[Depends(limited("sleeper_find"))])
+def sleeper_member(league: str = Query(..., pattern=r"^\d{6,25}$"), name: str = Query(..., min_length=1, max_length=60),
+                   state: AppState = Depends(get_state)) -> dict:
+    """Whose team a name is in a Sleeper league, asked before anything is saved: {user_id, roster_id, name} of the roster
+    he owns or co-owns (its owner's id, the one the league's managers carry). `name` is a username or, failing that, a
+    display name in the league. 404 when he has no team there."""
+    from nba_fantasy_shared.providers.base import CallFailed
+
+    if not hasattr(state.platform, "get_json"):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sleeper isn't available right now, try again later")
+    try:
+        users = {u["user_id"]: u.get("display_name") or "" for u in state.platform.get_json(f"league/{league}/users") or []}
+        rosters = state.platform.get_json(f"league/{league}/rosters") or []
+        ids = [state.platform.fetch_user_id(name) if re.match(SLEEPER_USERNAME, name) else None]
+    except CallFailed as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sleeper unavailable, try again") from exc
+    if not rosters:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Sleeper league {league} not found")
+    ids += [uid for uid, shown in users.items() if shown.lower() == name.lower()]
+    for uid in filter(None, ids):
+        for r in rosters:
+            if r.get("owner_id") and uid in (r["owner_id"], *(r.get("co_owners") or [])):
+                return {"user_id": r["owner_id"], "roster_id": r["roster_id"], "name": users.get(r["owner_id"]) or name}
+    raise HTTPException(status.HTTP_404_NOT_FOUND, f'No manager "{name}" in that league. Use your Sleeper username or display name.')
+
+
 @router.get("")
 def list_leagues(request: Request, state: AppState = Depends(get_state)) -> list[dict]:
     """List the signed-in user's leagues (id, name, status); the demo account's is DEMO_LEAGUE_ID."""
@@ -343,17 +369,6 @@ def _diffs(session, league, mapping, budget: int | None = None) -> list[dict]:
     if max_keepers is not None and int(max_keepers) != current.keeper.max_per_manager:
         diffs.append({"field": "keepers.max_per_manager", "current": current.keeper.max_per_manager, "sleeper": int(max_keepers)})
     return diffs
-
-
-@router.get("/{league_id}/sleeper/user")
-def sleeper_user(league_id: str, name: str = Query(..., pattern=SLEEPER_USERNAME), state: AppState = Depends(get_state)) -> dict:
-    """Which of the league's managers a Sleeper username is (the import form takes a username or a display name, and
-    the league's users list only has display names): {"manager_id"} or None."""
-    session = _session(state, league_id)
-    lookup = getattr(state.platform, "fetch_user_id", None)
-    uid = lookup(name) if lookup else None
-    m = next((m for m in session.managers if uid and m.sleeper_user_id == uid), None)
-    return {"manager_id": m.manager_id if m else None}
 
 
 @router.post("/{league_id}/sleeper/preview")

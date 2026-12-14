@@ -295,7 +295,8 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-admin-tag:hover span, .ap-admin-tag:focus-visible span { text-decoration: line-through; }
 .ap-admin-tag:hover b, .ap-admin-tag:focus-visible b { visibility: visible; }
 @media (hover: none) { .ap-admin-tag b { visibility: visible; } }
-.ap-admin-leagues { display: flex; flex-direction: column; gap: 2px; }
+.ap-admin-leagues { display: flex; flex-direction: column; gap: 8px; }
+.ap-admin-league { display: flex; align-items: center; gap: 6px; }
 .ap-admin-banners { max-height: 240px; overflow-y: auto; margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ap-admin-banners li { display: flex; align-items: baseline; gap: 10px; }
 .ap-admin-banners li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

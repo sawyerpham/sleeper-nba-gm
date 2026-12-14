@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import DataPage from "./DataPage.jsx";
+import Icon from "./Icon.jsx";
 import { Err, Num, Swap, shake } from "./motion.jsx";
 import SearchInput from "./SearchInput.jsx";
 
@@ -294,6 +295,16 @@ export default function AdminPage({ onPoolChanged }) {
     setError("");
     try { await api.put(`/admin/users/${u.id}/role`, { role }); load(); } catch (e) { setError(e.message); }
   };
+  const change = async (question, send) => {
+    if (!window.confirm(question)) return load();
+    setError("");
+    try { await send(); } catch (e) { setError(e.message); }
+    load();
+  };
+  const setYou = (u, l, id) => change(`Make ${u.email} ${l.people.find((p) => p.id === id).name} in ${l.name}? Their page will show that team as theirs.`,
+    () => api.put(`/admin/leagues/${l.id}/you`, { manager_id: id }));
+  const removeLeague = (u, l) => change(`Remove ${u.email} from ${l.name || l.id}? Their lock answers and watched players in it are deleted. Nothing changes in Sleeper, and they can add the league again.`,
+    () => api.del(`/admin/leagues/${l.id}`));
   return (
     <div className="ap-page ap-view-admin" data-testid="admin">
       <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>
@@ -327,7 +338,9 @@ export default function AdminPage({ onPoolChanged }) {
                 {st.recent.map((u) => (
                   <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}{u.email}</td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
                     <td>{u.leagues.length ? <span className="ap-admin-leagues">{u.leagues.map((l) => (
-                      <span key={l.id} title={l.id}>{l.username && <strong>{l.username}</strong>}{l.username ? " in " : ""}{l.name || l.id}{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` (${l.season})` : ""}</span>}</span>
+                      <span key={l.id} title={l.id}><span className="ap-admin-league">{l.people.length > 0 && <><select value={l.people.find((p) => p.me)?.id ?? ""} onChange={(e) => setYou(u, l, e.target.value)} aria-label={`Who ${u.email} is in ${l.name}`} data-testid={`you-${l.id}`}>
+                          {l.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> in </>}{l.name || l.id}
+                          <button className="small ghost" onClick={() => removeLeague(u, l)} aria-label={`Remove ${u.email} from ${l.name || l.id}`} title="Remove from this league" data-testid={`remove-${l.id}`}><Icon name="x" /></button></span>{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` (${l.season})` : ""}</span>}</span>
                     ))}</span> : "-"}</td>
                     <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? `, last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
                     <td>{u.role === "owner" ? <span className="small muted" title="An owner's type can't be changed here">fixed</span>

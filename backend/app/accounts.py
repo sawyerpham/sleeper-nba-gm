@@ -36,7 +36,7 @@ LIMITS = {
     "tg_sent": [("user_id", 100, 24 * 3600)],
     "sleeper_sync": [("user_id", 30, 3600)],
     "demo": [("user_id", 500, 3600)],          # demo sign-ins, all visitors together (one shared demo account)
-    "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues": 2 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
+    "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues" and "whose team is this name": 2-3 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
 UI_DEFAULTS = {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}   # display settings, per account (Settings > Appearance)
 NEW_UI = {**UI_DEFAULTS, "swap_arrows": False, "table_view": True}   # saved on each new account; accounts from before 2026-12-12 that never changed a setting keep UI_DEFAULTS

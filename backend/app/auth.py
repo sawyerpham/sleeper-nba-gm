@@ -307,10 +307,53 @@ def admin_stats(request: Request) -> dict:
     info = {s["league_id"]: s for s in state.leagues.summaries([lid for u in stats["recent"] for lid in u["leagues"]])}
     for u in stats["recent"]:
         u["leagues"] = [{"id": lid, "name": (info.get(lid) or {}).get("name"), "sleeper_id": (info.get(lid) or {}).get("sleeper_league_id"),
-                         "season": (info.get(lid) or {}).get("roster_season"), "username": (info.get(lid) or {}).get("username")} for lid in u["leagues"]]
+                         "season": (info.get(lid) or {}).get("roster_season"), "username": (info.get(lid) or {}).get("username"),
+                         "people": (info.get(lid) or {}).get("people", [])} for lid in u["leagues"]]
     return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
             "banners": state.accounts.banners(),
             "telegram_recipients": len(state.accounts.telegram_recipients())}
+
+
+def _users_league(request: Request, target: str) -> str:
+    """The email of the user a league belongs to, for an admin about to change it. 404 for a league nobody has, 400 for
+    an owner's (ADMIN_EMAILS) unless it's the owner asking. The routes call it `target`: current_user refuses a
+    `league_id` that isn't the admin's own."""
+    accounts = get_state(request).accounts
+    user = accounts.user(accounts.owner(target) or 0)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No user has this league")
+    if user["kind"] == "owner" and user["id"] != request.state.user["id"]:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "An owner's leagues can't be changed here")
+    return user["email"]
+
+
+class YouIn(BaseModel):
+    """PUT /admin/leagues/{id}/you body."""
+    manager_id: str
+
+
+@admin_router.put("/leagues/{target}/you")
+def admin_set_you(target: str, body: YouIn, request: Request) -> dict:
+    """Change which of the league's managers its user is (they picked or got the wrong one). 404 for an unknown manager."""
+    from .core.api.leagues import patch_manager
+    from .core.api.schemas import ManagerPatch
+
+    email = _users_league(request, target)
+    name = patch_manager(target, body.manager_id, ManagerPatch(is_user=True), get_state(request)).name
+    log.info("%s made %s %s in %s", request.state.user["email"], email, name, target)
+    return {"username": name}
+
+
+@admin_router.delete("/leagues/{target}")
+def admin_remove_league(target: str, request: Request) -> dict:
+    """Take a league away from its user: their copy of it, lock answers, watched players and exports. Nothing changes in
+    Sleeper or for the league's other users, and they can add it again."""
+    from .core.api.leagues import remove_league
+
+    email = _users_league(request, target)
+    remove_league(get_state(request), target)
+    log.info("%s removed %s from %s", request.state.user["email"], email, target)
+    return {"removed": True}
 
 
 class BannerIn(BaseModel):

@@ -37,15 +37,18 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
     }
   };
 
-  const connect = async (sid = sleeperId(league), userId = found?.user_id) => {
+  const connect = async (sid = sleeperId(league)) => {
     if (!sid) shake(leagueRef.current);   // the same message twice in a row wouldn't shake it again
     if (!sid) return setError("Paste your Sleeper league ID or its link (the long number in sleeper.com/leagues/…).");
     setBusy(true); setError("");
     const want = `sleeper-${sid}`;
     try {
+      // Who you are comes first: a wrong name saves nothing, and an import cut short still knows your team.
+      const who = await api.get(`/leagues/sleeper/member?league=${sid}&name=${encodeURIComponent(username.trim())}`);
       let fresh = true, id;
       try {
-        id = (await api.post("/leagues", { league_id: want, name: `Sleeper ${sid}`, timezone: browserZone() })).league.league_id;
+        id = (await api.post("/leagues", { league_id: want, name: `Sleeper ${sid}`, timezone: browserZone(),
+          managers: [{ manager_id: "m1", name: who.name, is_user: true, sleeper_user_id: who.user_id, sleeper_roster_id: who.roster_id }] })).league.league_id;
       } catch (e) {
         if (!/already exists/.test(e.message)) throw e;
         fresh = false;
@@ -56,15 +59,8 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
       const unscored = [...new Set([...Object.keys(map.unsupported_nonzero || {}), ...(map.unknown_keys || [])].map((k) => UNSCORED[k] || k))];
       await api.post(`/leagues/${id}/sleeper/apply`, { sleeper_league_id: sid, apply: fresh ? APPLY : APPLY.filter((f) => f !== "num_managers") });
       try { await api.post(`/leagues/${id}/sleeper/sync`); } catch { /* managers load on the next sync */ }
-      // The name is a display name (what the league's users list has) or a username (looked up on Sleeper).
-      const managers = await api.get(`/leagues/${id}/managers`), name = username.trim();
-      let me = (userId && managers.find((m) => m.sleeper_user_id === userId)) || managers.find((m) => m.name.toLowerCase() === name.toLowerCase());
-      if (!me && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/.test(name)) {
-        const hit = (await api.get(`/leagues/${id}/sleeper/user?name=${encodeURIComponent(name)}`)).manager_id;
-        me = managers.find((m) => m.manager_id === hit);
-      }
-      if (!me) return setError(`No manager "${name}" in that league. Use your Sleeper username or display name.`);
-      if (!me.is_user) await api.patch(`/leagues/${id}/managers/${me.manager_id}`, { is_user: true });
+      const me = (await api.get(`/leagues/${id}/managers`)).find((m) => m.sleeper_user_id === who.user_id);
+      if (me && !me.is_user) await api.patch(`/leagues/${id}/managers/${me.manager_id}`, { is_user: true });
       if (unscored.length) return setWarn({ id, list: unscored });
       setLeagueId(id);
       setTab("standings");
@@ -91,7 +87,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
             <div className="home-leagues" data-testid="home-leagues">
               <span className="small muted">Pick your league</span>
               {found.leagues.map((l) => (
-                <button key={l.league_id} disabled={busy} onClick={() => connect(l.league_id, found.user_id)} data-testid={`home-league-${l.league_id}`}>
+                <button key={l.league_id} disabled={busy} onClick={() => connect(l.league_id)} data-testid={`home-league-${l.league_id}`}>
                   <strong>{l.name || `League ${l.league_id}`}</strong><span className="small muted">{l.teams} teams{l.status === "in_season" ? ", in season" : ""}</span>
                 </button>
               ))}

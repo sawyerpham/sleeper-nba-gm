@@ -102,7 +102,8 @@ def test_admin_only_routes_and_the_admin_takes_over_old_leagues(app):
     assert {r["email"]: r["role"] for r in stats["recent"]} == {ADMIN: "owner", "fan@test.local": "user"} and stats["admins"] == 1
     assert {k: (len(v), v[-1]["n"]) for k, v in stats["by_day"].items()} == {"logins": (14, 2), "signups": (14, 2), "demos": (14, 0), "alerts": (14, 0)}
     me = next(r for r in stats["recent"] if r["email"] == ADMIN)
-    assert me["leagues"] == [{"id": "old", "name": "Old", "sleeper_id": None, "season": me["leagues"][0]["season"], "username": None}]
+    assert me["leagues"] == [{"id": "old", "name": "Old", "sleeper_id": None, "season": me["leagues"][0]["season"], "username": None,
+                              "people": me["leagues"][0]["people"]}]
     doc = state.leagues.load("old")
     doc.managers[0].name, doc.managers[0].sleeper_user_id = "hoopfan", "123"
     state.leagues.save(doc)
@@ -211,6 +212,28 @@ def test_admin_switches_the_bot_and_everyone_relinks(app, monkeypatch):
     assert got == {"configured": True, "bot": "new_bot", "source": "app", "linked": 0} and good not in str(got)
     assert admin.put("/api/admin/telegram", json={"token": ""}).json()["bot"] is None
     assert "TELEGRAM_BOT_TOKEN" not in os.environ and admin.get("/api/admin/telegram").json()["configured"] is False
+
+
+def test_admin_changes_who_someone_is_and_removes_them_from_a_league(app):
+    """An admin picks another manager for a user or takes the league away; nobody else can, and an owner's is off limits."""
+    state = app.state.app_state
+    fan, admin, second = TestClient(app), TestClient(app), TestClient(app)
+    sign_in(admin)
+    sign_in(fan, "fan@test.local")
+    second_id = sign_in(second, "second@test.local")["id"]
+    admin.put(f"/api/admin/users/{second_id}/role", json={"role": "admin"})
+    for who, lid in ((fan, "fans"), (admin, "owners")):
+        assert who.post("/api/leagues", json={"league_id": lid, "name": lid}).status_code == 201
+    you = lambda who, lid, m="m3": who.put(f"/api/admin/leagues/{lid}/you", json={"manager_id": m}).status_code  # noqa: E731
+    assert you(fan, "fans") == 403 and fan.delete("/api/admin/leagues/owners").status_code == 403
+    assert you(second, "owners") == 400 and second.delete("/api/admin/leagues/owners").status_code == 400
+    assert you(admin, "nope") == 404 and you(admin, "fans", "m99") == 404 and you(second, "fans") == 200 and you(admin, "owners") == 200
+    assert [m["manager_id"] for m in fan.get("/api/leagues/fans/managers").json() if m["is_user"]] == ["m3"]
+    people = next(r for r in admin.get("/api/admin/stats").json()["recent"] if r["email"] == "fan@test.local")["leagues"][0]["people"]
+    assert [p["id"] for p in people if p["me"]] == ["m3"]
+    assert admin.delete("/api/admin/leagues/fans").json() == {"removed": True}
+    assert fan.get("/api/leagues").json() == [] and state.accounts.owner("fans") is None and "owners" in state.leagues.list_ids()
+    assert fan.post("/api/leagues", json={"league_id": "fans", "name": "fans"}).status_code == 201
 
 
 def test_admin_sees_who_is_online(app):

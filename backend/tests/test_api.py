@@ -123,7 +123,6 @@ def test_create_list_get_delete_league(pulled):
     west = client.post("/api/leagues", json={"league_id": "west", "name": "W", "timezone": "America/Los_Angeles"}).json()
     odd = client.post("/api/leagues", json={"league_id": "odd", "name": "O", "timezone": "Mars/Olympus"}).json()
     assert (west["league"]["timezone"], odd["league"]["timezone"]) == ("America/Los_Angeles", "America/Chicago")   # the browser's zone, if real
-    assert client.get("/api/leagues/west/sleeper/user", params={"name": "nobody"}).json() == {"manager_id": None}
     assert {row["league_id"] for row in client.get("/api/leagues").json()} >= {"tmp"}
     assert client.get("/api/leagues/tmp").json()["league"]["name"] == "Temp"
     assert client.delete("/api/leagues/tmp").status_code == 204
@@ -547,6 +546,33 @@ def test_find_sleeper_leagues_by_username(pulled, monkeypatch):
     assert client.get("/api/leagues/sleeper/find", params={"username": "../user/1"}).status_code == 422 and "../user/1" not in asked
     codes = [client.get("/api/leagues/sleeper/find", params={"username": "fan"}).status_code for _ in range(20)]
     assert codes[-1] == 429
+
+
+def test_who_you_are_is_known_before_a_league_is_saved(pulled, monkeypatch):
+    """A name is matched to a roster by username, display name or co-ownership; a wrong one is a 404 (a friend's typo
+    once left him as the league's first manager); the manager saved with the league stays you through the first sync."""
+    from fastapi.testclient import TestClient
+
+    from app.core.services.sleeper_league import managers_from_sleeper
+    from nba_fantasy_shared.models.league import Manager
+
+    from .conftest import sign_in
+
+    _, state, *_ = pulled
+    client = TestClient(pulled[0].app)   # its own lookup quota
+    sign_in(client, "member@test.local")
+    users = [{"user_id": "1", "display_name": "aaron27"}, {"user_id": "5", "display_name": "JoshHanson0"}, {"user_id": "9", "display_name": "Watcher"}]
+    rosters = [{"roster_id": 1, "owner_id": "1", "co_owners": ["8"]}, {"roster_id": 5, "owner_id": "5", "co_owners": None}, {"roster_id": 6, "owner_id": None}]
+    monkeypatch.setattr(state.platform, "get_json", lambda path: users if path.endswith("users") else rosters, raising=False)
+    monkeypatch.setattr(state.platform, "fetch_user_id", lambda name: {"josh_login": "5", "helper": "8", "watcher": "9"}.get(name), raising=False)
+    ask = lambda name: client.get("/api/leagues/sleeper/member", params={"league": "1411463084496703488", "name": name})  # noqa: E731
+    josh = {"user_id": "5", "roster_id": 5, "name": "JoshHanson0"}
+    assert ask("josh_login").json() == ask("joshhanson0").json() == josh and ask("helper").json()["roster_id"] == 1
+    assert [ask(n).status_code for n in ("joshhansen0", "watcher", "../1")] == [404] * 3
+    assert client.get("/api/leagues/sleeper/member", params={"league": "../x", "name": "a"}).status_code == 422
+    first = [Manager(manager_id="m1", name="JoshHanson0", is_user=True, sleeper_user_id="5", sleeper_roster_id=5), Manager(manager_id="m2", name="Manager 2")]
+    synced = managers_from_sleeper({"seasons": [{"users": users, "rosters": rosters}]}, first)
+    assert [m.name for m in synced if m.is_user] == ["JoshHanson0"]
 
 
 def test_sleeper_username_cannot_walk_the_sleeper_url(pulled, monkeypatch):

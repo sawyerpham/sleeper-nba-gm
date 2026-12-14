@@ -108,6 +108,7 @@ class LeagueRepository:
                 "roster_season": doc.league.roster_season,
                 "sleeper_league_id": doc.league.sleeper_league_id,
                 "username": next((m.name for m in doc.managers if m.is_user and m.sleeper_user_id), None),
+                "people": [{"id": m.manager_id, "name": m.name, "me": m.is_user} for m in doc.managers],
                 "updated_at": doc.generated_at.isoformat(),
             })
         return out
