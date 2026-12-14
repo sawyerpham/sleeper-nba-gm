@@ -30,11 +30,11 @@ function TeamSide({ abbr, line, cls, right }) {
 
 const stat = (label, value, tone) => <div className="sp-stat"><span>{label}</span><strong className={tone ? `pm-${tone}` : undefined}><Num>{value}</Num></strong></div>;
 
-/** His 14 per-game averages as tiles (the Summary, and over a season's game log). */
+/** His 13 per-game averages as tiles (the Summary, and over a season's game log). */
 function Averages({ a }) {
   const pct = (x) => (x != null ? `${x}%` : "—");
   return <div className="sp-grid sp-fourteen" data-testid="averages">{stat("FP/G", f2(a.fp))}{stat("MPG", f1(a.min))}{stat("PTS", f1(a.pts))}{stat("REB", f1(a.reb))}{stat("AST", f1(a.ast))}
-    {stat("STL", f1(a.stl))}{stat("BLK", f1(a.blk))}{stat("TO", f1(a.to))}{stat("FG%", pct(a.fg_pct))}{stat("3PM", f1(a.tpm))}{stat("3PA", f1(a.tpa))}{stat("3P%", pct(a.tp_pct))}
+    {stat("STL", f1(a.stl))}{stat("BLK", f1(a.blk))}{stat("TO", f1(a.to))}{stat("FG%", pct(a.fg_pct))}{stat("3PM", f1(a.tpm))}{stat("3P%", pct(a.tp_pct))}
     {stat("FT%", pct(a.ft_pct))}{stat("PF", f1(a.pf))}</div>;
 }
 
@@ -68,7 +68,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
             ))}
           </div>
           <div className="sp-grid sp-fourteen sp-last-row">{[["FP", f2(g.fp)], ["MIN", g.min], ["PTS", g.pts], ["REB", g.reb], ["AST", g.ast], ["STL", g.stl], ["BLK", g.blk],
-            ["TO", g.to], ["FG", `${g.fgm}/${g.fga}`], ["3PM", g.tpm], ["3PA", g.tpa], ["FT", `${g.ftm}/${g.fta}`], ["PF", g.pf], ["+/-", g.pm > 0 ? `+${g.pm}` : g.pm, logTone("pm", g.pm)]]
+            ["TO", g.to], ["FG", `${g.fgm}/${g.fga}`], ["3PM", g.tpm], ["FT", `${g.ftm}/${g.fta}`], ["PF", g.pf], ["+/-", g.pm > 0 ? `+${g.pm}` : g.pm, logTone("pm", g.pm)]]
             .map(([k, v, tone]) => <React.Fragment key={k}>{stat(k, v, tone)}</React.Fragment>)}</div>
         </div>
       )}
@@ -126,7 +126,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
 
 const LOG_COLS = [["FPTS", (r) => f2(r.fp), "fp"], ["MIN", (r) => r.min, "min"], ["PTS", (r) => r.pts, "pts"], ["REB", (r) => r.reb, "reb"],
   ["AST", (r) => r.ast, "ast"], ["STL", (r) => r.stl, "stl"], ["BLK", (r) => r.blk, "blk"],
-  ["3PM", (r) => r.tpm, "tpm"], ["3PA", (r) => r.tpa, "tpa"], ["TO", (r) => r.to, "to"], ["PF", (r) => r.pf, "pf"],
+  ["3PM", (r) => r.tpm, "tpm"], ["TO", (r) => r.to, "to"], ["PF", (r) => r.pf, "pf"],
   ["+/-", (r) => (r.pm > 0 ? `+${r.pm}` : r.pm), "pm"]];
 const LESS_IS_BETTER = new Set(["to", "pf"]);
 function logTone(k, v, avg) {

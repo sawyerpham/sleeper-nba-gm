@@ -183,7 +183,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
                         <div className="gp-line"><span className="gp-fp"><Num>{fp(r.fp)}</Num> FP</span>
                           {r.min != null && <span><strong><Num>{r.min}</Num></strong> MIN</span>}
                           {r.lead.map(([k, v]) => <span key={k}><strong><Num>{v}</Num></strong> {k}</span>)}
-                          <span><strong><Num>{`${r.stats.tpm}/${r.stats.tpa}`}</Num></strong> 3PT</span></div>
+                          <span><strong><Num>{r.stats.tpm}</Num></strong> 3PM</span></div>
                       </div>
                     </div>
                   );
@@ -285,7 +285,7 @@ export const quarters = (detail) => (detail || "").replace(/^(.+) - (\d)(?:st|nd
   .replace(/\b(\d)(?:st|nd|rd|th)\b/g, "Q$1");
 export const shortQuarter = (detail) => quarters(detail).replace("End of ", "End ").replace("Start of ", "Start ").replace("Halftime", "Half") || "—";
 
-const boxLine = (b, min) => `${min != null ? `${Math.round(min)} MIN, ` : ""}${b.pts} PTS, ${b.reb} REB, ${b.ast} AST, ${b.stl} STL, ${b.blk} BLK\n${b.fgm}/${b.fga} FG, ${b.tpm}/${b.tpa} 3PT, ${b.ftm}/${b.fta} FT, ${b.to} TO, ${b.pf} PF`;
+const boxLine = (b, min) => `${min != null ? `${Math.round(min)} MIN, ` : ""}${b.pts} PTS, ${b.reb} REB, ${b.ast} AST, ${b.stl} STL, ${b.blk} BLK\n${b.fgm}/${b.fga} FG, ${b.tpm} 3PM, ${b.ftm}/${b.fta} FT, ${b.to} TO, ${b.pf} PF`;
 
 export const LockIcon = ({ open }) => (
   <svg className="gch-lock" viewBox="0 0 10 12" aria-hidden="true">

@@ -84,6 +84,7 @@ html:root[data-theme="apple"] {
 .wv-table tbody { counter-reset: claim; }
 .wv-table tbody tr { counter-increment: claim; }
 .wv-table tbody td:first-child .wv-player::before { content: counter(claim); flex: none; min-width: 1.4em; text-align: center; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wv-table tbody td:first-child .wv-player[data-rank]::before { content: attr(data-rank); }   /* a fixed rank (Research), not the row's place in the current sort */
 :root[data-theme="apple"] :is(.wv-table) thead th { border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
 :root[data-theme="apple"] .wv-table tbody td:first-child .wv-player::before { font-weight: 600; font-size: var(--fs-xs); }
 :root[data-theme="apple"] .wv-next { background: var(--primary-soft); color: var(--info-t); }

@@ -809,9 +809,9 @@ header.top .meta { font-size: var(--fs-md); color: var(--muted); display: flex; 
 .sp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .sp-stat { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 4px; background: var(--panel-2); }
 .sp-game .gp-score { margin: 0; } .sp-next-proj { text-align: center; margin-top: 6px; }
-/* The player card's 14 stats: two full rows of 7 (.sp-grid). */
+/* The player card's 13 stats: two full rows of 7 (.sp-grid), the first (FP) two tiles wide. */
 .sp-last-row { margin-top: 10px; } .sp-last-row .sp-stat { background: var(--panel-solid); }
-.sp-fourteen .sp-stat:first-child { background: var(--primary-soft); }
+.sp-fourteen .sp-stat:first-child { grid-column: span 2; background: var(--primary-soft); }
 .sp-grid:not(.sp-grid-3, .sp-grid-2) .sp-stat strong { font-size: var(--fs-xl); }
 @media (max-width: 699px) { .sp-grid.sp-fourteen:not(.sp-grid-3, .sp-grid-2) { gap: 3px; } .sp-grid.sp-fourteen:not(.sp-grid-3, .sp-grid-2) .sp-stat strong { font-size: var(--fs-2xs); } }
 .sp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
