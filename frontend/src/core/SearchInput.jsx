@@ -12,7 +12,8 @@ export default function SearchInput({ value, onChange, ...rest }) {
   const input = useRef(null);
   return (
     <span className="search-wrap search-box">
-      <input ref={input} type="search" placeholder="Search" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      {!value && <Icon name="search" className="search-glass search-hint" />}
+      <input ref={input} className="hinted" type="search" placeholder="Search" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
       {value && <ClearSearch input={input} onClear={() => onChange("")} />}
     </span>
   );

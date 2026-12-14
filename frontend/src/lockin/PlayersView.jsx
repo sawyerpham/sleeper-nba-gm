@@ -25,6 +25,7 @@ const DIV = Object.assign({}, ...Object.values(DIVISIONS));
 const CONF_OF = Object.fromEntries(Object.entries(DIVISIONS).flatMap(([c, ds]) => Object.values(ds).flat().map((a) => [a, c])));
 const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 const inDiv = (abbr, div) => DIV[div].includes(abbr);
+const divOf = (abbr) => Object.keys(DIV).find((d) => inDiv(abbr, d)) || CONF_OF[abbr] || "";
 
 /** After the draft: every player and every NBA team, sortable by their season numbers, and past NBA draft classes; a player opens his card. */
 export default function PlayersView({ leagueId, data, openPid }) {
@@ -104,15 +105,15 @@ export default function PlayersView({ leagueId, data, openPid }) {
       ) : (
         <div className="players-scroll">
           <StatTable className="wv-table players-teams">
-            <thead><tr><th className="num">#</th>{ts.th("name", "Team")}{ts.th("wins", "W-L")}{ts.th("pts", "PPG", "Points per game")}{ts.th("pts_allowed", "Opp PPG", "Points allowed per game")}
+            <thead><tr>{ts.th("name", "Team")}{ts.th("wins", "W-L")}{ts.th("pts", "PPG", "Points per game")}{ts.th("pts_allowed", "Opp PPG", "Points allowed per game")}
               {ts.th("diff", "Diff", "Point differential per game")}{ts.th("fp", "FP/G", "Fantasy points its players score per game, your league's scoring")}
               {ts.th("fp_allowed", "FP allowed", "Fantasy points its opponents' players score against it per game: high is a good matchup")}
               {[["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]].map(([k, l]) => ts.th(k, l, "Per game this season"))}
               {ts.th("games_week", "Games", "Games this fantasy week")}</tr></thead>
-            <tbody>{nbaRows.map((r, i) => (
+            <tbody>{nbaRows.map((r) => (
               <tr key={r.abbr}>
-                <td className="num muted">{i + 1}</td>
-                <td><TeamLink abbr={r.abbr}><span className="wv-player nba-team-cell"><img src={teamLogo(r.abbr)} alt="" width={40} height={40} /><strong>{teamName(r.abbr)}</strong></span></TeamLink></td>
+                <td><TeamLink abbr={r.abbr}><span className="wv-player nba-team-cell"><img src={teamLogo(r.abbr)} alt="" width={58} height={58} />
+                  <div><strong>{teamName(r.abbr)}</strong><div className="small muted">{r.abbr} · {divOf(r.abbr)}</div></div></span></TeamLink></td>
                 <td className="num">{r.wins}-{r.losses}</td>
                 <td className="num"><strong>{r.pts.toFixed(1)}</strong></td><td className="num">{r.pts_allowed.toFixed(1)}</td>
                 <td className={`num ${r.diff >= 0 ? "good-text" : "warn-text"}`}>{r.diff >= 0 ? "+" : "−"}{Math.abs(r.diff).toFixed(1)}</td>

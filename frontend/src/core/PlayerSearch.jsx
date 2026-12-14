@@ -94,10 +94,11 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
 
   return (
     <div className="search-wrap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-      {recent && <Icon name="search" className="search-glass" />}
+      {recent ? <Icon name="search" className="search-glass" /> : !q && <Icon name="search" className="search-glass search-hint" />}
       <input
         ref={input}
         type="text"
+        className={recent ? undefined : "hinted"}
         value={q}
         placeholder="Search"
         aria-label={recent ? "Search players, teams and managers" : "Search players"}

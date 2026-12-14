@@ -220,6 +220,9 @@ pre { font-size: var(--fs-2xs); background: var(--panel-2); padding: 10px; borde
 .search-box { display: inline-block; } .search-box input { width: 100%; min-width: 0; }
 .search-wrap input::-webkit-search-cancel-button { display: none; }
 .search-glass { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+/* The glass in front of an empty box's "Search" placeholder: gone, and the text back at the left edge, once something is typed. */
+.search-hint { left: 9px; z-index: 1; }
+.search-wrap input.hinted:placeholder-shown { padding-left: 28px; }
 .dropdown .search-name { min-width: 0; }
 /* Recent searches: Recent / Clear all on top, then one row each with an x at its right end. */
 .search-recent { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 10px; font-size: var(--fs-sm); }
@@ -1177,7 +1180,7 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
 .players-owner, .nd-by { white-space: nowrap; }
 .players-filters { flex-wrap: wrap; }
 .pl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ap .players-scroll .wv-table:not(.players-teams) td { padding-block: 6px; }   /* rows a quarter taller than Waivers', most of it the 58px headshot */
+.ap .players-scroll .wv-table td { padding-block: 6px; }   /* rows a quarter taller than Waivers', most of it the 58px headshot or team logo */
 :root[data-theme] .pl-tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel-solid); color: var(--text); font-weight: 600; font-size: var(--fs-xs); box-shadow: none; }
 :root[data-theme] .pl-tag:hover { border-color: color-mix(in srgb, var(--warn-t, #ff453a) 60%, var(--border)); text-decoration: line-through; text-decoration-thickness: 2px; }
 .pl-pick { position: relative; }
