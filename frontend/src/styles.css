@@ -214,15 +214,13 @@ pre { font-size: var(--fs-2xs); background: var(--panel-2); padding: 10px; borde
 .dropdown div:has(> :is(.headshot, .search-logo)) { display: flex; align-items: center; gap: 8px; }
 .search-logo { flex: none; object-fit: contain; }
 .search-wrap { position: relative; }
-.search-wrap input { padding-right: 28px; }
-.search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 2px 6px; background: transparent; border: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1; }
-.search-clear:hover { background: transparent; color: var(--text); filter: none; }
+:root[data-theme] .search-wrap input { min-height: 36px; padding-inline: 36px 34px; }   /* room for the glass and the x: every search bar is the same */
+:root[data-theme] .search-clear { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 34px; padding: 0; background: none; border: 0; color: var(--muted); font-size: var(--fs-sm); }
+:root[data-theme] .search-clear:hover { color: var(--text); }
+:root[data-theme] :is(.search-clear, .search-x):active:not(:disabled) { transform: none; }   /* the x stays put when pressed */
 .search-box { display: inline-block; } .search-box input { width: 100%; min-width: 0; }
 .search-wrap input::-webkit-search-cancel-button { display: none; }
-.search-glass { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-/* The glass in front of an empty box's "Search" placeholder: gone, and the text back at the left edge, once something is typed. */
-.search-hint { left: 9px; z-index: 1; }
-.search-wrap input.hinted:placeholder-shown { padding-left: 28px; }
+.search-glass { position: absolute; z-index: 1; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .dropdown .search-name { min-width: 0; }
 /* Recent searches: Recent / Clear all on top, then one row each with an x at its right end. */
 .search-recent { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 10px; font-size: var(--fs-sm); }
@@ -369,6 +367,12 @@ th.sorted { color: var(--primary); }
 .pos-PF { color: var(--pos-PF) !important; } .pos-C { color: var(--pos-C) !important; }
 .team-logo-sm { width: 30px; height: 30px; object-fit: contain; }
 .conf { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 4px; font-size: var(--fs-3xs); font-weight: 700; vertical-align: 2px; }
+/* A team's code, conference or division as a small tag; .conf adds the conference's color. */
+.abbr-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--badge); color: var(--badge-text); font-size: var(--fs-3xs); font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+/* One hue per division, clear of its conference's blue or red beside it: its tags and its teams' rings on the Home map. */
+.div-Atlantic { --h: 275; } .div-Central { --h: 28; } .div-Southeast { --h: 325; } .div-Northwest { --h: 130; } .div-Pacific { --h: 185; } .div-Southwest { --h: 48; }
+.abbr-tag[class*=" div-"] { background: hsl(var(--h) 90% 50% / 0.2); color: color-mix(in srgb, hsl(var(--h) 90% 50%) 40%, var(--text)); }
+.nba-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .nba-tags .conf { margin: 0; padding: 1px 6px; text-transform: uppercase; }
 .conf-East { background: var(--primary-soft); color: var(--info-t); } .conf-West { background: var(--bad); color: var(--bad-t); }
 
 .live-bid { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 4px; background: var(--good); color: var(--good-t); font-size: var(--fs-sm); white-space: nowrap; }
@@ -952,15 +956,18 @@ tr.log-break td { padding: 10px 0 6px; background: none; }
 .home-import { z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; max-width: 760px; }
 .home-import input { min-width: 220px; }
 .home-import .error { flex-basis: 100%; text-align: center; }
-.teammap { display: block; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+.teammap { display: block; flex: 1; min-height: 0; width: 100%; overflow: visible; clip-path: inset(-24px 0); }   /* runs into .home's padding above and below, never under the sidebar */
+/* A tall screen has room for the whole continent: zoomed out from the lower 48 to Canada's width, and moved down to center it. */
+@media (max-aspect-ratio: 3/4) { .teammap { clip-path: none; transform: translate(-7%, 14vw) scale(0.9); } }
 .teammap path { fill: none; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: tm-draw 2.4s ease-out forwards; }
 .tm-state { stroke: #fff; stroke-width: 0.6; opacity: 0.55; } .tm-outline { stroke: #fff; stroke-width: 1.4; }
-.tm-canada { stroke: #fff; stroke-width: 0.9; opacity: 0.4; }
+.tm-neighbor { stroke: #fff; stroke-width: 0.9; opacity: 0.4; }
+@media (max-aspect-ratio: 3/4) { .tm-state { stroke-width: 1; } .tm-outline { stroke-width: 2; } .tm-neighbor { stroke-width: 1.8; } }   /* small map: keep the lines visible */
 .tm-arc { stroke: #fff; stroke-width: 1.6; animation: tm-fly 2.6s ease-in-out !important; stroke-dasharray: 0.35 1 !important; }
 .tm-pin { opacity: 0; animation: tm-pop 0.5s ease-out var(--d) forwards; }
 .tm-dot { fill: #fff; } .tm-lead { stroke: #fff; stroke-width: 0.8; opacity: 0.7; }
-.tm-disc { fill: #000; stroke: #fff; stroke-width: 1.2; } .tm-ring { fill: none; stroke: #fff; stroke-width: 1; opacity: 0; }
-.tm-pin image { pointer-events: none; } .tm-disc { filter: drop-shadow(0 0 3px #fff6); }
+.tm-pin { --ring: hsl(var(--h) 90% 58%); } .tm-disc { fill: #000; stroke: var(--ring); stroke-width: 1.6; } .tm-ring { fill: none; stroke: var(--ring); stroke-width: 1; opacity: 0; }
+.tm-pin image { pointer-events: none; } .tm-disc { filter: drop-shadow(0 0 3px hsl(var(--h) 90% 58% / 0.4)); }
 .tm-pin.hot .tm-ring { animation: tm-ping 1.4s ease-out; transform-box: fill-box; transform-origin: center; }
 @keyframes tm-draw { to { stroke-dashoffset: 0; } }
 @keyframes tm-fly { from { stroke-dashoffset: 0.35; opacity: 1; } to { stroke-dashoffset: -1; opacity: 0.2; } }
@@ -1030,7 +1037,6 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
 .team-pick-list { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-solid, var(--panel)); box-shadow: var(--shadow); scrollbar-width: thin; }
 .team-pick-list button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; white-space: nowrap; border: 0; }
 .team-pick-list button.active { background: var(--primary-soft); }
-.news-item .news-team { display: inline-flex; align-items: center; gap: 4px; overflow: visible; }
 
 .watch-btn { grid-column: 1 / -1; justify-self: start; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .watch-btn.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
@@ -1127,7 +1133,7 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
 
 /* Skeleton loaders (core/Skeleton.jsx). `display: contents` lets each shape sit in the page's own layout. */
 .skel { display: contents; } .skel-inline { display: inline-block; vertical-align: middle; }
-.sk { display: inline-block; flex: none; max-width: 100%; border-radius: 4px; animation: skel 1.4s ease-in-out infinite; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.sk { display: inline-block; flex: none; max-width: 100%; border-radius: 4px; animation: skel 1.4s ease-in-out infinite; background: color-mix(in srgb, var(--text) 13%, transparent); color: transparent; }
 .sk-row { display: flex; align-items: center; gap: 10px; min-width: 0; } .sk-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .sk-row.between { justify-content: space-between; } .sk-row.end { justify-content: flex-end; } .sk-col.center { align-items: center; justify-content: center; } .sk-col.end { align-items: flex-end; }
 .sk-col > .sk-row.between, .panel.sk-col > .sk-row { align-self: stretch; }
@@ -1216,7 +1222,7 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
 :root[data-theme] .pl-menu button.some .pl-check { background: var(--primary); border-color: var(--primary); }
 .pl-logos { display: inline-flex; } .pl-logos img + img { margin-left: -7px; }
 .pl-logos img { border-radius: 50%; background: var(--panel-solid); box-shadow: 0 0 0 1px var(--border); }
-:is(.pl-tag, .pl-menu) .conf { margin: 0; padding: 0 6px; vertical-align: 0; }
+:is(.pl-tag, .pl-menu) .conf { margin: 0; padding: 1px 6px; vertical-align: 0; text-transform: uppercase; }
 
 /* Motion (core/motion.jsx). Off entirely with prefers-reduced-motion: the same changes, at once. */
 :is(input, select, textarea)[aria-invalid="true"], [data-failed] { border-color: var(--danger) !important; }

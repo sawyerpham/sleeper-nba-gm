@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { api } from "../api.js";
-import TeamMap from "./TeamMap.jsx";
 import { Err, Swap, shake } from "./motion.jsx";
 
+const TeamMap = lazy(() => import("./TeamMap.jsx"));   // its borders are a big file that no other page needs
 const APPLY = ["name", "scoring", "roster_slots", "budget", "num_managers", "keepers", "waivers"];   // budget before num_managers: new managers get it
 const sleeperId = (text) => (String(text).match(/\d{12,}/) || [])[0] || null;
 // Sleeper scoring the app can't count, in words (anything else unknown is listed by its Sleeper key).
@@ -105,7 +105,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
           )}
         </div>
       )}
-      <TeamMap />
+      <Suspense fallback={<svg className="teammap" />}><TeamMap /></Suspense>
     </div>
   );
 }

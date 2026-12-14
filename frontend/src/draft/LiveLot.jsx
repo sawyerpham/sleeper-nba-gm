@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, qs } from "../api.js";
 import Headshot from "../core/Headshot.jsx";
+import { AbbrTag } from "../core/TeamLink.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import { tierHue } from "../core/Pos.jsx";
 import { CallBadge, Term, TERMS, liveCall } from "../core/Terms.jsx";
@@ -75,7 +76,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         <div className="live-lot-who">
           <div className="small muted"><span className="live-dot" /> LIVE IN SLEEPER, nominated by {lot.nominated_by || "?"}</div>
           <div className="live-lot-name" onClick={onOpen} data-tip="Open his full profile on the right." data-testid="on-the-block">
-            {lot.full_name} <span className="muted">{lot.team_abbr}</span>
+            {lot.full_name} <AbbrTag abbr={lot.team_abbr} />
           </div>
           <div className="small muted">
             {row && <><PosList list={row.eligibility} /><span className="fact">age {row.age}</span><span className="fact">{Math.round(row.availability * 100)}% <Term k="avail">avail</Term></span></>}

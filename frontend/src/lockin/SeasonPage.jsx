@@ -8,7 +8,7 @@ import useGet from "../core/useGet.js";
 import Headshot from "../core/Headshot.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import { DepthGrid, RosterStatus, TeamRanks, TeamSummary } from "../core/PlayerSidebar.jsx";
-import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
+import TeamLink, { AbbrTag, TeamLinkContext, TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import NeonArrow from "../core/NeonArrow.jsx";
 import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
@@ -667,7 +667,7 @@ function NewsNote({ n, open, owner }) {
         </span>
         {n.pos?.length > 0 && <span className="small"><PosList list={n.pos} /></span>}
         {n.role && <span className={`role-tag ${n.role.star ? "star" : ""}`}>{n.role.label}</span>}
-        {n.team && <span className="small muted news-team"><TeamLink abbr={n.team}><img src={teamLogo(n.team)} alt="" width={16} height={16} /></TeamLink><TeamLink abbr={n.team} /></span>}
+        {n.team && <span className="small muted"><TeamTag abbr={n.team} boxed /></span>}
         <InjuryTag tag={n.injury_tag} note={n.injury_note} />
         {owner && n.owner && <span className="badge">{n.owner}</span>}
         <span className="small muted news-time">{newsTime(n.published)}</span>
@@ -894,19 +894,16 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
   const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // a finished week: winner bold white, loser grey
   // Each manager's chance to win this week and expected final FP: one plan per matchup (your own without roster_id, so it
   // matches Today's numbers), at most once a minute: that is 5 plans for the server.
-  const [wp, setWp] = useState({});
+  const [plans, setPlans] = useState({});   // plan url -> plan, or false if it couldn't be loaded
+  /** The team a matchup's plan is for and the plan's url; null when there is nothing to work out (finished week, no opponent). */
+  const askOf = (pair) => {
+    if (over || pair.length !== 2) return null;
+    const mine = pair.find((m) => team[m.roster_id]?.is_user), a = mine || pair[0];
+    return { rid: a.roster_id, url: `/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: mine ? null : a.roster_id }) };
+  };
   useEffect(() => {
-    setWp({});
-  }, [leagueId, data.week]);
-  useEffect(() => {
-    if (over) return;
-    data.matchups.filter((pair) => pair.length === 2).forEach((pair) => {
-      const mine = pair.find((m) => team[m.roster_id]?.is_user), a = mine || pair[0], b = pair.find((m) => m !== a);
-      api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: mine ? null : a.roster_id }))
-        .then((p) => p.win_chance != null && setWp((w) => ({ ...w, [a.roster_id]: { win: p.win_chance, exp: p.expected },
-          [b.roster_id]: { win: 1 - p.win_chance, exp: p.opponent?.expected } })))
-        .catch(() => {});
-    });
+    data.matchups.map(askOf).filter(Boolean).forEach(({ url }) => getKeep(url)
+      .then((p) => setPlans((o) => ({ ...o, [url]: p }))).catch(() => setPlans((o) => ({ ...o, [url]: o[url] || peek(url) || false }))));
   }, [leagueId, data.week, data.now?.slice(0, 16), over]);
   return (
     <>
@@ -914,24 +911,29 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
       <div className="panel">
         <h3>Matchups</h3>
         <div className="league-matchups">
-          {data.matchups.map((pair, i) => (
+          {data.matchups.map((pair, i) => {
+            const ask = askOf(pair), p = ask && (plans[ask.url] ?? peek(ask.url)), waiting = ask && p == null;
+            return (
             <div key={i} className="lm-card">
               {pair.map((m) => {
-                const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m), w = wp[m.roster_id];
+                const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m);
+                const w = p?.win_chance == null ? null : m.roster_id === ask.rid ? { win: p.win_chance, exp: p.expected } : { win: 1 - p.win_chance, exp: p.opponent?.expected };
                 return (
                   <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
                     onClick={() => openMatchup(m.roster_id)} data-tip="Jump to this team's matchup">
                     <TeamName t={t} size={36} mine={!!t.is_user} />
                     <span className="lm-score">
-                      {!over && w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
+                      {waiting && <span className="mu-exp-total sk" aria-hidden="true">000.00</span>}
+                      {w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
                       <strong><Num>{fp(m.points || 0)}</Num></strong>
                     </span>
-                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w && <Num>{`${Math.round(w.win * 100)}%`}</Num>}</span>}
+                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w ? <Num>{`${Math.round(w.win * 100)}%`}</Num> : waiting ? <span className="sk" aria-label="Working out the win chance">00%</span> : "-"}</span>}
                   </div>
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       <BestGames leagueId={leagueId} week={data.week} openPid={openPid} openGame={openGame} />
@@ -952,7 +954,7 @@ function FreeToWatch({ players, weakest, onSelect }) {
         <button type="button" key={p.sleeper_id} className="wr-tile fw-card" onClick={() => onSelect(p.player_id)}>
           <span className="fw-head">
             <TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} size={48} />
-            <span className="fw-who"><strong>{p.name}<InjuryTag tag={p.injury_tag} /></strong><span className="small muted">{p.team} <PosList list={p.pos} /></span></span>
+            <span className="fw-who"><strong>{p.name}<InjuryTag tag={p.injury_tag} /></strong><span className="small muted"><AbbrTag abbr={p.team} /> <PosList list={p.pos} /></span></span>
           </span>
           <span className="fw-tags">
             {p.best && <span className="fact">Best <PosTag text={p.best} /> last week: {fp(p.week_fp)}</span>}
@@ -1012,7 +1014,7 @@ export function WaiversView({ leagueId, onSelect }) {
           <tbody>{claims.map((c) => (
             <tr key={c.player_id} className="clickable" onClick={() => onSelect(c.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={c.sleeper_id} name={c.name} size={44} />
-                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><TeamLink abbr={c.team} /> <PosList list={c.pos} /></div>
+                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><AbbrTag abbr={c.team} link /> <PosList list={c.pos} /></div>
                 </div></div></td>
               {STATS.map(([k]) => <td key={k} className="num" data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : c.season[k]) : <span className="muted">-</span>}</td>)}
               <td className="num"><strong>{c.owned != null ? `${c.owned.toFixed(1)}%` : "-"}</strong></td>

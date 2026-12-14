@@ -8,6 +8,14 @@ import SearchInput from "./SearchInput.jsx";
 
 const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 
+/** Text that copies itself when clicked, then shows a check for a moment; it shakes if the browser refuses. */
+function Copy({ text }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return undefined; const t = setTimeout(() => setDone(false), 1500); return () => clearTimeout(t); }, [done]);
+  const copy = async (e) => { const el = e.currentTarget; try { await navigator.clipboard.writeText(text); setDone(true); } catch { shake(el); } };
+  return <button type="button" className={`ap-copy ${done ? "done" : ""}`} onClick={copy} title="Click to copy">{text}<Icon name="check" /><span className="sr-only" role="status">{done && "Copied"}</span></button>;
+}
+
 /** The Telegram bot every alert goes out from: which one, and a field to switch or remove it. Switching unlinks every
  *  chat, because a different bot can't message people who never pressed Start in it. */
 function BotSettings() {
@@ -336,11 +344,11 @@ export default function AdminPage({ onPoolChanged }) {
               <thead><tr><th>Email</th><th>Type</th><th>Joined</th><th>Last seen</th><th>Username and league</th><th>Telegram</th><th><span className="sr-only">Change type</span></th></tr></thead>
               <tbody>
                 {st.recent.map((u) => (
-                  <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}{u.email}</td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
+                  <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}<Copy text={u.email} /></td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
                     <td>{u.leagues.length ? <span className="ap-admin-leagues">{u.leagues.map((l) => (
                       <span key={l.id} title={l.id}><span className="ap-admin-league">{l.people.length > 0 && <><select value={l.people.find((p) => p.me)?.id ?? ""} onChange={(e) => setYou(u, l, e.target.value)} aria-label={`Who ${u.email} is in ${l.name}`} data-testid={`you-${l.id}`}>
                           {l.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> in </>}{l.name || l.id}
-                          <button className="small ghost" onClick={() => removeLeague(u, l)} aria-label={`Remove ${u.email} from ${l.name || l.id}`} title="Remove from this league" data-testid={`remove-${l.id}`}><Icon name="x" /></button></span>{l.sleeper_id && <span className="small muted ap-ip">Sleeper {l.sleeper_id}{l.season ? ` (${l.season})` : ""}</span>}</span>
+                          <button className="small ghost" onClick={() => removeLeague(u, l)} aria-label={`Remove ${u.email} from ${l.name || l.id}`} title="Remove from this league" data-testid={`remove-${l.id}`}><Icon name="x" /></button></span>{l.sleeper_id && <span className="small muted ap-ip"><Copy text={l.sleeper_id} />{l.season ? ` (${l.season})` : ""}</span>}</span>
                     ))}</span> : "-"}</td>
                     <td>{u.telegram ? <>{u.tg_name || "linked"}<span className="small muted ap-ip">{u.sent_7d} alerts this week{u.last_sent ? `, last ${when(u.last_sent)}` : ""}</span></> : "-"}</td>
                     <td>{u.role === "owner" ? <span className="small muted" title="An owner's type can't be changed here">fixed</span>

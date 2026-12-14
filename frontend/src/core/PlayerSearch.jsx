@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Headshot from "./Headshot.jsx";
 import { PosList } from "./Pos.jsx";
-import { teamLogo } from "./TeamLink.jsx";
+import { AbbrTag, teamLogo } from "./TeamLink.jsx";
 import { api, qs } from "../api.js";
 import Icon from "./Icon.jsx";
 import { ClearSearch } from "./SearchInput.jsx";
@@ -81,12 +81,12 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   ) : r.abbr ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-team-${r.abbr}`}>
       <img className="search-logo" src={teamLogo(r.abbr)} alt="" width={28} height={28} />
-      <span className="search-name">{r.name} <span className="muted">{r.abbr}</span></span>{extra}
+      <span className="search-name">{r.name} <span className="abbr-tag">{r.abbr}</span></span>{extra}
     </div>
   ) : (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
       <Headshot sleeperId={r.sleeper_id} name={r.full_name} size={28} />
-      <span className="search-name">{r.full_name} <span className="muted">{r.team_abbr || "FA"} {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
+      <span className="search-name">{r.full_name} <span className="muted"><AbbrTag abbr={r.team_abbr} /> {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
       {r.drafted_by && <span className="badge">drafted: {r.drafted_by}</span>}
       {!recent && !r.has_stats && <span className="badge warn">no stats</span>}{extra}
     </div>
@@ -94,11 +94,10 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
 
   return (
     <div className="search-wrap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-      {recent ? <Icon name="search" className="search-glass" /> : !q && <Icon name="search" className="search-glass search-hint" />}
+      <Icon name="search" className="search-glass" />
       <input
         ref={input}
         type="text"
-        className={recent ? undefined : "hinted"}
         value={q}
         placeholder="Search"
         aria-label={recent ? "Search players, teams and managers" : "Search players"}

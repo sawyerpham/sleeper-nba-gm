@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import { api } from "../api.js";
 import Headshot from "../core/Headshot.jsx";
+import { AbbrTag } from "../core/TeamLink.jsx";
 import { Term, TERMS, priceTone } from "../core/Terms.jsx";
 import Icon from "../core/Icon.jsx";
 
@@ -60,7 +61,7 @@ export default function RoomBoard({ leagueId, rosterSlots, refreshKey, onEditPic
                         <Headshot sleeperId={p.sleeper_id} name={p.player_name} size={30} />
                         <span className="room-slot-who">
                           <span className="room-slot-name">{p.player_name}</span>
-                          <span className="room-slot-sub">{p.team_abbr || "FA"} <PosList list={p.pos} />{p.age && <span className="fact" data-tip="Age">{p.age}</span>}<span className={`fact ${p.avail != null && p.avail < 0.75 ? "warn-text" : ""}`} data-tip={`Available: ${TERMS.avail[1]}`}>{p.avail != null ? `${Math.round(p.avail * 100)}%` : "new"}</span>{p.is_keeper && <span className="fact">keeper</span>}</span>
+                          <span className="room-slot-sub"><AbbrTag abbr={p.team_abbr} /> <PosList list={p.pos} />{p.age && <span className="fact" data-tip="Age">{p.age}</span>}<span className={`fact ${p.avail != null && p.avail < 0.75 ? "warn-text" : ""}`} data-tip={`Available: ${TERMS.avail[1]}`}>{p.avail != null ? `${Math.round(p.avail * 100)}%` : "new"}</span>{p.is_keeper && <span className="fact">keeper</span>}</span>
                         </span>
                         <span className="room-slot-fpg" data-tip={TERMS.fpg[1]}>{p.fpg != null ? p.fpg.toFixed(1) : ""}</span>
                         {(() => { const t = priceTone(p.price, p.worth, p.is_keeper); return <strong className={`room-slot-price ${t.cls}`} data-tip={t.tip}>${p.price}</strong>; })()}

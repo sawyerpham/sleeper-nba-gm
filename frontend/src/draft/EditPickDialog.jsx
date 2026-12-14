@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Dialog from "../core/Dialog.jsx";
 import { api } from "../api.js";
+import { AbbrTag } from "../core/TeamLink.jsx";
 import { Err } from "../core/motion.jsx";
 
 export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClose, onSaved }) {
@@ -59,7 +60,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <Dialog as="form" label="Edit pick" className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save} data-testid="edit-pick-dialog">
-        <h3>Pick #{pick.pick_number}: {pick.player_name} <span className="muted small">{pick.team_abbr}{pick.is_keeper && <span className="fact">keeper</span>}</span></h3>
+        <h3>Pick #{pick.pick_number}: {pick.player_name} <span className="muted small"><AbbrTag abbr={pick.team_abbr} />{pick.is_keeper && <span className="fact">keeper</span>}</span></h3>
         <div className="grid2">
           <label>Drafted by
             <select value={managerId} onChange={(e) => { setManagerId(e.target.value); setSlot(""); }} data-testid="edit-pick-manager">

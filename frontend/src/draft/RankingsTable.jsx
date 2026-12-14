@@ -1,6 +1,7 @@
 import { PosList, posClass, tierHue } from "../core/Pos.jsx";
 import { Term, TERMS } from "../core/Terms.jsx";
 import Headshot from "../core/Headshot.jsx";
+import { AbbrTag } from "../core/TeamLink.jsx";
 
 const INJ = { healthy: "", day_to_day: "DTD", out_short_term: "OUT", out_long_term: "OUT-LT", out_season: "SEASON" };
 
@@ -73,13 +74,13 @@ export default function RankingsTable({ rows, selectedId, onSelect, onBlock, liv
                   {r.eligibility_source === "none" && <span className="badge none" data-tip="No position listed yet">pos?</span>}
                 </div>
                 <div className="player-sub">
-                  <span className="sub-team">{r.team_abbr || "FA"}</span><span className="fact">age {r.age ?? "?"}</span><span className="fact">{r.games_played} GP</span><span className="fact">last yr {r.last_fpts.toFixed(1)}</span>{r.proj_fpts == null && <span className="badge" data-tip="No projection yet: last season's number">no proj</span>}
+                  <span className="sub-team"><AbbrTag abbr={r.team_abbr} /></span><span className="fact">age {r.age ?? "?"}</span><span className="fact">{r.games_played} GP</span><span className="fact">last yr {r.last_fpts.toFixed(1)}</span>{r.proj_fpts == null && <span className="badge" data-tip="No projection yet: last season's number">no proj</span>}
                   {r.stack_if_added > 1 && <span className="badge" data-tip="players from this NBA team you would have">{r.team_abbr} ×{r.stack_if_added}</span>}
                 </div>
                 </div>
                 </div>
               </td>
-              <td className="muted col-narrow-hide">{r.team_abbr || "FA"}</td>
+              <td className="col-narrow-hide"><AbbrTag abbr={r.team_abbr} /></td>
               <td><PosList list={r.eligibility} />{(posFilter ? r.pos_ranks?.[posFilter] : r.pos_rank) && <div className={`pos-rank ${posClass(posFilter ? r.pos_ranks[posFilter] : r.pos_rank)}`} data-tip={posFilter ? `Rank among every ${posFilter}-eligible player by Sleeper average draft position.` : TERMS.pos_rank[1]}>{posFilter ? r.pos_ranks[posFilter] : r.pos_rank}</div>}</td>
               <td className="num" data-tip={r.proj_fpts != null ? `Sleeper projection\nLast season ${r.last_fpts.toFixed(1)}` : "No projection: last season's number"}>
                 <strong>{r.avg_fpts.toFixed(1)}</strong>

@@ -1,5 +1,6 @@
 @import "../styles.css";
-.ap { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100svh; }
+.ap { --ap-side: 252px; display: grid; grid-template-columns: var(--ap-side) minmax(0, 1fr); min-height: 100svh; }
+.ap .home { padding-left: var(--ap-side); }   /* centered beside the sidebar, not under it */
 .ap-side { position: sticky; top: 0; height: 100svh; z-index: 26; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 22px; }.ap-side::before { content: ""; position: absolute; inset: 10px; border-radius: 4px; background: var(--panel); border: 1px solid var(--border-inner);
   box-shadow: var(--shadow); backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); z-index: -1; }
 .ap-side > * { position: relative; }
@@ -41,7 +42,6 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .season-tools-x { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(420px, 40%); flex: none; }
 .season-tools-x .season-search { flex: 1; min-width: 0; }
 .season-tools-x .season-search :is(.search-wrap, input) { width: 100%; min-width: 0; }
-.season-tools-x .season-search input { border-radius: 4px; padding-left: 36px; }
 .season-tools-x .season-search .dropdown { width: 100%; min-width: 0; max-height: min(420px, 60svh); }
 .season-tools-x .icon-btn { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; font-size: var(--fs-lg); }
 
@@ -148,10 +148,10 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap-pair { grid-template-columns: minmax(0, 1fr); max-height: none; }
   .ap-fill { min-height: 80svh; }
 }
-@media (max-width: 1199px) { .ap { grid-template-columns: 76px minmax(0, 1fr); } .ap-brand-text { display: none; } .ap .ap-nav button { font-size: 0; } .ap .ap-nav button { justify-content: center; padding: 6px; gap: 0; } .ap .ap-brand { justify-content: center; margin: 10px 4px 12px; padding: 4px; } .ap-nav { padding: 0 4px; } .ap-health { font-size: 0; margin: 0 10px; } }
+@media (max-width: 1199px) { .ap { --ap-side: 76px; } .ap-brand-text { display: none; } .ap .ap-nav button { font-size: 0; } .ap .ap-nav button { justify-content: center; padding: 6px; gap: 0; } .ap .ap-brand { justify-content: center; margin: 10px 4px 12px; padding: 4px; } .ap-nav { padding: 0 4px; } .ap-health { font-size: 0; margin: 0 10px; } }
 /* Phone: the sidebar becomes a fixed top bar of icons (logo, tabs, settings), evenly spread. */
 @media (max-width: 699px) {
-  .ap { grid-template-columns: minmax(0, 1fr); }
+  .ap { --ap-side: 0px; grid-template-columns: minmax(0, 1fr); }
   .ap-side { position: fixed; inset: 0 0 auto 0; height: calc(60px + env(safe-area-inset-top)); flex-direction: row; align-items: center; justify-content: space-around;
     gap: 0; padding: env(safe-area-inset-top) 10px 0; }
   .ap-side::before { inset: calc(env(safe-area-inset-top) + 4px) 6px 4px; border-radius: 4px; }
@@ -304,6 +304,9 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .notify-lead { width: 52px; padding: 1px 6px; margin: 0 2px; font-size: var(--fs-xs); }
 /* Admin: who's on the site, and the Telegram message form. */
 .ap-online { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+:root[data-theme] .ap-copy { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: inherit; overflow-wrap: inherit; }
+:root[data-theme] .ap-copy:hover { text-decoration: underline; } :root[data-theme] .ap-copy:active { transform: none; }
+.ap-copy .icon { margin-left: 4px; color: var(--ok); opacity: 0; } .ap-copy.done .icon { opacity: 1; }   /* its room is kept, so nothing moves */
 .ap-ip { display: block; font-variant-numeric: tabular-nums; }
 .ap-admin-send { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
 .ap-admin-send textarea { width: 100%; resize: vertical; font: inherit; }

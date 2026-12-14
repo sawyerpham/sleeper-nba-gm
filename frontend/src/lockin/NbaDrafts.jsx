@@ -5,10 +5,10 @@ import Icon from "../core/Icon.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import StatTable, { useSort } from "../core/StatTable.jsx";
-import TeamLink, { TeamTag, teamLogo } from "../core/TeamLink.jsx";
+import { AbbrTag, TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
 import { TeamHeadshot, TeamName } from "./SeasonPage.jsx";
-import TagBar, { useTags } from "./TagBar.jsx";
+import TagBar, { Picker, useTags } from "./TagBar.jsx";
 
 /** Today's code for a team (the NBA's old lists say PHL, SAN); undefined when it has since moved or changed its name, so no logo or card. */
 const codeNow = (abbr, name) => TEAMS.find((t) => t.name === name || t.abbr === abbr)?.abbr;
@@ -88,15 +88,10 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
     <div data-testid="nba-drafts">
       <TagBar filter={filter} searches="Search players or colleges, Enter to tag" label={tagLabel}
         pickers={[["pos", "Position", POS], ["team", "Team", uniq(all.flatMap(teamsOf))], ["from", "From", uniq(all.map((p) => p.school))],
-          ...(conferences.length ? [["conf", "College conference", [{ head: "Division I", group: divisionOne }, ...divisionOne, ...conferences.filter((c) => c === "other")]]] : []), owners.pick]} />
-      {years.length > 0 && (
-        <div className="log-head">
-          <select className="log-season" value={year || years[0]} onChange={(e) => setYear(e.target.value)} aria-label="Draft class" data-testid="draft-year">
-            {years.map((y) => <option key={y} value={y}>{y} draft</option>)}
-          </select>
-          {note && <span className="small muted">{note}</span>}
-        </div>
-      )}
+          ...(conferences.length ? [["conf", "College conference", [{ head: "Division I", group: divisionOne }, ...divisionOne, ...conferences.filter((c) => c === "other")]]] : []), owners.pick]}>
+        <Picker single title={years.length ? `${year || years[0]} draft` : "Draft"} values={years.map(String)} label={(y) => `${y} draft`} has={(y) => y === String(year || years[0])} toggle={setYear} testid="draft-year" />
+      </TagBar>
+      {years.length > 0 && note && <div className="log-head small muted">{note}</div>}
       {!d ? <Skeleton kind="log" label="Loading the draft" /> : d.error ? <div className="warn-text">{d.error}</div> : (
         <div className="players-scroll">
           <StatTable className="wv-table nd-table">
@@ -112,7 +107,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
                   <tr className={p.card ? "clickable" : ""} onClick={p.card ? () => openPid(p.player_id) : undefined}>
                     <td className="num"><strong>{p.pick}</strong></td>
                     <td><div className="wv-player"><TeamHeadshot src={`https://cdn.nba.com/headshots/nba/latest/260x190/${p.player_id}.png`} name={p.name} team={p.team_now} size={58} />
-                      <div><strong>{p.name}</strong><div className="small muted"><TeamLink abbr={p.team_now} /> <PosList list={p.pos} /></div></div></div></td>
+                      <div><strong>{p.name}</strong><div className="small muted">{p.team_now && <AbbrTag abbr={p.team_now} link />} <PosList list={p.pos} /></div></div></div></td>
                     <td className="nd-by">{p.first_team
                       ? <span className="nd-move"><Tag abbr={p.team} name={p.team_name} /><Icon name="arrow-right" size={20} label="traded, first played for" /><Tag abbr={p.first_team} /></span>
                       : <Tag abbr={p.team} name={p.team_name} />}</td>

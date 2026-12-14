@@ -4,8 +4,9 @@ import SearchInput from "../core/SearchInput.jsx";
 
 /** A dropdown of tag choices that stays open while you tick them (a native select closes on every pick); a ticked row has
  *  a check and a highlight, and a tap unticks it. Closes on a click outside or Escape. A {head, group} entry in `values`
- *  is a section title whose checkbox ticks or unticks every value in `group` (a dash when only some are). */
-function Picker({ title, values, label, has, toggle, setAll, testid }) {
+ *  is a section title whose checkbox ticks or unticks every value in `group` (a dash when only some are). `single`: exactly one
+ *  value is on (the title says which), and picking one closes the menu. */
+export function Picker({ title, values, label, has, toggle, setAll, single, testid }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -16,14 +17,14 @@ function Picker({ title, values, label, has, toggle, setAll, testid }) {
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const n = values.filter((v) => typeof v === "string" && has(v)).length;
+  const n = single ? 0 : values.filter((v) => typeof v === "string" && has(v)).length;
   return (
     <div className="pl-pick" ref={box}>
       <button type="button" className={`pl-pick-btn ${n ? "on" : ""}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testid}>
         {title}{n > 0 && <span className="pl-pick-n">{n}</span>}<Icon name="chevron-down" />
       </button>
       {open && (
-        <ul className="pl-menu" role="listbox" aria-multiselectable="true" aria-label={title}>
+        <ul className="pl-menu" role="listbox" aria-multiselectable={!single} aria-label={title}>
           {values.map((v) => {
             if (v.head) {
               const on = v.group.filter(has).length, all = on === v.group.length;
@@ -37,7 +38,7 @@ function Picker({ title, values, label, has, toggle, setAll, testid }) {
             }
             return (
               <li key={v}>
-                <button type="button" role="option" aria-selected={has(v)} className={has(v) ? "on" : ""} onClick={() => toggle(v)}>
+                <button type="button" role="option" aria-selected={has(v)} className={has(v) ? "on" : ""} onClick={() => { toggle(v); if (single) setOpen(false); }}>
                   <span className="pl-check">{has(v) && <Icon name="check" />}</span>{label(v)}
                 </button>
               </li>
@@ -61,8 +62,9 @@ export function useTags(kinds) {
 }
 
 /** A search bar (Enter keeps the text as a tag), a menu per tag kind and the chosen tags, each removed by a tap. filter: from useTags; searches: what the search looks through, read out by screen readers;
- *  pickers: [kind, title, values]; label: ({kind, value}) => what a tag shows. */
-export default function TagBar({ filter, searches, pickers, label }) {
+ *  pickers: [kind, title, values]; label: ({kind, value}) => what a tag shows;
+ *  children: shown before the menus. */
+export default function TagBar({ filter, searches, pickers, label, children }) {
   const { q, setQ, tags, setTags, grouped } = filter;
   const has = (kind, value) => tags.some((t) => t.kind === kind && t.value === value);
   const add = (kind, value) => { if (!has(kind, value)) setTags([...tags, { kind, value }]); };
@@ -70,6 +72,7 @@ export default function TagBar({ filter, searches, pickers, label }) {
     <div className="wv-head players-filters">
       <SearchInput value={q} onChange={setQ} aria-label={searches}
         onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { add("name", q.trim()); setQ(""); } }} data-testid="players-search" />
+      {children}
       {pickers.map(([kind, title, values]) => (
         <Picker key={kind} title={title} values={values} label={(value) => label({ kind, value })} has={(v) => has(kind, v)} testid={`players-add-${kind}`}
           toggle={(v) => (has(kind, v) ? setTags(tags.filter((t) => !(t.kind === kind && t.value === v))) : add(kind, v))}

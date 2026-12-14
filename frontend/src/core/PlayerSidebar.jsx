@@ -4,7 +4,7 @@ import { PosList, PosTag, posClass, tierHue } from "./Pos.jsx";
 import { api, getKeep, peek, qs } from "../api.js";
 import { CallBadge, Term, TERMS } from "./Terms.jsx";
 import Headshot from "./Headshot.jsx";
-import TeamLink, { TeamTag } from "./TeamLink.jsx";
+import TeamLink, { AbbrTag, TeamTag } from "./TeamLink.jsx";
 import { ordinal } from "../draft/SpendingGuide.jsx";
 import { SeasonCareer, SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile.jsx";
 import Facts from "./Facts.jsx";
@@ -70,7 +70,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
       <div className="sec profile-top">
       <h3>
         <Headshot sleeperId={rec_.sleeper_id} name={rec_.full_name} size={96} large />
-        {rec_.full_name} <span className="muted">{rec_.fantasy?.number != null && `#${rec_.fantasy.number} `}{rec_.team_abbr ? <TeamTag abbr={rec_.team_abbr} /> : "FA"}</span>
+        {rec_.full_name} <span className="muted">{rec_.fantasy?.number != null && `#${rec_.fantasy.number} `}{rec_.team_abbr ? <TeamTag abbr={rec_.team_abbr} boxed /> : <AbbrTag />}</span>
         <span className="profile-tags">
           <span>{ov.eligibility.length ? <PosList list={ov.eligibility} /> : "no position"}</span>
           {season && data.team?.role && (

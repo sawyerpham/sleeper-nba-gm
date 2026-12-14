@@ -4,12 +4,16 @@ export const TeamLinkContext = createContext(null);
 
 export const teamLogo = (abbr) => `https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`;
 
-export function TeamTag({ abbr }) {
+/** A team's short code as a small tag, for beside a player's name ("FA" without a team). `link`: it opens the team card; leave it off inside a button or a search result. */
+export const AbbrTag = ({ abbr, link }) => <span className="abbr-tag">{abbr ? (link ? <TeamLink abbr={abbr} /> : abbr) : "FA"}</span>;
+
+/** A team's logo and short code; `boxed` shows the code as a tag. */
+export function TeamTag({ abbr, boxed }) {
   if (!abbr) return null;
   return (
     <span className="team-tag">
       <TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /></TeamLink>
-      <TeamLink abbr={abbr} />
+      {boxed ? <AbbrTag abbr={abbr} link /> : <TeamLink abbr={abbr} />}
     </span>
   );
 }
