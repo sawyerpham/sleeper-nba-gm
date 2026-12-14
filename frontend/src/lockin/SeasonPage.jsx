@@ -238,7 +238,7 @@ export const lockableOf = (p) => {
 };
 export const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 
-function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck, day, lane, cols, team, onOpen, onLock }) {
+function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck, hurt, day, lane, cols, team, onOpen, onLock }) {
   const graph = useNarrow();
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
@@ -247,7 +247,9 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck
         const dead = lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
         const upcoming = g.state === "pre" && !played && !dead;
         // He plays that day but no swap can get him off the bench, so the game can't be locked: a dashed grey outline instead of the blue one.
-        const sits = stuck && upcoming && (g.date === day || g.date === today);
+        // His Out tag is about today's game (and any other Sleeper projects nothing for): greyed out, whatever slot he's in.
+        const out = hurt && upcoming && (g.date === today || g.proj == null);
+        const sits = !out && stuck && upcoming && (g.date === day || g.date === today);
         const toggle = !onLock ? null : lockDate === g.date ? "" : !lockDate && g.state === "post" && played && !benched ? g.date : null;
         const lockClick = (e) => { e.stopPropagation(); onLock(toggle); };
         const exp = live && g.pace != null ? g.pace : g.proj;
@@ -257,13 +259,13 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : sits ? `can't be locked: ${stuck}` : dead && !toggle && "can't be locked",
+          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && !toggle && "can't be locked",
           toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked" : "padlock: lock"),
         ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
-            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
+            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (out || sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
             {cols && <img className="gch-bg" src={teamLogo(g.opp)} alt="" />}
             <span className="gch-day">{live ? shortQuarter(g.detail) : cols ? `${g.home ? "vs" : "@"} ${g.opp}` : dayName(g.date)} <span className="gch-time">{live ? "LIVE"
@@ -372,7 +374,7 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, set
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={!starter} stuck={stuck} lane={lane} cols={cols}
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane} cols={cols}
           onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null}
           onLock={setLock ? (date) => setLock(r.sid, date) : null} />
       </div>
@@ -486,7 +488,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
   const tracks = [...Array(L.lines.length).fill(rowT), ...(nBench ? [`${SPACER}px`, ...Array(nBench).fill(rowT)] : []),
     ...(irRows ? [`${SPACER}px`, ...Array(irRows).fill(rowT)] : [])];
   const minH = allRows * ROW_MIN + (tracks.length - allRows) * SPACER + (tracks.length - 1) * 5;
-  const stuck = (r, rows) => (r?.slot === "IR" ? "he's on IR" : r?.slot === "BN" && !canStart(r, rows, data.roster_positions) ? "every slot he fits is locked" : "");
+  const stuck = (r, rows) => (r && !canStart(r, rows, data.roster_positions) ? "every slot he fits is locked" : "");
   const row = (l, r, key, slot, first, gr) => (
     <React.Fragment key={key}>
       <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} setLock={setLock} mine={isMine} stuck={stuck(l?.r, me.rows)} side="left" day={seg?.date} lane={xs} cols={cols} /></div>
