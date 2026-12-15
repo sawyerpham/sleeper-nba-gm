@@ -37,6 +37,7 @@ chance of winning the matchup. A 12-team league uses it every week, and it pushe
   games each would play once a claim lands.
 - News: notes for your players, your league and free agents, with a teams report ranking NBA teams by starters hurt.
 - Telegram pushes: each GTD / OUT / swap / lock call once at its alarm time, and the lineup moves due before a tip.
+- iPhone Home Screen widget: the matchup score, win chance and current calls, read from a private link you can turn off.
 - Your way to look at it: a table view with one column per game day, a timeline view spaced by tip time, light and
   dark mode, and a phone layout.
 
@@ -188,7 +189,10 @@ formula, inputs and an example request, and `POST /api/calculations/<id>` runs i
 lock or wait, live finish estimate, game swing, lineup seating, fantasy points). The code is in
 `backend/app/calculations.py`; `docs/calculations.tex` writes the formulas out.
 
-## Phone widget link
+## iPhone widget
+
+The widget shows the week's matchup score, win chance and calls on the Home Screen. It is displayed through the Claude
+iOS app's widget, not a native app of this project's own; the backend supplies the data.
 
 Settings > Phone widget makes a private link, `GET /api/widget/<secret>`, that returns a league's Today calls and
 matchup (win chance, both scores and expected FP, the calls in plain text, lineup moves) as a small JSON for a Home
