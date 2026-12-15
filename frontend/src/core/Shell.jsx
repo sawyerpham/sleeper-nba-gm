@@ -4,6 +4,7 @@ import useBackClose from "./useBackClose.js";
 import { api } from "../api.js";
 import LeaguePage from "./LeaguePage.jsx";
 import NotifyPage from "./NotifyPage.jsx";
+import WidgetLink from "./WidgetLink.jsx";
 import Icon from "./Icon.jsx";
 import { signOut } from "./Auth.jsx";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
@@ -128,6 +129,9 @@ export function SettingsModal({ app, user }) {
       </div>
       {user.telegram && <div className="panel section-card" data-testid="section-notify"><h2>Notifications</h2>
         <NotifyPage />
+      </div>}
+      {!user.demo && app.leagueId && <div className="panel section-card" data-testid="section-widget"><h2>Phone widget</h2>
+        <WidgetLink leagueId={app.leagueId} />
       </div>}
       {!user.demo && <div className="panel section-card" data-testid="section-league"><h2>League</h2>
         <LeaguePage leagueId={app.leagueId} setLeagueId={app.setLeagueId} />

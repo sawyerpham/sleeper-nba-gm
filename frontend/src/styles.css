@@ -824,8 +824,8 @@ header.top .meta { font-size: var(--fs-md); color: var(--muted); display: flex; 
 .sec { padding: 10px 12px; margin-top: 10px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--border); }
 .tp-head.sec { margin: 8px 0 10px; }
 .tp-title { flex: 1; min-width: 0; }
-.tp-places { flex: 0 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-top: 10px; }
-.tp-places > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tp-places { flex: 0 0 calc(100% + 24px); margin: 0 -12px -10px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--border); }
+.tp-places > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-block: 12px; } .tp-places > div + div { border-left: 1px solid var(--border); }
 .tp-places strong { font-size: var(--fs-xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .tp-places .conf { margin: 0; }
 .tp-places span:not(.conf) { color: var(--muted); font-size: var(--fs-xs); }
@@ -1280,3 +1280,4 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
   table.wv-table.nd-table.stack tbody tr:not(.log-break) { grid-template-columns: var(--nd-level) repeat(5, minmax(0, 1fr)); }
   :root[data-theme] .ap table.nd-table.stack tbody td.nd-level { grid-row: span 2; justify-content: flex-start; padding-top: 9px; }
 }
+.widget-link { overflow-wrap: anywhere; } .widget-link .row { margin-top: 8px; }   /* the private link is one long word: it wraps instead of scrolling sideways */

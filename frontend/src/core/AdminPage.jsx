@@ -2,19 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import DataPage from "./DataPage.jsx";
+import Copy from "./Copy.jsx";
 import Icon from "./Icon.jsx";
 import { Err, Num, Swap, shake } from "./motion.jsx";
 import SearchInput from "./SearchInput.jsx";
 
 const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
-
-/** Text that copies itself when clicked, then shows a check for a moment; it shakes if the browser refuses. */
-function Copy({ text }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => { if (!done) return undefined; const t = setTimeout(() => setDone(false), 1500); return () => clearTimeout(t); }, [done]);
-  const copy = async (e) => { const el = e.currentTarget; try { await navigator.clipboard.writeText(text); setDone(true); } catch { shake(el); } };
-  return <button type="button" className={`ap-copy ${done ? "done" : ""}`} onClick={copy} title="Click to copy">{text}<Icon name="check" /><span className="sr-only" role="status">{done && "Copied"}</span></button>;
-}
 
 /** The Telegram bot every alert goes out from: which one, and a field to switch or remove it. Switching unlinks every
  *  chat, because a different bot can't message people who never pressed Start in it. */

@@ -162,7 +162,7 @@ about 0.03 from sample noise alone), and real margins still run wider than the p
 
 ## Testing and CI
 
-- 437 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
+- 441 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
   the engine, the API, reconciliation, scoring, the week plan and the Telegram watcher.
 - `frontend/src/lockin/swaps.check.mjs` replays every lineup swap the UI can propose and asserts each step is legal.
 - `frontend/src/colors.check.mjs` fails if a color is written anywhere but `frontend/src/colors.js`.
@@ -187,6 +187,13 @@ The math behind the app is also a small public JSON API: `GET /api/calculations`
 formula, inputs and an example request, and `POST /api/calculations/<id>` runs it on your own numbers (win chance,
 lock or wait, live finish estimate, game swing, lineup seating, fantasy points). The code is in
 `backend/app/calculations.py`; `docs/calculations.tex` writes the formulas out.
+
+## Phone widget link
+
+Settings > Phone widget makes a private link, `GET /api/widget/<secret>`, that returns a league's Today calls and
+matchup (win chance, both scores and expected FP, the calls in plain text, lineup moves) as a small JSON for a Home
+Screen widget, with no sign-in. Only the link's hash is stored, a new link stops the old one, Turn off ends it, and the
+access log shows `/api/widget/...` in place of the secret. The code is in `backend/app/widget.py`.
 
 ## Repository layout
 

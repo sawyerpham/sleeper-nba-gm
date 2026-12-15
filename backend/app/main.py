@@ -24,7 +24,7 @@ from nba_fantasy_shared.providers.nba_api_provider import NbaApiProvider
 from nba_fantasy_shared.providers.sleeper_provider import SleeperProvider
 from nba_fantasy_shared.storage import JsonStore
 
-from . import ai, auth, calculations, config, notify, warm
+from . import ai, auth, calculations, config, notify, warm, widget
 from .core.api import data, leagues, players
 from .core.api.leagues import upgrade_leagues
 from .core.engine.draft_state import DraftError
@@ -85,7 +85,7 @@ class AppFiles(StaticFiles):
 
 def create_app(state: AppState | None = None) -> FastAPI:
     """Build the FastAPI app: the CSRF guard and security headers, the auth and admin routers, the data (admin only) / players / leagues /
-    draft / season / notify routers under /api behind sign-in (and league ownership, auth.current_user), the public calculators, a health check, error handlers (draft errors 400, unknown league 404, pull already running 409), and the built frontend at / when STATIC_DIR exists."""
+    draft / season / notify / widget routers under /api behind sign-in (and league ownership, auth.current_user), the public calculators and widget link, a health check, error handlers (draft errors 400, unknown league 404, pull already running 409), and the built frontend at / when STATIC_DIR exists."""
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         """Create the real application state on startup when none was injected (tests inject one)."""
@@ -142,7 +142,10 @@ def create_app(state: AppState | None = None) -> FastAPI:
     app.include_router(draft.router, prefix="/api", dependencies=signed_in)
     app.include_router(season.router, prefix="/api", dependencies=signed_in)
     app.include_router(notify.router, prefix="/api", dependencies=telegram)
+    app.include_router(widget.router, prefix="/api", dependencies=signed_in)
+    app.include_router(widget.public, prefix="/api")
     app.include_router(calculations.router, prefix="/api")
+    logging.getLogger("uvicorn.access").addFilter(widget.HideLinks())
 
     @app.get("/api/health")
     def health() -> dict:

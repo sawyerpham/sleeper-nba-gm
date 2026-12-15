@@ -102,6 +102,8 @@ class Accounts:
                     self._db.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
             if "text" not in {r[1] for r in self._db.execute("PRAGMA table_info(events)")}:
                 self._db.execute("ALTER TABLE events ADD COLUMN text TEXT")
+            if "league_id" not in {r[1] for r in self._db.execute("PRAGMA table_info(tokens)")}:
+                self._db.execute("ALTER TABLE tokens ADD COLUMN league_id TEXT")
 
     def _q(self, sql: str, *args) -> list[sqlite3.Row]:
         """Run one statement and return its rows."""
@@ -330,6 +332,32 @@ class Accounts:
         n = self._one("SELECT COUNT(*) FROM users WHERE tg_chat_id IS NOT NULL")
         self._q("UPDATE users SET tg_chat_id = NULL, tg_name = NULL")
         return int(n or 0)
+
+    # --- phone widget links ---
+
+    def widget_link(self, user_id: int, league_id: str) -> str:
+        """A new private widget link secret for one of the user's leagues; the old one, if any, stops working. Kept until
+        turned off (or the account is deleted)."""
+        self.widget_off(user_id, league_id)
+        secret = secrets.token_urlsafe(32)
+        self._q("INSERT INTO tokens (hash, kind, user_id, league_id, expires) VALUES (?, 'widget', ?, ?, ?)",
+                _hash(secret), user_id, league_id, float("inf"))
+        return secret
+
+    def widget_off(self, user_id: int, league_id: str) -> None:
+        """Turn off the user's widget link for a league."""
+        self._q("DELETE FROM tokens WHERE kind = 'widget' AND user_id = ? AND league_id = ?", user_id, league_id)
+
+    def widget_on(self, user_id: int, league_id: str) -> bool:
+        """Whether the user has a widget link for a league."""
+        return self._one("SELECT 1 FROM tokens WHERE kind = 'widget' AND user_id = ? AND league_id = ?", user_id, league_id) is not None
+
+    def widget_for(self, secret: str) -> tuple[int, str] | None:
+        """(user id, league id) of a widget link secret, or None; a league the user no longer owns counts as none."""
+        rows = self._q("SELECT user_id, league_id FROM tokens WHERE kind = 'widget' AND hash = ?", _hash(secret or ""))
+        if not rows or self.owner(rows[0]["league_id"]) != rows[0]["user_id"]:
+            return None
+        return rows[0]["user_id"], rows[0]["league_id"]
 
     # --- server settings (admin) ---
 
