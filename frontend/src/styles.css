@@ -635,7 +635,7 @@ table.depth-grid { width: 100%; margin-top: 8px; }
 /* A game log shades whole weeks, so it drops the every-other-row stripe. */
 .sp-log td { background: none; }
 .tp-game.wk-alt, .sp-log tr.wk-alt td { background: color-mix(in srgb, var(--muted) 10%, transparent); }
-.tp-game.is-today, .sp-log tr.is-today td { background: var(--primary-soft); } .tp-result { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700; }
+.tp-game.is-today, .sp-log tr.is-today td { background: var(--primary-soft); } .tp-result { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700; } .tp-live { grid-column: 5 / -1; }
 .tp-stats-wrap { margin-top: 0; overflow: auto hidden; cursor: grab; user-select: none; }
 .tp-stats-wrap.dragging { cursor: grabbing; }
 .news-scroll { overflow-y: auto; cursor: grab; user-select: none; }

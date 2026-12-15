@@ -65,13 +65,13 @@ export function TeamName({ t, cls = "", size = 24, record = true, rank = true, m
 
 const TEAM_TABS = [["roster", "Roster"], ["schedule", "Schedule"], ["stats", "Stats"], ["news", "News"]];
 const shortName = (n) => { const [first, ...rest] = (n || "").split(" "); return rest.length ? `${first[0]}. ${rest.join(" ")}` : n; };
-export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
+export function TeamPanel({ abbr, leagueId, refreshKey, onOpenPid, onClose }) {
   const teamUrl = `/leagues/${leagueId}/season/team` + qs({ abbr });
   const [t, setT] = useState(() => peek(teamUrl));
   const [error, setError] = useState("");
   const [tab, setTab] = useState("roster");
   const [news, setNews] = useState(null);
-  useEffect(() => { getKeep(teamUrl).then(setT).catch((e) => setError(e.message)); }, [leagueId, abbr]);
+  useEffect(() => { getKeep(teamUrl).then(setT).catch((e) => setError(e.message)); }, [leagueId, abbr, refreshKey]);
   useEffect(() => {
     if (tab === "news" && !news) api.get(`/leagues/${leagueId}/season/team/news` + qs({ abbr })).then((x) => setNews(x.news)).catch(() => setNews([]));
   }, [tab, news, leagueId, abbr]);
@@ -91,6 +91,7 @@ export function TeamPanel({ abbr, leagueId, onOpenPid, onClose }) {
               <TeamLink abbr={g.opp}><img src={teamLogo(g.opp)} alt="" width={22} height={22} /></TeamLink>
               <TeamLink abbr={g.opp}>{t.names[g.opp] || g.opp}</TeamLink>
               {g.result && <><strong className={`tp-wl ${g.result === "W" ? "tp-w" : "warn-text"}`}>{g.result}</strong><span className="tp-result">{g.pts}-{g.opp_pts}</span></>}
+              {g.status === "in_game" && g.pts != null && <span className="tp-result tp-live" data-testid="team-live-score"><small className="gp-live">LIVE</small> <Num>{g.pts}</Num>-<Num>{g.opp_pts}</Num></span>}
             </div>
           ))}</DragScroll>
         )}

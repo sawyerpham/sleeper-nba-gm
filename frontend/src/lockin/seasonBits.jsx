@@ -11,9 +11,10 @@ import { slateDate } from "./slate.js";
 export function CurrentCard({ s, leagueId }) {
   const c = s.cur;
   if (!c) return null;
-  if (c.pid) return <PlayerSidebar leagueId={leagueId} playerId={c.pid} season view={c.view} onView={s.setView} onSelectPlayer={s.openPid} refreshKey={s.tick} onClose={s.close} onOpenGame={s.openGame} onOpenMatchup={s.openMatchup} />;
+  const beat = `${s.tick}|${s.data?.now}`;   // moves with every week reload: an open card refreshes live, like the game card
+  if (c.pid) return <PlayerSidebar leagueId={leagueId} playerId={c.pid} season view={c.view} onView={s.setView} onSelectPlayer={s.openPid} refreshKey={beat} onClose={s.close} onOpenGame={s.openGame} onOpenMatchup={s.openMatchup} />;
   if (c.game) return <GamePanel key={c.game.game.event || `${c.game.game.date}-${c.game.team}`} sel={c.game} data={s.data} leagueId={leagueId} onOpenPid={s.openPid} onClose={s.close} />;
-  return <TeamPanel key={c.team} abbr={c.team} leagueId={leagueId} onOpenPid={s.openPid} onClose={s.close} />;
+  return <TeamPanel key={c.team} abbr={c.team} leagueId={leagueId} refreshKey={beat} onOpenPid={s.openPid} onClose={s.close} />;
 }
 
 export function CardNav({ s }) {

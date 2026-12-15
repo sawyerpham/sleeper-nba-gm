@@ -546,6 +546,23 @@ def test_team_card_schedule_stats_and_injury_report(fixture_world):
     assert (rep[2]["out"], rep[2]["q"], rep[2]["starters_out"]) == (1, 1, 0) and rep[1]["players"][0]["name"] == "E"
 
 
+def test_a_final_counts_at_once_and_a_live_game_shows_its_score(monkeypatch):
+    """Sleeper's schedule is hours old: ESPN's live and final games of today are laid over it, a postponed (0-0) one isn't."""
+    from app.lockin import service
+
+    game = lambda home, away, day="2026-12-14": {"date": day, "week": 9, "status": "pre_game", "game_id": home, "home": {"team": home}, "away": {"team": away}}
+    sched = [game("DEN", "LAL"), game("MEM", "UTA"), game("BOS", "NYK"), game("DEN", "PHX", "2026-12-20")]
+    side = lambda opp, state, us, them: {"opp": opp, "state": state, "score": us, "opp_score": them}
+    monkeypatch.setattr(service, "today_ct", lambda *_: date(2026, 12, 14))
+    monkeypatch.setattr(service, "espn_day_safe", lambda fetch, day, today: {
+        "DEN": side("LAL", "in", "61", "58"), "MEM": side("UTA", "post", "110", "120"), "BOS": side("NYK", "post", "0", "0")})
+    got = service.season_schedule(lambda url, ttl: sched, "2026")
+    assert [g["status"] for g in got] == ["in_game", "complete", "pre_game", "pre_game"]
+    den, mem = service.team_schedule(got, "DEN")[0], service.team_schedule(got, "MEM")[0]
+    assert (den["pts"], den["opp_pts"], den["result"]) == (61, 58, None) and (mem["pts"], mem["result"]) == (110, "L")
+    assert sched[0]["status"] == "pre_game"   # the cached answer is never changed
+
+
 def test_ir_only_for_foreseeable_long_absences():
     """Sleeper IR status or a structural-injury note qualifies; illness, bruise, strain, spasms, healthy don't."""
     assert ir_worthy("out_long_term", None) and ir_worthy("out_season", "")
@@ -796,7 +813,7 @@ def test_players_tab_lists_who_has_whom_with_season_averages(fixture_world):
     s.players[JOKIC] = s.players[JOKIC].model_copy(update={"sleeper_id": "999", "team_abbr": "DEN"})
     s.players[other] = s.players[other].model_copy(update={"sleeper_id": "888", "team_abbr": "LAL"})
     box = {"pts": 20, "reb": 10, "sp": 1800}
-    canned = {"schedule/nba/regular/2026": [{"game_id": "g1", "week": 1, "status": "complete"}],
+    canned = {"schedule/nba/regular/2026": [{"game_id": "g1", "date": "2026-10-20", "week": 1, "status": "complete", "home": {"team": "LAL"}, "away": {"team": "DEN"}}],
               "stats/nba/2026/1": [{"player_id": "888", "game_id": "g1", "stats": box}]}
     fetch = lambda url, ttl: next((v for k, v in canned.items() if k in url), None)
     view = {"week": 1, "teams": [{"roster_id": 4, "players": ["999"]}], "injury_tags": {"999": "Out"}, "players": {}}

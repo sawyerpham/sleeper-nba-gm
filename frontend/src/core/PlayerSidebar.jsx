@@ -43,7 +43,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
       season ? null : opt(api.get(`/leagues/${leagueId}/fit/${playerId}`)),
       live && !season ? opt(api.get(`/leagues/${leagueId}/recommend/${playerId}`)) : null,
       live && !season ? opt(api.get(`/leagues/${leagueId}/spending` + qs({ player_id: playerId })).then((g) => g.focus)) : null,
-      season ? opt(getKeep(seasonUrl)) : null,
+      season ? getKeep(seasonUrl).catch(() => peek(seasonUrl)) : null, // a live refresh that fails keeps what is shown
     ]).then(([d, f, r, sp, se]) => {
       if (ticket !== latest.current) return;
       setData(d); setFit(f); setRec(r); setSpend(sp); setSea(se); setError("");

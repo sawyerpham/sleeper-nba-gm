@@ -352,8 +352,7 @@ SLEEPER_STATE = {"pre_game": "pre", "complete": "post"}
 
 def sleeper_day(schedule: list[dict], day: str) -> dict[str, dict]:
     """espn_day's shape from Sleeper's schedule, for when ESPN can't be read: state, score and record, without tip time,
-    clock or ESPN event id. Sleeper says pre_game / complete (seen 2026-12-02); any other status is taken as live.
-    ponytail: live status guessed, check a real in-game status and map it if it differs."""
+    clock or ESPN event id. Sleeper says pre_game / in_game / complete (seen 2026-12-14); any other status is taken as live."""
     out: dict[str, dict] = {}
     for g in schedule:
         if g["date"] != day:
@@ -365,6 +364,26 @@ def sleeper_day(schedule: list[dict], day: str) -> dict[str, dict]:
                                "opp": them["team"], "home": side == "home", "record": me.get("record"), "opp_record": them.get("record"),
                                "score": me.get("points") if state != "pre" else None, "opp_score": them.get("points") if state != "pre" else None,
                                "period": 0, "clock": 0.0}
+    return out
+
+
+def season_schedule(fetch: Fetch, year: str) -> list[dict]:
+    """Sleeper's season schedule with the games of yesterday and today it doesn't have as complete yet brought up to date
+    from ESPN's scoreboard: in_game or complete, with the score. Sleeper's own is DAY_TTL old, so a final would otherwise
+    reach averages, ranks and records hours late. A 0-0 game is left alone: ESPN calls a postponed one "post" too."""
+    schedule = fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
+    today = today_ct()
+    recent = {today.isoformat(), (today - timedelta(days=1)).isoformat()}
+    days = {d: espn_day_safe(fetch, d, today) or {} for d in {g["date"] for g in schedule if g["date"] in recent and g.get("status") != "complete"}}
+    out = []
+    for g in schedule:
+        e = days.get(g["date"], {}).get(g["home"]["team"])
+        if e and g.get("status") != "complete" and e["opp"] == g["away"]["team"] and e["state"] in ("in", "post"):
+            home, away = int(_num(e["score"])), int(_num(e["opp_score"]))
+            if home + away:
+                g = {**g, "status": "complete" if e["state"] == "post" else "in_game",
+                     "home": {**g["home"], "points": home}, "away": {**g["away"], "points": away}}
+        out.append(g)
     return out
 
 
@@ -564,7 +583,7 @@ def lead_stats(stats: dict, scoring) -> list[list]:
 def team_stat_rows(fetch: Fetch, year: str) -> tuple[list[dict], set[str], list[dict]]:
     """This season's per-game Sleeper rows (every week that has a finished game), the finished games' ids (what
     team_ranks reads) and the schedule they come from."""
-    schedule = fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
+    schedule = season_schedule(fetch, year)
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
     last = max((int(g["week"]) for g in schedule if g.get("status") == "complete"), default=0)
     rows = [e for w in range(1, last + 1)
@@ -1483,7 +1502,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
         for e in rows:
             if str(e.get("player_id")) == sid and (e.get("stats") or {}).get("sp"):
                 played[e["date"]] = e["stats"]
-    season_log, schedule = [], fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
+    season_log, schedule = [], season_schedule(fetch, year)
     for g in sorted(schedule, key=lambda g: g["date"]):
         side = "home" if g["home"]["team"] == team_abbr else "away" if g["away"]["team"] == team_abbr else None
         if not side:
@@ -1574,7 +1593,7 @@ def league_players(session, fetch: Fetch, view: dict) -> dict:
     """The Research tab: every player who has played this season or is on a roster, with who has him (roster id, None for a
     free agent), his age and his season per-game averages (season_averages) from Sleeper's box scores."""
     year, week = session.league.roster_season.split("-")[0], view["week"]
-    schedule = fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
+    schedule = season_schedule(fetch, year)
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
     rows = [e for w in range(1, week + 1) for e in week_stats(fetch, year, w, w == week)]
     owner = {sid: t["roster_id"] for t in view["teams"] for sid in t["players"]}
@@ -1654,7 +1673,7 @@ def best_by_position(ranked: list[tuple[str, list[str]]]) -> list[tuple[str, str
 def top_free_agents(session, fetch: Fetch, view: dict, week: int) -> list[dict]:
     """The best healthy free agent at each position by FP per game in `week` (view: the current week, for who is free)."""
     year = session.league.roster_season.split("-")[0]
-    done = {g.get("game_id") for g in fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or [] if g.get("status") == "complete"}
+    done = {g.get("game_id") for g in season_schedule(fetch, year) if g.get("status") == "complete"}
     rostered = {sid for t in view["teams"] for sid in t["players"]}
     tags = view.get("injury_tags", {})
     free = {r.sleeper_id: (pid, r) for pid, r in session.players.items()
@@ -1718,7 +1737,7 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
                           lg.waiver_days, lg.waiver_hour)
     lands = run.date().isoformat()
     year, week = session.league.roster_season.split("-")[0], view["week"]
-    schedule = fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []
+    schedule = season_schedule(fetch, year)
     after: dict[tuple[str, int], int] = {}
     for g in schedule:
         if g["date"] >= lands and int(g["week"]) in (week, week + 1):
