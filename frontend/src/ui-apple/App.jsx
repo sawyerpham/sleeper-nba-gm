@@ -196,7 +196,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
     const t = setInterval(() => {
       if (document.visibilityState !== "visible" || (seen += 1000) < SEEN_MS) return;
       clearInterval(t);
-      guesses.split(",").forEach((g) => s.setLock(...g.split(" "), true));
+      guesses.split(",").forEach((g) => s.setLock(...g.split(" "), "locked", true));
     }, 1000);
     return () => clearInterval(t);
   }, [guesses]);

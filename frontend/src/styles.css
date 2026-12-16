@@ -924,11 +924,20 @@ tr.log-break td { padding: 10px 0 6px; background: none; }
   background: var(--panel); border: 1.5px solid color-mix(in srgb, var(--ok) 70%, transparent); color: var(--ok); text-decoration: none; z-index: 2;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--ok) 45%, var(--shade)); }
 .gch-lockbtn.corner .gch-lock { margin: 0; width: 11px; height: 13px; color: inherit; }
-.gch-lockbtn.corner:hover { background: var(--ok); color: var(--panel); }
-.gch-lockbtn.corner.unlock { background: var(--ok); color: var(--panel); border-color: var(--ok); }
+.gch-lockbtn.corner.locked { background: var(--ok); color: var(--panel); border-color: var(--ok); }
+.gch-lockbtn.unlockable { color: var(--muted); } .gch-lockbtn.unlockable svg { stroke-width: 3.5; }
+.gch-lockbtn.corner.unlockable { border-color: color-mix(in srgb, var(--muted) 70%, transparent); box-shadow: 0 1px 3px color-mix(in srgb, var(--muted) 45%, var(--shade)); }
+/* Hovered: the badge opens into its three choices, right edge in place, over the games beside it. */
+.gch-lockmenu { --s: 30px; position: absolute; z-index: 3; top: calc(2px - var(--s) / 2 - 3px); right: -12px; display: flex; gap: 2px; padding: 3px; border-radius: var(--radius);
+  background: var(--panel-solid); box-shadow: 0 2px 10px color-mix(in srgb, var(--shade) 35%, transparent); }
+:root[data-theme] .gch-lockmenu .gch-lockbtn { display: grid; place-items: center; width: var(--s); height: var(--s); background: none; }
+:root[data-theme] .gch-lockmenu .gch-lockbtn:hover { background: var(--hover); }
+:root[data-theme] .gch-lockmenu .gch-lockbtn[aria-pressed="true"] { background: color-mix(in srgb, currentColor 18%, transparent); }
+.gch-lockmenu .gch-lock { margin: 0; width: 13px; height: 15px; color: inherit; }
+.game-chip:has(.gch-lockmenu) { z-index: 5; opacity: 1; }
+.mu-card.bench:has(.gch-lockmenu) { opacity: 1; }
 /* The padlock badge is small; an invisible ring around it makes a ~42px target that is easy to hit (bigger badge on touch screens). */
 .gch-lockbtn.corner::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
-.gch-lockbtn.corner.unlock:hover { background: var(--panel); color: var(--ok); }
 .gch-lockbtn.corner.watch { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: 0 1px 3px color-mix(in srgb, var(--primary) 45%, var(--shade)); }
 .gch-lockbtn.corner.watch:hover { filter: brightness(1.2); }
 .guide h4 { margin: 18px 0 8px; font-size: var(--fs-3xs); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
@@ -1107,6 +1116,7 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
 @media (hover: none), (max-width: 699px) {
   :is(.game-chip.graph, .game-chip) .gch-lockbtn.corner { width: 28px; height: 28px; top: -12px; right: -10px; border-width: 1px; }
   :is(.game-chip.graph, .game-chip) .gch-lockbtn.corner .gch-lock { width: 13px; height: 15px; }
+  .gch-lockmenu { --s: 40px; }
 }
 /* League tab: the weekly report (SeasonPage WeekReport). */
 .wr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }

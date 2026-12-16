@@ -70,6 +70,7 @@ class Game:
     clock: float = 0.0
     b2b: bool = False
     vet: bool = False
+    lockable: bool = True   # False: you marked it as a game that can't be locked
 
 
 @dataclass
@@ -304,7 +305,7 @@ def plan_week(players: list[PlanPlayer], slot_counts: dict[str, int], sit=frozen
         if p.locked is None and p.slot in starting and played:
             last = played[-1]
             later_started = any(g.started for g in p.games if g.date > last.date)
-            if not later_started:
+            if not later_started and last.lockable:
                 p.x, p.x_final = last.fp, not last.live
         p.w, p.w_var, p.w_zero = wait_moments(remaining, p.swing, p.injury) if p.locked is None else (0.0, 0.0, 0.0)
         p.value = p.locked if p.locked is not None else max(p.x or 0.0, p.w)

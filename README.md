@@ -23,6 +23,8 @@ chance of winning the matchup. A 12-team league uses it every week, and it pushe
   at any minute of the week, with ticks at the check-ins where a Sleeper visit is needed.
 - Lock or wait calls for every finished game, each with the win chance locked and the win chance left open. The app
   shows both numbers and never dictates.
+- Hover (or tap) the padlock on a finished game to mark it locked, unlocked, or one that can't be locked. Marks are saved
+  to your account, so they're the same in every browser, and the plan leaves out games that can't be locked.
 - Keep or swap calls while games are live: where a starter's game is headed versus the bench player tipping later.
 - Injury watch (GTD / OUT) with the backup to start, the week's lockable games ranked by win-probability added, and the
   opponent's remaining projection and banked points.

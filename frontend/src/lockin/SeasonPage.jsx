@@ -239,20 +239,47 @@ export const lockableOf = (p) => {
 };
 export const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 
-function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck, hurt, day, lane, cols, team, onOpen, onLock }) {
+const LOCK_MARKS = [["unlockable", "Can't be locked"], ["unlocked", "Unlocked"], ["locked", "Locked"]];
+const MarkIcon = ({ mark }) => (mark === "unlockable" ? <Icon name="x" className="gch-lock" /> : <LockIcon open={mark === "unlocked"} />);
+
+/** The padlock badge on a game: it shows what the game is, and opens into the three choices under the mouse (or on a tap or Enter). */
+function LockMenu({ mark, onPick }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (e.key ? e.key === "Escape" : !box.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", away);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
+  }, [open]);
+  const mouse = (on) => (e) => { if (e.pointerType === "mouse") setOpen(on); };   // a finger's "hover" would pick what opens under it
+  const pick = (m) => { setOpen(false); box.current.firstChild.focus(); onPick(m); };
+  return (
+    <span ref={box} className="gch-lockbox" onClick={(e) => e.stopPropagation()} onPointerEnter={mouse(true)} onPointerLeave={mouse(false)}>
+      <button className={`gch-lockbtn corner ${mark}`} onClick={() => setOpen(true)} aria-haspopup="true" aria-expanded={open}
+        aria-label={LOCK_MARKS.find(([m]) => m === mark)[1]} data-testid="lock-badge"><MarkIcon mark={mark} /></button>
+      {open && <span className="gch-lockmenu" role="group" aria-label="Lock">{LOCK_MARKS.map(([m, tip]) => (
+        <button key={m} className={`gch-lockbtn ${m}`} aria-pressed={m === mark} aria-label={tip} data-tip={tip} onClick={() => pick(m)} data-testid={`mark-${m}`}><MarkIcon mark={m} /></button>
+      ))}</span>}
+    </span>
+  );
+}
+
+function GameChips({ games, today, lockDate, lockGuess, unlockable, lockable, benched, stuck, hurt, day, lane, cols, team, onOpen, onLock }) {
   const graph = useNarrow();
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
         const played = g.fp != null, live = g.state === "in" || (played && g.state !== "post");
         const later = games.slice(i + 1).some((x) => x.state !== "pre" || x.fp != null);
-        const dead = lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
+        const marked = unlockable?.includes(g.date);
+        const dead = marked || lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
         const upcoming = g.state === "pre" && !played && !dead;
         // He plays that day but no swap can get him off the bench, so the game can't be locked: a dashed grey outline instead of the blue one.
         // His Out tag is about today's game (and any other Sleeper projects nothing for): greyed out, whatever slot he's in.
         const out = hurt && upcoming && (g.date === today || g.proj == null);
         const sits = !out && stuck && upcoming && (g.date === day || g.date === today);
-        const toggle = !onLock ? null : lockDate === g.date ? "" : !lockDate && g.state === "post" && played && !benched ? g.date : null;
-        const lockClick = (e) => { e.stopPropagation(); onLock(toggle); };
+        const mark = !onLock ? null : lockDate === g.date ? "locked" : marked ? "unlockable" : !lockDate && g.state === "post" && played && !benched ? "unlocked" : null;
         const exp = live && g.pace != null ? g.pace : g.proj;
         const tip = [
           graph && [timeOf(g.tip), played && `${fp(g.fp)} FP`, exp != null && `proj ${fp(exp)}`].filter(Boolean).join("\n"),
@@ -260,20 +287,18 @@ function GameChips({ games, today, lockDate, lockGuess, lockable, benched, stuck
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && !toggle && "can't be locked",
-          toggle === "" ? "padlock: unlock" : toggle && (dead ? "padlock: mark it locked" : "padlock: lock"),
+          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && mark !== "unlocked" && "can't be locked",
         ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
-            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (out || sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
+            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (out || sits || marked ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
             {cols && <img className="gch-bg" src={teamLogo(g.opp)} alt="" />}
             <span className="gch-day">{live ? shortQuarter(g.detail) : cols ? `${g.home ? "vs" : "@"} ${g.opp}` : dayName(g.date)} <span className="gch-time">{live ? "LIVE"
-              : lockDate === g.date && toggle !== "" ? <LockIcon />  
+              : lockDate === g.date && !mark ? <LockIcon />  
               : played ? "final" : timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a")}</span></span>
-            {toggle && <button className="gch-lockbtn corner" onClick={lockClick} aria-label="Lock" data-testid="lock-game"><LockIcon open /></button>}
-            {toggle === "" && <button className="gch-lockbtn corner unlock" onClick={lockClick} aria-label="Unlock" data-testid="unlock-game"><LockIcon /></button>}
+            {mark && <LockMenu mark={mark} onPick={(m) => onLock(g.date, m)} />}
             {graph ? <><span className="gch-fp"><Num>{fp(played ? g.fp : exp)}</Num></span>
               {live && <span className={`gch-exp ${g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span>}</> : <span className="gch-fp"><Num>{played ? fp(g.fp) : "—"}</Num><span className={`gch-exp ${live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span></span>}
           </span>
@@ -375,9 +400,9 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, set
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane} cols={cols}
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} unlockable={r.unlockable} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane} cols={cols}
           onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null}
-          onLock={setLock ? (date) => setLock(r.sid, date) : null} />
+          onLock={setLock ? (date, mark) => setLock(r.sid, date, mark) : null} />
       </div>
     </div>
   );
@@ -422,7 +447,7 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
   useEffect(() => { onShow?.(leftRid); }, [leftRid]);
   const [other, setOther] = useState(null);
   const asked = useRef(0);   // the newest plan request or lock tap here: an older answer is dropped (useSeason does the same)
-  const setLock = saveLock && ((sid, date) => { asked.current += 1; setOther((o) => markLock(o, sid, date)); saveLock(sid, date); });
+  const setLock = saveLock && ((sid, date, mark) => { asked.current += 1; setOther((o) => markLock(o, sid, date, mark)); saveLock(sid, date, mark); });
   const isMine = leftRid === plan.roster_id;
   const shown = isMine ? plan : other?.roster_id === leftRid ? other : null;
   const [at, setAt] = useState(null);

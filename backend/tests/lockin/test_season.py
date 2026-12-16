@@ -247,6 +247,45 @@ def test_a_confirmed_prediction_never_replaces_an_answer(tmp_path):
     assert read_locks(store, "L", 8) == {"a": "", "b": "2026-12-10"}
 
 
+def test_a_game_marked_unlockable_is_never_locked_or_counted(fixture_world, tmp_path):
+    """Marking a game unlockable undoes a lock on it, stops its prediction, takes it out of the plan and, with the week
+    done, hands the slot to his last other game; unlocked and locked take the mark off again."""
+    from app.lockin.service import read_locks, team_plan, write_lock
+    from nba_fantasy_shared.storage import JsonStore
+
+    s, store = make_session(fixture_world), JsonStore(tmp_path)
+    g = lambda d, fp, st="post": {"date": d, "proj": 10.0, "fp": fp, "state": st, "tip": None, "min": 30.0 if fp else None}
+    mon, wed, fri = "2026-10-19", "2026-10-21", "2026-10-23"
+    games = [g(mon, 18.0), g(wed, 40.0), g(fri, None, "pre")]
+    view = {"today": "2026-10-22", "dates": [mon, fri], "roster_positions": ["PG"], "reserve_slots": 0,
+            "matchups": [[{"roster_id": 1, "points": 0.0, "starters": ["a"], "players": ["a"], "players_points": {}}]],
+            "players": {"a": {"player_id": None, "name": "a", "team": "DEN", "pos": ["PG"], "injury": "healthy", "injury_note": "", "retired": False, "games": games}},
+            "teams": [{"roster_id": 1, "name": "t", "is_user": True, "players": ["a"], "starters": ["a"], "reserve": []}]}
+
+    def mark(day, how, **kw):
+        """Save an answer for one game, then his row in the plan."""
+        write_lock(store, "L", 1, "a", day, mark=how, **kw)
+        return team_plan(s, view, manual=read_locks(store, "L", 1))["players"][0]
+    p = team_plan(s, view)["players"][0]
+    assert p["x"] == 40.0 and p["action"] == "LOCK" and p["unlockable"] == []
+    p = mark(wed, "unlockable")
+    assert p["x"] is None and p["action"] == "WAIT" and p["unlockable"] == [wed]   # Monday's window closed when Wednesday's game began
+    view["matchups"][0][0]["seen_locks"] = {"a": wed}
+    p = mark(wed, "locked", auto=True)   # a prediction seen in a browser that didn't know
+    assert p["lock_status"] == "no" and p["unlockable"] == [wed]
+    p = mark(wed, "locked")
+    assert (p["lock_status"], p["lock_date"], p["unlockable"]) == ("locked", wed, [])
+    assert mark(wed, "unlockable")["lock_status"] == "no" and read_locks(store, "L", 1) == {"a": "", f"a@{wed}": "unlockable"}
+    p = mark(wed, "unlocked")
+    assert p["x"] == 40.0 and p["lock_status"] == "no" and read_locks(store, "L", 1) == {"a": ""}
+    assert mark(mon, "locked")["lock_date"] == mon and mark(wed, "unlockable")["lock_date"] == mon   # the other game's lock stays
+    games[2].update(state="post", fp=7.0)
+    mark(mon, "unlocked")
+    p = mark(fri, "unlockable")
+    assert (p["lock_status"], p["lock_date"], p["locked"]) == ("locked", mon, 18.0)   # the week is done: never a marked game
+    assert mark(mon, "unlockable")["locked"] == 0.0
+
+
 def test_a_team_with_no_games_left_is_scored_by_sleeper_not_by_lock_answers(fixture_world):
     """Once every game is final (here on the week's last day, before the week is over), the score, each starter's
     points and who won come from Sleeper's matchup: an answer saying he locked his 30 doesn't count when Sleeper

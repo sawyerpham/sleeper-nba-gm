@@ -749,8 +749,13 @@ def detect_lock(counted: float | None, games: list[dict], manual: str | None) ->
     return ("maybe" if g is played[-1] else "locked"), g["date"]
 
 
+def game_key(sid: str, day: str) -> str:
+    """The lock answers' key for one game of a player: present = you marked that game as one that can't be locked."""
+    return f"{sid}@{day}"
+
+
 def read_locks(store, league_id: str, week: int) -> dict[str, str]:
-    """The saved lock answers for a league and week (Sleeper id -> game date or "")."""
+    """The saved lock answers for a league and week: Sleeper id -> game date or "", and game_key -> "unlockable"."""
     data = store.read_json(LOCKS_FILE) if store.exists(LOCKS_FILE) else {}
     return data.get(league_id, {}).get(str(week), {})
 
@@ -758,22 +763,32 @@ def read_locks(store, league_id: str, week: int) -> dict[str, str]:
 _file_lock = threading.Lock()
 
 
-def write_lock(store, league_id: str, week: int, sid: str, game_date: str | None, auto: bool = False) -> None:
-    """game_date = the locked game; "" = not locked; None = forget your answer (back to detection). `auto` (a prediction
-    you saw and left alone) never replaces an answer. One shared file for every league, so writes are serialized (_file_lock)."""
+def write_lock(store, league_id: str, week: int, sid: str, game_date: str | None, auto: bool = False, mark: str = "locked") -> None:
+    """game_date = the game `mark` is about: "locked", "unlocked" or "unlockable" (it can't be locked: never predicted,
+    never counted). "" = not locked; None = forget your answer (back to detection). `auto` (a prediction you saw and left
+    alone) never replaces an answer. One shared file for every league, so writes are serialized (_file_lock)."""
     with _file_lock:
-        if not auto or sid not in read_locks(store, league_id, week):
-            _write_lock(store, league_id, week, sid, game_date)
+        if not auto or not {sid, game_key(sid, game_date)} & read_locks(store, league_id, week).keys():
+            _write_lock(store, league_id, week, sid, game_date, mark)
 
 
-def _write_lock(store, league_id: str, week: int, sid: str, game_date: str | None) -> None:
-    """write_lock's read-modify-write."""
+def _write_lock(store, league_id: str, week: int, sid: str, game_date: str | None, mark: str) -> None:
+    """write_lock's read-modify-write. Only a lock on this very game is undone by "unlocked" / "unlockable"; "unlocked"
+    without any answer yet also says not locked, so nothing is predicted for him that week."""
     data = store.read_json(LOCKS_FILE) if store.exists(LOCKS_FILE) else {}
     week_locks = data.setdefault(league_id, {}).setdefault(str(week), {})
     if game_date is None:
         week_locks.pop(sid, None)
-    else:
+    elif not game_date or mark == "locked":
         week_locks[sid] = game_date
+        week_locks.pop(game_key(sid, game_date), None)
+    else:
+        if mark == "unlockable":
+            week_locks[game_key(sid, game_date)] = mark
+        else:
+            week_locks.pop(game_key(sid, game_date), None)
+        if week_locks.get(sid, game_date if mark == "unlocked" else None) == game_date:
+            week_locks[sid] = ""
     store.write_json(LOCKS_FILE, data)
 
 
@@ -817,7 +832,7 @@ def _slot_counts(positions: list[str]) -> dict[str, int]:
 def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
     """Build the plan players for one team: games with projections and results, current slots, locks and values, as the week plan needs them.
     Your answers always win. On your own team a player without one is at most predicted locked ("guess") from many reads
-    (seen_lock), never from a single one."""
+    (seen_lock), never from a single one. A game you marked as one that can't be locked is never his lock and is worth 0."""
     from .weekplan import Game, PlanPlayer, swing_of, wait_value
 
     positions = view["roster_positions"]
@@ -842,7 +857,8 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
             continue
         val = session.valuations.get(p["player_id"]) if p["player_id"] else None
         slot = "IR" if sid in reserve else slot_of.get(sid, "BN")
-        games = [Game(date=g["date"], proj=g["proj"], fp=g["fp"], started=g["state"] != "pre" or g["fp"] is not None or tipped(g),
+        marked = [g["date"] for g in p["games"] if game_key(sid, g["date"]) in manual]
+        games = [Game(date=g["date"], proj=g["proj"], fp=0.0 if g["date"] in marked else g["fp"], lockable=g["date"] not in marked, started=g["state"] != "pre" or g["fp"] is not None or tipped(g),
                       live=g["state"] == "in" or (g["state"] == "pre" and tipped(g)), tip=g["tip"], final=g["state"] == "post", min=g.get("min"),
                       proj_min=g.get("proj_min"), period=g.get("period", 0), clock=g.get("clock", 0.0), b2b=g.get("b2b", False), vet=p.get("vet", False))
                  for g in p["games"]]
@@ -851,6 +867,8 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
         seen = (side.get("seen_locks") or {}).get(sid)
         if seen and sid not in manual and slot not in ("BN", "IR"):
             status, when = "guess" if mine else "locked", seen
+        if when in marked:
+            status, when = "no", None
         if status == "maybe":
             then = next(g for g in p["games"] if g["date"] == when)
             final = then["state"] == "post"
@@ -859,10 +877,10 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
         if over and slot not in ("BN", "IR") and not (mine and locked is not None):
             pts = None if mine else counted.get(sid)
             same = [g for g in p["games"] if pts is not None and g["fp"] is not None and abs(g["fp"] - pts) < 0.06]
-            last = (same or p["games"] or [None])[-1]
+            last = (same or [g for g in p["games"] if not mine or g["date"] not in marked] or [None])[-1]
             status, when = "locked", last["date"] if last else None
             locked = pts if pts is not None else (last or {}).get("fp") or 0.0
-        locks[sid] = (status, when)
+        locks[sid] = (status, when, marked)
         out.append(PlanPlayer(sid=sid, name=p["name"], eligibility=p["pos"], games=games, slot=slot, locked=locked,
                               swing=swing, injury=p["injury"]))
     return out, locks, {**side, "over": over}
@@ -1090,10 +1108,10 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
 
 def _player_out(q, locks: dict) -> dict:
     """A plan player as the API returns him: ids, slot, seat, value, swing, lock state and the win chances."""
-    status, when = locks.get(q.sid, ("no", None))
+    status, when, marked = locks.get(q.sid, ("no", None, []))
     return {"sid": q.sid, "name": q.name, "pos": q.eligibility, "slot": q.slot, "seat": q.seat, "x": q.x,
             "w": round(q.w, 2), "value": round(q.value, 2), "swing": round(q.swing, 2), "locked": q.locked,
-            "lock_status": status, "lock_date": when, "action": q.action, "why": q.why, "injury": q.injury,
+            "lock_status": status, "lock_date": when, "unlockable": marked, "action": q.action, "why": q.why, "injury": q.injury,
             "win_lock": round(q.win_lock, 3) if q.win_lock is not None else None,
             "win_wait": round(q.win_wait, 3) if q.win_wait is not None else None,
             "slot_w": round(q.slot_w, 2) if q.slot_w is not None else None, "slot_from": [list(d) for d in q.slot_from],
