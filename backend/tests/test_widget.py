@@ -64,7 +64,7 @@ def test_the_link_reads_the_calls_as_plain_text(app):
     fan.post("/api/leagues", json={"league_id": "lg", "name": "Lock-In"})
     url = fan.post("/api/leagues/lg/widget").json()["url"]
     d = TestClient(app).get(url[url.index("/api/widget/"):]).json()
-    assert (d["league"], d["week"], d["tz"], d["win_chance"]) == ("Lock-In", 9, "America/Chicago", 63)
+    assert (d["league"], d["week"], d["tz"], d["win_chance"]) == ("Lock-In", 9, "America/Chicago", 63.4)
     assert d["me"] == {"team": "Mine", "manager": "fan", "points": 210.5, "expected": 655.4}
     assert d["opponent"]["team"] == "Theirs"
     assert d["calls"] == [{"kind": "lock", "text": "Lock Ja Morant at PG for 41.2 FP", "line": None,

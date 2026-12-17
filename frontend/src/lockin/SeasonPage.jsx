@@ -11,7 +11,6 @@ import { DepthGrid, RosterStatus, TeamRanks, TeamSummary } from "../core/PlayerS
 import TeamLink, { AbbrTag, TeamLinkContext, TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
-import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
 import { fmt, timeOf, tipInfo, todayIso } from "./tz.js";
 import { canStart, isLocked, reseat, swapSteps, swapText } from "./swaps.js";
@@ -133,7 +132,6 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
   const { event, date, team, opp, state } = sel.game;
   const [g, setG] = useState(() => peek(`/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp })));
   const [error, setError] = useState("");
-  const { list: matches } = useNBAMatches();
   const beat = event || state !== "post" ? data.now : null; // reloads with the week; a finished game from a game log: never
   const gameUrl = `/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp });
   useEffect(() => {
@@ -145,7 +143,6 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
     const n = data.players[sid]?.name;
     if (n) owner[normName(n)] = { sid, team: t.user || t.name, mine: t.is_user };
   }
-  const watch = sel.game.state !== "post" ? watchUrl(findMatch(matches, sel.game, sel.team)) : null;
   const { mins, countdown, when } = tipInfo(g?.tip);
   const status = !g ? "" : g.state === "in" ? quarters(g.detail) : g.state === "post" ? "Final" : countdown;
   return (
@@ -164,7 +161,6 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
             </React.Fragment>
           ))}
         </div>
-        {watch && <div className="gp-actions"><a className="gp-watch" href={watch} target="_blank" rel="noopener noreferrer">▶ Watch</a></div>}
         {g.teams.some((t) => t.players.length) && (
           <section className="gp-section" data-testid="game-leaders">
             <h4>Top performers</h4>
@@ -227,14 +223,14 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
 export const lockEdge = (r) => (r.win_lock ?? 0) - (r.win_wait ?? 0);
 /** FP a lock gains over waiting: his locked score minus what his games still to come are worth (in the slot he'd wait in). */
 export const lockFp = (r) => (r.x ?? 0) - (r.slot_w ?? r.w ?? 0);
-/** Whether the week is already won or lost (under 0.5% either way): win chances are all 0% or 100% then, so FP ranks the locks. */
-export const decided = (p) => p.win_chance != null && (p.win_chance >= 0.995 || p.win_chance <= 0.005);
+/** Whether the week is already won or lost (98% or more one way): win chances barely move then, so FP ranks the locks. */
+export const decided = (p) => p.win_chance != null && (p.win_chance >= 0.98 || p.win_chance <= 0.02);
 export const lockableOf = (p) => {
   const fpOnly = decided(p), edge = fpOnly ? lockFp : lockEdge;
   return p.players.filter((r) => r.x != null && r.x_final && r.lock_status !== "locked" && r.lock_status !== "guess" && (fpOnly || lockEdge(r) >= -0.05))
     .sort((a, b) => edge(b) - edge(a));
 };
-export const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
+export const pct = (x) => `${((x ?? 0) * 100).toFixed(1)}%`;   // win chances: one decimal everywhere
 
 const LOCK_MARKS = [["unlockable", "Can't be locked"], ["unlocked", "Unlocked"], ["locked", "Locked"]];
 const MarkIcon = ({ mark }) => (mark === "unlockable" ? <Icon name="x" className="gch-lock" /> : <LockIcon open={mark === "unlocked"} />);
@@ -957,7 +953,7 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
                       {w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
                       <strong><Num>{fp(m.points || 0)}</Num></strong>
                     </span>
-                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w ? <Num>{`${Math.round(w.win * 100)}%`}</Num> : waiting ? <span className="sk" aria-label="Working out the win chance">00%</span> : "-"}</span>}
+                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w ? <Num>{pct(w.win)}</Num> : waiting ? <span className="sk" aria-label="Working out the win chance">00%</span> : "-"}</span>}
                   </div>
                 );
               })}

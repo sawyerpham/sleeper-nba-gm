@@ -872,7 +872,6 @@ tr.log-break td { padding: 10px 0 6px; background: none; }
 .gp-abbr { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); } .gp-pts { font-size: var(--fs-4xl); font-weight: 900; line-height: 1; }
 .gp-status { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 700; text-align: center; }
 .gp-live { color: var(--muted); }
-.gp-actions { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .gp-watch { font-size: var(--fs-xs); font-weight: 700; padding: 4px 10px; border-radius: 4px; background: var(--primary-soft); color: var(--text); text-decoration: none; }
 .gp-section { margin-top: 14px; }
 .gp-section[class*="gp-tint-"] { padding: 10px 12px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--border); }

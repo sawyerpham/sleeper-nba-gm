@@ -98,7 +98,7 @@ def card(view: dict, plan: dict) -> dict:
     chance = plan.get("win_chance")
     return {"league": view.get("league_name"), "week": view["week"], "updated": datetime.now(tz).isoformat(timespec="seconds"),
             "tz": view["tz"], "url": f"{app_url()}/today",
-            "win_chance": round(chance * 100) if chance is not None else None,
+            "win_chance": round(chance * 100, 1) if chance is not None else None,
             "me": side(plan), "opponent": side(opp), "calls": calls,
             "moves": [{"name": m["name"], "from": m["from"], "to": m["to"], "by": m.get("by")} for m in today.get("moves") or []],
             "alerts": alerts}

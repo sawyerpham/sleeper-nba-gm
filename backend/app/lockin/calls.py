@@ -26,15 +26,20 @@ def _pct(x: float) -> str:
     return f"{int(x * 100 + 0.5)}%"
 
 
+def _wp(x: float) -> str:
+    """A win chance, to a tenth like the page's: 0.3512 -> "35.1%"."""
+    return f"{x * 100:.1f}%"
+
+
 def _n(x: float) -> str:
     """11.9 -> "11.9", 12.0 -> "12"."""
     return f"{x:g}"
 
 
 def decided(*chances: float) -> bool:
-    """Whether the week is won or lost either way (every chance under 0.5% from the same end): win % then says 100% vs
-    100%, so the call gives FP instead."""
-    return all(c >= 0.995 for c in chances) or all(c <= 0.005 for c in chances)
+    """Whether the week is won or lost either way (every chance within 2% of the same end): win % then says about
+    the same on both sides, so the call gives FP instead."""
+    return all(c >= 0.98 for c in chances) or all(c <= 0.02 for c in chances)
 
 
 def odds_line(w: dict) -> list:
@@ -64,17 +69,17 @@ def words(w: dict, tag: str | None = None) -> dict:
     if kind == "lock":
         odds = w.get("win_lock") is not None and w.get("win_wait") is not None and not decided(w["win_lock"], w["win_wait"])
         return {"title": ["Lock ", name, " at " if w.get("slot") else "", at, f" for {_n(w['x'])} FP"], "line": None,
-                "sub": [[f"{_pct(w['win_lock'])} WP now vs {_pct(w['win_wait'])} WP waiting" if odds else f"+{_n(round(w['x'] - w['wait'], 1))} FP over the ~{_n(w['wait'])} FP still to come"]]}
+                "sub": [[f"{_wp(w['win_lock'])} WP now vs {_wp(w['win_wait'])} WP waiting" if odds else f"+{_n(round(w['x'] - w['wait'], 1))} FP over the ~{_n(w['wait'])} FP still to come"]]}
     odds = w.get("win_swap") is not None and w.get("win_keep") is not None and not decided(w["win_swap"], w["win_keep"])
     if decision == "SWAP":
         return {"title": ["Start ", backup, " for ", name, " ", at], "line": None,
                 "sub": [fp_line(w)]
-                + ([[f"{_pct(w['win_swap'])} WP swapping vs {_pct(w['win_keep'])} WP keeping"]] if odds else [])
+                + ([[f"{_wp(w['win_swap'])} WP swapping vs {_wp(w['win_keep'])} WP keeping"]] if odds else [])
                 + odds_line(w)}
     if decision == "KEEP":
         if w.get("win_keep") is not None or w.get("final"):
             return {"title": ["Keep ", name, " ", at, " over ", backup], "line": None,
-                    "sub": [[f"{_pct(w['win_keep'])} WP keeping vs {_pct(w['win_swap'])} WP swapping"] if odds else
+                    "sub": [[f"{_wp(w['win_keep'])} WP keeping vs {_wp(w['win_swap'])} WP swapping"] if odds else
                             fp_line(w), *odds_line(w)]}
         return {"title": ["No swap for ", backup], "line": None, "sub": [["No starter he could replace is expected to finish low enough"]]}
     if w.get("est") is not None:

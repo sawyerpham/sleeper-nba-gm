@@ -45,7 +45,7 @@ def test_calls_read_the_same_on_telegram_as_on_the_today_page():
         "Jaime Jaquez Jr. PF is GTD\nAnkle, day to day")
     assert msg({"kind": "out", "name": "A", "slot": "SF", "backup": None}, "Out") == "A SF is OUT\nNobody on the bench tonight fits SF"
     assert msg({"kind": "lock", "name": "Onyeka Okongwu", "slot": "C", "x": 11.9, "wait": 9.0, "win_lock": 0.351, "win_wait": 0.326}) == (
-        "Lock Onyeka Okongwu at C for 11.9 FP\n35% WP now vs 33% WP waiting")
+        "Lock Onyeka Okongwu at C for 11.9 FP\n35.1% WP now vs 32.6% WP waiting")
     assert msg({"kind": "lock", "name": "Jaime Jaquez Jr.", "slot": "PF", "x": 11.6, "wait": 9.2, "win_lock": 1.0, "win_wait": 0.998}) == (
         "Lock Jaime Jaquez Jr. at PF for 11.6 FP\n+2.4 FP over the ~9.2 FP still to come")
     won = {"kind": "swap", "name": "A", "slot": "PF", "backup": "B", "est": 6.2, "swap": 10.5, "win_swap": 1.0, "win_keep": 0.999}
@@ -61,7 +61,7 @@ def test_calls_read_the_same_on_telegram_as_on_the_today_page():
     assert msg({**won, "decision": "SWAP", "final": True, "beat": 0.78}) == (
         "Start B for A PF\nA scored 6.2 FP, B is expected to score ~10.5 FP\nB: 78% chance to beat A's 6.2 FP")
     swap = {"kind": "swap", "decision": "SWAP", "name": "A", "slot": "PF", "backup": "B", "est": 6.2, "swap": 10.5, "win_swap": 0.41, "win_keep": 0.35}
-    assert msg(swap) == "Start B for A PF\nA is expected to finish ~6.2 FP, B ~10.5 FP\n41% WP swapping vs 35% WP keeping"
+    assert msg(swap) == "Start B for A PF\nA is expected to finish ~6.2 FP, B ~10.5 FP\n41.0% WP swapping vs 35.0% WP keeping"
     assert body({"kind": "status", "text": "B is now Out"}, tz) == "B is now Out"
 
 

@@ -752,7 +752,7 @@ def decide_by_win_chance(players: list[PlanPlayer], theirs: tuple[float, float])
             v = max(0.0, (w_var + w * w) / (1 - zero) - m * m)
             p.win_wait = zero * win_chance((mean, var), theirs) + (1 - zero) * win_chance((mean + m, var + v), theirs)
         p.action = "LOCK" if (p.x >= w if decided(p.win_lock, p.win_wait) else p.win_lock >= p.win_wait) else "PASS"
-        p.why = (f"Lock {p.x:.1f}: {p.win_lock:.0%} to win · keep the slot open (~{w:.1f} from games still to come): {p.win_wait:.0%}"
+        p.why = (f"Lock {p.x:.1f}: {p.win_lock:.1%} to win · keep the slot open (~{w:.1f} from games still to come): {p.win_wait:.1%}"
                  + (f" · lock in the {p.seat} slot" if p.action == "LOCK" else ""))
     return win_chance(team_total(players), theirs)
 
