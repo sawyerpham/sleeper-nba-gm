@@ -9,13 +9,11 @@ import Headshot from "../core/Headshot.jsx";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import { DepthGrid, RosterStatus, TeamRanks, TeamSummary } from "../core/PlayerSidebar.jsx";
 import TeamLink, { AbbrTag, TeamLinkContext, TeamTag, teamLogo } from "../core/TeamLink.jsx";
-import NeonArrow from "../core/NeonArrow.jsx";
 import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
 import { useNBAMatches, findMatch, watchUrl } from "./streams.jsx";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
 import { fmt, timeOf, tipInfo, todayIso } from "./tz.js";
-import { markLock } from "./markLock.js";
 import { canStart, isLocked, reseat, swapSteps, swapText } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { hang } from "../core/hang.js";
@@ -24,7 +22,6 @@ import { Num, Swap } from "../core/motion.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
 import useBackdrop from "../core/useBackdrop.js";
-import useSwipe from "../core/useSwipe.js";
 
 
 export const untilText = (mins) => {
@@ -425,31 +422,54 @@ export function flashEl(el) {
   el.addEventListener("animationend", () => el.classList.remove("ap-flash"), { once: true });
 }
 
-export function WeekView({ data, plan, open, openGame, setLock: saveLock, leagueId, onShow, focus, pill, managerPill }) {
+export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, focus, pill, managerPill, strip }) {
   const narrow = useNarrow(), thin = useThin(), mobile = useMobile(), arrows = useUiPref("swap_arrows") && !mobile, timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), gutter = !arrows ? 0 : narrow ? 60 : ARROW_GUTTER;
   const idxOf = (rid) => data.matchups.findIndex((pair) => pair.some((m) => m.roster_id === rid));
   const mineIdx = Math.max(0, idxOf(plan.roster_id));
   const [idx, setIdx] = useState(() => (focus && idxOf(focus.rid) >= 0 ? idxOf(focus.rid) : mineIdx));
   // Thin screens draw one side only: the picked roster's (a search or League jump, or the manager pill), if it's in this matchup.
-  // pill = {rid} per manager-pill tap or {step: ±1} per swipe on it (a new object each time); declared before the
+  // pill = {rid} per tap on the matchup bar or the manager pill (a new object each time); declared before the
   // focus effect so a jump wins on mount.
   const [pick, setPick] = useState(() => focus?.rid ?? pill?.rid ?? null);
-  const pillSeen = useRef(pill); // a pill left over from before this mount is not a new tap or swipe
+  const pillSeen = useRef(pill); // a pill left over from before this mount is not a new tap
   useEffect(() => {
     if (!pill || pill === pillSeen.current) return;
     pillSeen.current = pill;
-    if (pill.step) step(pill.step); else setPick(pill.rid);
+    if (idxOf(pill.rid) >= 0) setIdx(idxOf(pill.rid));
+    setPick(pill.rid);
   }, [pill]);
-  const swipe = useSwipe((d) => step(d));
   useEffect(() => { if (focus && idxOf(focus.rid) >= 0) { setIdx(idxOf(focus.rid)); setPick(focus.rid); } }, [focus]);
   const pair = data.matchups[idx] || [];
   const leftRid = thin && pair.some((m) => m.roster_id === pick) ? pick : idx === mineIdx ? plan.roster_id : pair[0]?.roster_id;
   useEffect(() => { onShow?.(leftRid); }, [leftRid]);
-  const [other, setOther] = useState(null);
-  const asked = useRef(0);   // the newest plan request or lock tap here: an older answer is dropped (useSeason does the same)
-  const setLock = saveLock && ((sid, date, mark) => { asked.current += 1; setOther((o) => markLock(o, sid, date, mark)); saveLock(sid, date, mark); });
-  const isMine = leftRid === plan.roster_id;
-  const shown = isMine ? plan : other?.roster_id === leftRid ? other : null;
+  // The names follow the pick at once; `shown` (the lineup and numbers) stays on screen until the pick's plan has loaded.
+  const isMine = shown.roster_id === plan.roster_id;
+  const teamOf = (rid) => data.teams.find((t) => t.roster_id === rid);
+  const left = teamOf(leftRid), right = teamOf(pair.find((m) => m.roster_id !== leftRid)?.roster_id);
+  // The sections above the lineup change height with the matchup: scroll by as much, so the strip stays under the pointer.
+  // Where there's nothing left to scroll back (they shrank near the top of the page), a gap above the lineup holds its place.
+  const held = useRef(null), heldTop = useRef(null);
+  heldTop.current = held.current?.getBoundingClientRect().top;   // read while rendering: the screen still shows the last one
+  React.useLayoutEffect(() => {
+    const el = held.current, was = heldTop.current;
+    if (!el || was == null) return;
+    const panel = el.closest(".matchup"), box = panel.closest(".ap-center");
+    const scroller = box && getComputedStyle(box).overflowY === "auto" ? box : window;
+    const moved = () => el.getBoundingClientRect().top - was;
+    // Again for a moment: the sections above settle over a few frames. Any scroll or touch of yours ends it.
+    let frame, until = performance.now() + 700;
+    const stop = () => { until = 0; };
+    const hold = () => {
+      panel.style.marginTop = "";
+      if (moved()) scroller.scrollBy({ top: moved(), behavior: "instant" });
+      if (moved() < -1) panel.style.marginTop = `${-moved()}px`;
+      if (performance.now() < until) frame = requestAnimationFrame(hold);
+    };
+    hold();
+    const events = ["wheel", "touchstart", "pointerdown"];
+    events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    return () => { cancelAnimationFrame(frame); events.forEach((e) => window.removeEventListener(e, stop)); };
+  }, [shown.roster_id]);
   const [at, setAt] = useState(null);
   const tl = shown?.timeline, nowMs = data.now ? Date.parse(data.now) : Date.now();
   const atMs = Math.max(at ?? nowMs, nowMs);
@@ -461,11 +481,6 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
   const me = differs && view === "sleeper" ? bestLineup(shown, atMs, data.roster_positions, true, gamesOf) : best;
   const seg = me.seg;
   const gridRef = React.useRef(null);
-  useEffect(() => {
-    if (isMine) { setOther(null); return; }
-    const n = ++asked.current, fresh = (f) => (x) => { if (n === asked.current) f(x); };
-    api.get(`/leagues/${leagueId}/season/plan` + qs({ week: data.week, roster_id: leftRid })).then(fresh(setOther)).catch(fresh(() => setOther(null)));
-  }, [leftRid, isMine, leagueId, data.week, data.matchups]);
   const flashed = React.useRef(null);
   useEffect(() => {
     if (!focus || flashed.current === focus || !shown || shown.roster_id !== leftRid || !gridRef.current) return;
@@ -501,9 +516,6 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
     [shown, data.players, lane?.w, narrow]);
   const cols = React.useMemo(() => (!tableView || mobile ? null
     : [...new Set([...games(shown?.players || []), ...games(shown?.opponent?.players || [])].map((g) => g[1]))].sort()), [shown, data.players, tableView, mobile]);
-  const n = data.matchups.length;
-  const step = (d) => setIdx((i) => (i + d + n) % n);
-  if (!shown) return <Skeleton kind="matchup" label={`Loading matchup ${idx + 1} of ${n}`} />;
   const o = shown.opponent;
   const L = bySlot(me.rows, data.roster_positions, data.reserve_slots);
   const R = o ? bySlot(them.rows, data.roster_positions, data.reserve_slots) : { lines: [], bench: [], ir: [] };
@@ -527,25 +539,17 @@ export function WeekView({ data, plan, open, openGame, setLock: saveLock, league
     <div className={`panel matchup ${thin ? "thin" : ""} ${mobile ? "mobile" : ""} ${arrows ? "" : "no-arrows"} ${tableView && !mobile ? "table-view" : ""}`} data-testid="my-week" style={{ "--gut": `${gutter}px` }}>
       {timeline && !mobile && tl?.segments.length > 0 && <Timeline tl={tl} nowMs={nowMs} atMs={atMs} setAt={setAt} view={differs ? view : "best"} setView={setView} differs={differs} />}
       {gap && <div className="small muted mu-gap" data-testid="sleeper-gap">Sleeper still shows yesterday's lineup: the arrows start from it, so skip any move you've already made.</div>}
-      {mobile && managerPill}
-      <div className="mu-head" {...swipe}>
-        {arrows && <button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>}
+      <div ref={held}>{strip}{mobile && managerPill}</div>
+      <div className="mu-head">
         <div className="mu-team">
-          <TeamName t={shown} cls="mc-name" size={34} mine={isMine} />
+          <TeamName t={left} cls="mc-name" size={34} mine={leftRid === plan.roster_id} />
           <span className="mu-score">{hasMax(shown) && <span className="mu-exp-total"><Num key={shown.roster_id}>{shown.expected}</Num></span>}<span className="mc-points"><Num key={shown.roster_id}>{fp(shown.points)}</Num></span></span>
-        </div>
-        <div className="mu-mid">
-          {!arrows && !mobile && <span className="mu-mid-nav"><button className="mu-arrow neon-arrow" onClick={() => step(-1)} data-tip="Previous matchup" aria-label="Previous matchup" data-testid="mu-prev"><NeonArrow dir="left" /></button>
-            <button className="mu-arrow neon-arrow" onClick={() => step(1)} data-tip="Next matchup" aria-label="Next matchup" data-testid="mu-next"><NeonArrow dir="right" /></button></span>}
-          <span className="small muted">{idx + 1}/{n}</span>
-          {!isMine && <button className="tiny" onClick={() => { setIdx(mineIdx); setPick(plan.roster_id); }}>mine</button>}
         </div>
         {!thin && <div className="mu-team right">
           {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{hasMax(o) && <span className="mu-exp-total"><Num key={shown.roster_id}>{o.expected}</Num></span>}</span>}
           {o && <span className="small muted">{o.locked} locked</span>}
-          {o ? <TeamName t={o} cls="mc-name" size={34} /> : <span className="mc-name">no opponent</span>}
+          {right ? <TeamName t={right} cls="mc-name" size={34} /> : <span className="mc-name">no opponent</span>}
         </div>}
-        {arrows && <button className="mu-arrow neon-arrow" onClick={() => step(1)} data-tip="Next matchup" aria-label="Next matchup" data-testid="mu-next"><NeonArrow dir="right" /></button>}
       </div>
       <div className="mu-scroll">
       {cols && lane && <div className="mu-days" data-testid="mu-days">{[lane.l, lane.r].filter((x) => x != null).map((x, i) => (

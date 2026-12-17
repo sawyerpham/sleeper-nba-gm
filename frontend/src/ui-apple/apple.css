@@ -53,6 +53,26 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-fill, .ap-scroll { flex: 1; min-height: 0; }
 .ap-fill { display: flex; flex-direction: column; overflow: hidden; }.ap-scroll { overflow: auto; }
 
+.ap-matchups { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 12px; }
+.ap-center, html:has(.ap-view-week) { overflow-anchor: none; }   /* WeekView holds the strip in place itself */
+:root[data-theme] .ap-matchups button { display: flex; flex-direction: column; min-width: 0; padding: 6px 8px; border: 0; border-radius: 4px; background: var(--panel-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; line-height: 1.3; cursor: pointer; }
+.ap-mu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A card as on the League tab, narrowed: manager and record may wrap, the win chance sits under the score. */
+:root[data-theme] .ap-matchups button.lm-card { padding: 2px 8px; border: 1px solid var(--border-inner); }
+.ap-matchups .lm-row { column-gap: 6px; padding: 6px 0; text-align: left; }
+.ap-matchups .lm-row > .team-name-tag { grid-area: 1 / 1; gap: 6px; }
+.ap-matchups .team-sub { flex-wrap: wrap; column-gap: 4px; }
+.ap-matchups .lm-row > .lm-score { grid-area: 1 / 2; flex-wrap: wrap; column-gap: 4px; max-width: max-content; line-height: 1.25; }
+.ap-matchups .lm-wp { flex-basis: 100%; }
+.ap-matchups .lm-score strong { font-size: var(--fs-sm); }
+:root[data-theme] .ap-matchups button:hover { color: var(--text); }
+:root[data-theme] .ap-matchups button.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); color: var(--text); }
+/* Six across only where each card has room for its names; else rows of three, then two. A phone keeps one row of names. */
+.ap-center > .matchup { container-type: inline-size; }
+@media (min-width: 700px) {
+  @container (max-width: 1699px) { .ap-matchups { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (max-width: 819px) { .ap-matchups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}
 .ap-widgets { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.6fr); gap: 14px; }
 .ap-lock-widget { gap: 8px; }
 .ap-locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
@@ -191,6 +211,9 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
   .ap .ap-nav button[data-testid="tab-draft"] { display: none; } /* the Draft room is desktop-only */
   /* The manager pill moves from the top bar into the lineup panel, above the manager's name (WeekView). */
   .ap-top .ap-who { display: none; }
+  .ap-matchups { gap: 3px; margin-bottom: 8px; }
+  :root[data-theme] .ap-matchups button.on { background: var(--primary); box-shadow: none; color: var(--on-primary); }
+  :root[data-theme] .ap-matchups button { padding: 6px 3px; font-size: var(--fs-2xs); }
   .matchup > .ap-who { display: flex; margin: 0 0 8px; }
   :root[data-theme] .matchup > .ap-who button { flex: 1; max-width: none; }
 }

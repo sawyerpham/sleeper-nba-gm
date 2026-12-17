@@ -654,7 +654,6 @@ table.depth-grid td, table.depth-grid th { padding: 3px 4px; }
 
 .mu-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin-bottom: 12px; }
 .mu-team.right { text-align: right; }
-.mu-mid .verdict { text-transform: uppercase; }
 .mu-slot { display: flex; align-items: center; justify-content: center; }
 .mu-card { background: var(--panel-2); border-radius: 4px; display: flex; min-width: 0; }
 .mu-card.bench { opacity: 0.78; }
@@ -677,8 +676,6 @@ table.depth-grid td, table.depth-grid th { padding: 3px 4px; }
 .game-chip.locked { border: 1px solid color-mix(in srgb, var(--ok) 75%, transparent); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
 .game-chip.locked.guess { border-style: dashed; }
 .gch-lock { width: 9px; height: 11px; margin-left: 2px; vertical-align: -1px; color: var(--ok); }
-.mu-arrow.left { left: 10px; } .mu-arrow.right { right: 10px; }
-.mu-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 
 header.top { position: sticky; top: 0; z-index: 20; display: grid; align-items: center; column-gap: 0; padding: 12px 16px; min-height: 80px;
   grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr) minmax(0, calc(var(--side-w) - 34px)) 46px;
@@ -703,26 +700,19 @@ button.neon-arrow:disabled { opacity: 0.3; } .neon-arrow:disabled svg { filter: 
 header.top .meta { font-size: var(--fs-md); color: var(--muted); display: flex; gap: 14px; align-items: center; }
 
 .matchup { position: relative; padding-top: 8px; padding-bottom: 10px; }
-.matchup .mu-head { display: flex; align-items: center; gap: 12px; padding: 0; }
- .matchup .mu-mid { flex-direction: row; gap: 8px; }
-.matchup .mu-head:has(.mu-mid) { display: grid; grid-template-columns: calc(var(--gut, 80px) - 10px) minmax(0, 1fr) 46px minmax(0, 1fr) calc(var(--gut, 80px) - 10px); column-gap: 10px; }
-.matchup .mu-head .mu-mid { flex-direction: column; gap: 2px; white-space: nowrap; }
+/* The two names sit over the lineup's two columns (its gutters and slot column). */
+.matchup .mu-head { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 0 var(--gut, 80px); }
+.matchup .mu-head > .mu-team.right { grid-column: 3; }
+.matchup.thin .mu-head { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
 .mu-divider { font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; padding-top: 4px; }
 .matchup .mu-head { margin-bottom: 16px; }
 .matchup .mc-name { font-size: clamp(15px, 1.05vw, 20px); } .matchup .mc-points { line-height: 1; font-size: clamp(var(--fs-2xl), 1.9vw, var(--fs-5xl)); }
 .matchup .mu-team .small { font-size: clamp(11px, 0.73vw, 14px); }
-.mu-arrow { top: 10px; border-radius: 4px; position: static; font-size: var(--fs-lg); padding: 0; }
-.matchup .mu-head > .mu-arrow { width: 30px; padding: 0; align-self: stretch; }
-.matchup .mu-head:has(.mu-mid) > .mu-arrow:first-child { justify-self: end; }
-.matchup .mu-head:has(.mu-mid) > .mu-arrow:last-child { justify-self: start; }
 .mu-scroll { display: flex; flex-direction: column; }
 .matchup.thin .mu-scroll { overflow-x: auto; scrollbar-width: thin; }
 :root { --mu-av: clamp(43px, 3.25vw, 58px); }
 .mu-cell { display: flex; min-height: 0; } .mu-cell > .mu-card { flex: 1; }
 .mu-divider { grid-column: 1 / -1; align-self: center; border-top: 1px dashed var(--border); }
-.matchup.no-arrows .mu-head:has(.mu-mid) { grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); }
-.matchup.thin.no-arrows .mu-head:has(.mu-mid) { grid-template-columns: minmax(0, 1fr) auto; }
-.mu-mid-nav { display: flex; gap: 2px; } .mu-mid-nav .mu-arrow { width: 22px; padding: 0; }
 .mu-card { padding: 2px; align-items: stretch; }
 .mu-top { display: flex; min-width: 0; flex: 1; gap: 8px; align-items: stretch; }
 .mu-id { display: flex; align-items: center; flex: none; min-width: 0; padding: 2px 6px 2px 2px; border-radius: 4px; width: min(215px, 12.8vw); gap: 6px; margin-left: 0; padding-left: 5px; }
@@ -751,11 +741,9 @@ header.top .meta { font-size: var(--fs-md); color: var(--muted); display: flex; 
 
 .mu-grid { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); align-items: stretch; flex: 1 0 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); gap: 5px 10px; position: relative; }
 .mu-grid.with-arrows { padding-left: var(--gut, 80px); padding-right: var(--gut, 80px); }
-.matchup.thin .mu-head:has(.mu-mid) { grid-template-columns: calc(var(--gut, 80px) - 10px) minmax(0, 1fr) auto calc(var(--gut, 80px) - 10px); }
 .matchup.thin .mu-grid { grid-template-columns: 46px minmax(0, 1fr); min-width: 420px; }
 .matchup.thin .mu-grid.with-arrows { padding-right: 0; }
 .matchup.thin .mu-slot { order: -1; }
-.matchup.mobile .mu-head:has(.mu-mid) { grid-template-columns: minmax(0, 1fr) auto; }
 .matchup.mobile .mu-grid { min-width: 0; }
 /* Phone: name on its own line above the game chips, so it isn't squeezed out. */
 .matchup.mobile .mu-top { flex-direction: column; gap: 2px; }

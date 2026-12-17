@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Dialog from "../core/Dialog.jsx";
+import useGet from "../core/useGet.js";
 import ErrorBoundary from "../core/ErrorBoundary.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
@@ -13,7 +14,6 @@ import Icon from "../core/Icon.jsx";
 import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
-import useSwipe from "../core/useSwipe.js";
 import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
 import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
 import { signOut } from "../core/Auth.jsx";
@@ -21,7 +21,9 @@ import { useNBAMatches, findMatch, watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
 import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, untilText } from "../lockin/SeasonPage.jsx";
+import { PosTag } from "../core/Pos.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
+import { markLock } from "../lockin/markLock.js";
 
 
 const SIDE = [["season", "calendar", "Today", "var(--nav-today)"], ["standings", "trophy", "League", "var(--nav-league)"], ["news", "news", "News", "var(--nav-news)"], ["waivers", "user-plus", "Waivers", "var(--nav-waivers)"], ["draft", "gavel", "Draft", "var(--nav-research)"]];
@@ -165,13 +167,15 @@ export default function App({ user }) {
 }
 
 const SEEN_MS = 15000;
+const SETTLE_MS = 800;   // no new matchup pick for this long: load it
 
 function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   const s = useSeason(leagueId, onWeek);
   // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
-  useEffect(() => { if (view !== "week") s.clearMatchup(); }, [view]);
+  useEffect(() => { if (view !== "week") { s.clearMatchup(); setOther(null); } }, [view]);
   const [focusRid, setFocusRid] = useState(null);
   const [pill, setPill] = useState(null);
+  const mobile = useMobile();
   useEffect(() => {
     if (!s.cur) return undefined;
     const k = (e) => e.key === "Escape" && s.close();
@@ -182,11 +186,19 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   const backdrop = useBackdrop(s.close);
   useBackClose(!!s.cur, s.close, s.back);
   const week = s.data?.week, myRid = s.plan?.roster_id;
+  // The other side on screen changes only once the pick has settled (stepping through matchups asks for nothing) and its
+  // plan has arrived, so everything switches together; until then the last one stays up.
+  const asked = useRef(0);   // the newest pick or lock tap: an older answer is dropped (useSeason does the same)
   useEffect(() => {
-    setOther((o) => (o?.roster_id === focusRid ? o : null));
-    if (focusRid == null || focusRid === myRid || week == null) return;
-    api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: focusRid })).then(setOther).catch(() => setOther(null));
-  }, [focusRid, myRid, week, leagueId, s.data?.now]);
+    const n = ++asked.current, rid = focusRid ?? myRid;
+    if (rid == null || week == null) return undefined;
+    const t = setTimeout(() => {
+      if (rid === myRid) setOther(null);
+      else api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: rid })).then((p) => { if (n === asked.current) setOther({ week, plan: p }); }).catch(() => {});   // the next refresh asks again
+    }, SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [focusRid, myRid, week, leagueId, s.data]);
+  const setLock = (sid, date, mark) => { asked.current += 1; setOther((o) => o && { ...o, plan: markLock(o.plan, sid, date, mark) }); s.setLock(sid, date, mark); };
   // Predicted locks on your own lineup that you looked at for SEEN_MS and left alone count as right: saved like your own.
   const guesses = view === "week" && s.week === null && !demo && (focusRid == null || focusRid === myRid)
     ? (s.plan?.players || []).filter((r) => r.lock_status === "guess").map((r) => `${r.sid} ${r.lock_date}`).join() : "";
@@ -213,9 +225,10 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   );
   const { data, plan } = s;
   const away = focusRid != null && focusRid !== plan.roster_id;
-  const shown = away ? other : plan;
-  // On a phone the pill sits in the lineup panel, above the manager's name (WeekView), instead of in the top bar.
-  const managerPill = <ManagerPill data={data} rid={away ? focusRid : plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} onSwipe={(d) => setPill({ step: d })} />;
+  const shown = other && other.week === data.week ? other.plan : plan;
+  const strip = <MatchupStrip leagueId={leagueId} data={data} mine={plan.roster_id} rid={focusRid ?? plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} />;
+  // The strip sits in the lineup panel above the two teams. On a phone the pill joins it, above the manager's name (WeekView), instead of in the top bar.
+  const managerPill = <ManagerPill data={data} rid={away ? focusRid : plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} />;
   return (
     <TeamLinkContext.Provider value={s.openTeam}>
       <div className={`ap-page ap-view-${view}`}>
@@ -231,10 +244,10 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
             <section className="ap-center">
               <Widgets data={data} plan={plan} shown={shown} open={s.open} />
               <div className="ap-pair">
-                <Slate data={data} s={s} rid={away ? focusRid : plan.roster_id} />
+                <Slate data={data} s={s} rid={shown.roster_id} />
                 <Calls data={data} plan={shown} />
               </div>
-              <WeekView key={data.week} data={data} plan={plan} open={s.open} openGame={s.openGame} setLock={s.setLock} leagueId={leagueId} onShow={setFocusRid} focus={s.matchup} pill={pill} managerPill={managerPill} />
+              <WeekView key={data.week} data={data} plan={plan} shown={shown} open={s.open} openGame={s.openGame} setLock={setLock} onShow={setFocusRid} focus={s.matchup} pill={pill} managerPill={managerPill} strip={strip} />
             </section>
           </div>
         )}
@@ -255,14 +268,50 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   );
 }
 
-/** The two managers of the shown matchup: tap one to show their side; swipe sideways for the next/previous matchup. */
-function ManagerPill({ data, rid, onPick, onSwipe }) {
-  const swipe = useSwipe(onSwipe);
+/** Every matchup of the week, yours starred: one click shows it (WeekView holds the bar in place while the sections
+ *  higher up change height). Each team: picture, name, manager, record, rank, score, expected FP and win chance; on a
+ *  phone, the manager names only. */
+function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
+  const mobile = useMobile();
+  const odds = useGet(mobile ? null : `/leagues/${leagueId}/season/odds` + qs({ week: data.week }), { refresh: data, fallback: {} });
+  const team = (id) => data.teams.find((t) => t.roster_id === id);
+  const over = data.dates?.length > 0 && data.today > data.dates[data.dates.length - 1];   // as on the League tab
+  return (
+    <nav className="ap-matchups" aria-label="Matchups this week" data-testid="matchup-strip">
+      {data.matchups.map((pair) => {
+        const ids = pair.map((m) => m.roster_id), own = ids.includes(mine), on = ids.includes(rid);
+        return (
+          <button key={ids.join()} className={`${mobile ? "" : "lm-card"} ${on ? "on" : ""}`} aria-pressed={on} onClick={() => onPick(own ? mine : ids[0])}>
+            {pair.map((m) => {
+              const id = m.roster_id, t = team(id), w = odds?.[id], other = pair.find((x) => x !== m);
+              if (mobile) return <span key={id} className="ap-mu-name">{id === mine && "★ "}{t?.user || t?.name || "?"}</span>;
+              const result = !over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : "";
+              // The League tab's matchup row, the win chance under the score to fit six cards across.
+              return t && (
+                <span key={id} className={`lm-row ${result}`}>
+                  <TeamName t={t} size={28} mine={id === mine} />
+                  <span className="lm-score">
+                    {w && Math.abs(w.expected - w.points) >= 0.005 && <span className="mu-exp-total"><Num>{fp(w.expected)}</Num></span>}
+                    <strong><Num>{fp(w?.points ?? m.points ?? 0)}</Num></strong>
+                    {!over && w?.win_chance != null && <span className="small muted lm-wp"><Num>{pct(w.win_chance)}</Num></span>}
+                  </span>
+                </span>
+              );
+            })}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** The two managers of the shown matchup: tap one to show their side (screens with room for one lineup only). */
+function ManagerPill({ data, rid, onPick }) {
   const pair = data.matchups.find((p) => p.some((m) => m.roster_id === rid)) || [];
   const name = (id) => { const t = data.teams.find((x) => x.roster_id === id); return t ? t.user || t.name : "?"; };
   if (pair.length < 2) return null;
   return (
-    <span className="ap-who" role="group" aria-label="Show this manager's side" data-testid="manager-pill" {...swipe}>
+    <span className="ap-who" role="group" aria-label="Show this manager's side" data-testid="manager-pill">
       {pair.map((m) => <button key={m.roster_id} className={m.roster_id === rid ? "on" : ""} aria-pressed={m.roster_id === rid} onClick={() => onPick(m.roster_id)}>{name(m.roster_id)}</button>)}
     </span>
   );
@@ -297,7 +346,7 @@ function Widgets({ data, plan, shown, open }) {
                 <button key={r.sid} className="ap-lock" onClick={() => open(r.sid)}>
                   <Headshot sleeperId={r.sid} name={r.name} size={30} />
                   <span className="ap-lock-main"><strong>{r.name}</strong>
-                    <span>Lock {best ? `${best.slot} ` : ""}for <Num>{fp(r.x)}</Num> FP</span>
+                    <span>Lock {best && <><PosTag text={best.slot} /> </>}for <Num>{fp(r.x)}</Num> FP</span>
                     {fpOnly ? <span><Num>{fp(r.slot_w ?? r.w)}</Num> FP expected if you wait</span>
                       : r.win_lock != null && <span><Num>{pct(r.win_lock)}</Num> locked, <Num>{pct(r.win_wait)}</Num> open</span>}</span>
                   {fpOnly ? <span className={`hub-edge ${Math.abs(g) < 0.5 ? "even" : g > 0 ? "up" : "down"}`}><Num>{`${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} FP`}</Num></span>

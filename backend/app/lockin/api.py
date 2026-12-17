@@ -115,6 +115,28 @@ def plan(league_id: str, request: Request, week: int | None = Query(None, ge=1),
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
+@router.get("/odds")
+def odds(league_id: str, request: Request, week: int | None = Query(None, ge=1), state: AppState = Depends(get_state)) -> dict:
+    """Every team's score, expected FP and win chance this week, for the matchup bar: one plan per matchup (the same
+    cached ones /plan serves, so the bar and the page under it agree)."""
+    session = _session(state, league_id)
+    try:
+        view = week_view(session, _fetch(state), week)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    mine = {t["roster_id"] for t in view["teams"] if t["is_user"]}
+    out = {}
+    # ponytail: a plan per matchup, redone as scores move; work out only mean and variance per team if the server struggles
+    for pair in view["matchups"]:
+        ids = [m["roster_id"] for m in pair]
+        p = plan(league_id, request, week, None if mine & set(ids) else ids[0], None, state)
+        chance = p["win_chance"]
+        for side, win in ((p, chance), (p["opponent"], None if chance is None else round(1 - chance, 3))):
+            if side:
+                out[side["roster_id"]] = {"points": side["points"], "expected": side["expected"], "win_chance": win}
+    return out
+
+
 @router.get("/report")
 def report(league_id: str, week: int = Query(..., ge=1), state: AppState = Depends(get_state)) -> dict:
     """The League tab's weekly report for a finished week (weekly_report; None while the week is still going)."""
