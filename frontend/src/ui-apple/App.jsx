@@ -224,18 +224,14 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
     </div>
   );
   const { data, plan } = s;
-  const away = focusRid != null && focusRid !== plan.roster_id;
   const shown = other && other.week === data.week ? other.plan : plan;
   const strip = <MatchupStrip leagueId={leagueId} data={data} mine={plan.roster_id} rid={focusRid ?? plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} />;
-  // The strip sits in the lineup panel above the two teams. On a phone the pill joins it, above the manager's name (WeekView), instead of in the top bar.
-  const managerPill = <ManagerPill data={data} rid={away ? focusRid : plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} />;
   return (
     <TeamLinkContext.Provider value={s.openTeam}>
       <div className={`ap-page ap-view-${view}`}>
         <div className="ap-top">
           <h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1>
           {(view === "week" || view === "league") && <WeekNav s={s} />}
-          {view === "week" && managerPill}
           <Err as="span" className="small warn-text">{s.error}</Err>
           <SeasonTools s={s} leagueId={leagueId} />
         </div>
@@ -247,7 +243,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
                 <Slate data={data} s={s} rid={shown.roster_id} />
                 <Calls data={data} plan={shown} />
               </div>
-              <WeekView key={data.week} data={data} plan={plan} shown={shown} open={s.open} openGame={s.openGame} setLock={setLock} onShow={setFocusRid} focus={s.matchup} pill={pill} managerPill={managerPill} strip={strip} />
+              <WeekView key={data.week} data={data} plan={plan} shown={shown} open={s.open} openGame={s.openGame} setLock={setLock} onShow={setFocusRid} focus={s.matchup} pill={pill} strip={strip} />
             </section>
           </div>
         )}
@@ -268,8 +264,8 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   );
 }
 
-/** Every matchup of the week, yours starred: one click shows it (WeekView holds the bar in place while the sections
- *  higher up change height). Each team: picture, name, manager, record, rank, score, expected FP and win chance; on a
+/** Every matchup of the week, yours starred: a click on a team shows its matchup, lineup and calls (WeekView holds the
+ *  bar in place while the sections higher up change height). Each team: picture, name, manager, record, rank, score, expected FP and win chance; on a
  *  phone, the manager names only. */
 function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
   const mobile = useMobile();
@@ -279,41 +275,30 @@ function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
   return (
     <nav className="ap-matchups" aria-label="Matchups this week" data-testid="matchup-strip">
       {data.matchups.map((pair) => {
-        const ids = pair.map((m) => m.roster_id), own = ids.includes(mine), on = ids.includes(rid);
+        const ids = pair.map((m) => m.roster_id);
         return (
-          <button key={ids.join()} className={`${mobile ? "" : "lm-card"} ${on ? "on" : ""}`} aria-pressed={on} onClick={() => onPick(own ? mine : ids[0])}>
+          <div key={ids.join()} className={ids.includes(rid) ? "on" : ""}>
             {pair.map((m) => {
               const id = m.roster_id, t = team(id), w = odds?.[id], other = pair.find((x) => x !== m);
-              if (mobile) return <span key={id} className="ap-mu-name">{id === mine && "★ "}{t?.user || t?.name || "?"}</span>;
+              const side = { type: "button", className: id === rid ? "on" : "", "aria-pressed": id === rid, onClick: () => onPick(id) };
+              if (mobile) return <button key={id} {...side}><span className="ap-mu-name">{id === mine && "★ "}{t?.user || t?.name || "?"}</span></button>;
               const result = !over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : "";
               // The League tab's matchup row, the win chance under the score to fit six cards across.
               return t && (
-                <span key={id} className={`lm-row ${result}`}>
+                <button key={id} {...side} className={`lm-row ${result} ${side.className}`}>
                   <TeamName t={t} size={28} mine={id === mine} />
                   <span className="lm-score">
                     {w && Math.abs(w.expected - w.points) >= 0.005 && <span className="mu-exp-total"><Num>{fp(w.expected)}</Num></span>}
                     <strong><Num>{fp(w?.points ?? m.points ?? 0)}</Num></strong>
                     {!over && w?.win_chance != null && <span className="small muted lm-wp"><Num>{pct(w.win_chance)}</Num></span>}
                   </span>
-                </span>
+                </button>
               );
             })}
-          </button>
+          </div>
         );
       })}
     </nav>
-  );
-}
-
-/** The two managers of the shown matchup: tap one to show their side (screens with room for one lineup only). */
-function ManagerPill({ data, rid, onPick }) {
-  const pair = data.matchups.find((p) => p.some((m) => m.roster_id === rid)) || [];
-  const name = (id) => { const t = data.teams.find((x) => x.roster_id === id); return t ? t.user || t.name : "?"; };
-  if (pair.length < 2) return null;
-  return (
-    <span className="ap-who" role="group" aria-label="Show this manager's side" data-testid="manager-pill">
-      {pair.map((m) => <button key={m.roster_id} className={m.roster_id === rid ? "on" : ""} aria-pressed={m.roster_id === rid} onClick={() => onPick(m.roster_id)}>{name(m.roster_id)}</button>)}
-    </span>
   );
 }
 

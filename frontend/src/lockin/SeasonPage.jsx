@@ -422,13 +422,13 @@ export function flashEl(el) {
   el.addEventListener("animationend", () => el.classList.remove("ap-flash"), { once: true });
 }
 
-export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, focus, pill, managerPill, strip }) {
+export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, focus, pill, strip }) {
   const narrow = useNarrow(), thin = useThin(), mobile = useMobile(), arrows = useUiPref("swap_arrows") && !mobile, timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), gutter = !arrows ? 0 : narrow ? 60 : ARROW_GUTTER;
   const idxOf = (rid) => data.matchups.findIndex((pair) => pair.some((m) => m.roster_id === rid));
   const mineIdx = Math.max(0, idxOf(plan.roster_id));
   const [idx, setIdx] = useState(() => (focus && idxOf(focus.rid) >= 0 ? idxOf(focus.rid) : mineIdx));
-  // Thin screens draw one side only: the picked roster's (a search or League jump, or the manager pill), if it's in this matchup.
-  // pill = {rid} per tap on the matchup bar or the manager pill (a new object each time); declared before the
+  // The picked roster (the matchup bar, a search or a League jump) is the left side, and the only one on a thin screen.
+  // pill = {rid} per tap on the matchup bar (a new object each time); declared before the
   // focus effect so a jump wins on mount.
   const [pick, setPick] = useState(() => focus?.rid ?? pill?.rid ?? null);
   const pillSeen = useRef(pill); // a pill left over from before this mount is not a new tap
@@ -440,7 +440,7 @@ export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, f
   }, [pill]);
   useEffect(() => { if (focus && idxOf(focus.rid) >= 0) { setIdx(idxOf(focus.rid)); setPick(focus.rid); } }, [focus]);
   const pair = data.matchups[idx] || [];
-  const leftRid = thin && pair.some((m) => m.roster_id === pick) ? pick : idx === mineIdx ? plan.roster_id : pair[0]?.roster_id;
+  const leftRid = pair.some((m) => m.roster_id === pick) ? pick : idx === mineIdx ? plan.roster_id : pair[0]?.roster_id;
   useEffect(() => { onShow?.(leftRid); }, [leftRid]);
   // The names follow the pick at once; `shown` (the lineup and numbers) stays on screen until the pick's plan has loaded.
   const isMine = shown.roster_id === plan.roster_id;
@@ -539,7 +539,7 @@ export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, f
     <div className={`panel matchup ${thin ? "thin" : ""} ${mobile ? "mobile" : ""} ${arrows ? "" : "no-arrows"} ${tableView && !mobile ? "table-view" : ""}`} data-testid="my-week" style={{ "--gut": `${gutter}px` }}>
       {timeline && !mobile && tl?.segments.length > 0 && <Timeline tl={tl} nowMs={nowMs} atMs={atMs} setAt={setAt} view={differs ? view : "best"} setView={setView} differs={differs} />}
       {gap && <div className="small muted mu-gap" data-testid="sleeper-gap">Sleeper still shows yesterday's lineup: the arrows start from it, so skip any move you've already made.</div>}
-      <div ref={held}>{strip}{mobile && managerPill}</div>
+      <div ref={held}>{strip}</div>
       <div className="mu-head">
         <div className="mu-team">
           <TeamName t={left} cls="mc-name" size={34} mine={leftRid === plan.roster_id} />
