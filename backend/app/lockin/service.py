@@ -963,7 +963,7 @@ def _sleeper_points(side: dict) -> float:
 def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[str, str] | None = None, fetch: Fetch | None = None) -> dict:
     """The week plan (engine/weekplan.py) for one team of a week_view (default: yours), with lock status, the
     opponent's outlook, every lock / pass / swap decided by the chance to win the week, and today's lineup."""
-    from .calls import words
+    from .calls import ir_words, words
     from .weekplan import (
         _minus_minutes,
         bench_lock_chance,
@@ -1089,9 +1089,24 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
         left = days_still_out(player_news(fetch, q.sid, 8), datetime.now(timezone.utc)) if fetch else None
         return left is not None and left > IR_MIN_DAYS
 
+    def ir_call(q) -> list:
+        """His IR call's words: how long (ESPN's estimate, else the news) and the injury (ESPN's, else Sleeper's note)."""
+        from ..notify import return_estimate, season_ending  # notify reads the week through this module
+
+        today_d, row = date.fromisoformat(view["today"]), espn.get(normalize_name(q.name))
+        part, _, detail = (view["players"].get(q.sid, {}).get("injury_note") or "").partition(": ")[2].partition(" - ")
+        if row:
+            back = return_estimate(row, today_d)
+            days = (back - today_d).days if back else None
+            part, detail = (row["part"], row["detail"]) if row.get("part") else (part, detail)
+        else:
+            left = days_still_out(player_news(fetch, q.sid, 8), datetime.now(timezone.utc)) if fetch else None
+            days = round(left) if left and 1 < left < 900 else None   # 999: long, with no date
+        return ir_words(q.name, days, q.injury == "out_season" or season_ending(row, today_d), part, detail)
+
     roster_state = {"active": len(active), "limit": len(view["roster_positions"]), "ir_open": ir_open,
                     "illegal": healthy_ir if len(active) + len(healthy_ir) > len(view["roster_positions"]) else [],
-                    "ir_candidates": [q.name for q in active if ir_allowed(tag(q), view.get("ir_rules") or {}) and long_out(q)] if ir_open else []}
+                    "ir_candidates": [ir_call(q) for q in active if ir_allowed(tag(q), view.get("ir_rules") or {}) and long_out(q)] if ir_open else []}
     return {**_team_tag(team),
             "expected": plan.expected, "slots": counts,
             "points": _sleeper_points(side), "win_chance": round(chance, 3) if chance is not None else None,
@@ -1257,7 +1272,7 @@ ESPN_INJURIES = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nb
 
 
 def espn_injuries(fetch: Fetch) -> dict[str, dict]:
-    """ESPN's injury report as {normalized player name: {"back": estimated return date, "what": "Right knee", "comment": ESPN's
+    """ESPN's injury report as {normalized player name: {"back": estimated return date, "what": "Right knee", "part": "Knee", "detail": "Sprain" (or None), "comment": ESPN's
     short note, "fantasy": "OUT" / "GTD" / "OFS", "reported": when ESPN last wrote about it}} (every injured player carries a return date, but see notify.return_estimate); {} if it fails."""
     try:
         data = fetch(ESPN_INJURIES, NEWS_TTL) or {}
@@ -1267,7 +1282,7 @@ def espn_injuries(fetch: Fetch) -> dict[str, dict]:
                 d = i.get("details") or {}
                 if d.get("returnDate"):
                     what = " ".join(x for x in (d.get("side"), d.get("type")) if x and x != "Not Specified").lower().capitalize()
-                    out[normalize_name(i["athlete"]["displayName"])] = {"back": date.fromisoformat(d["returnDate"][:10]), "what": what,
+                    out[normalize_name(i["athlete"]["displayName"])] = {"back": date.fromisoformat(d["returnDate"][:10]), "what": what, "part": d.get("type"), "detail": d.get("detail"),
                                                                          "comment": i.get("shortComment") or "", "reported": i.get("date") or "",
                                                                          "fantasy": (d.get("fantasyStatus") or {}).get("abbreviation")}
         return out

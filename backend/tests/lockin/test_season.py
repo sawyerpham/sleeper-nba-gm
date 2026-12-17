@@ -162,7 +162,7 @@ def test_roster_rules_flag_a_healthy_player_on_ir_and_open_ir_spots(fixture_worl
                        "starters": ["a", "b"], "reserve": ["back"]}]}
     r = team_plan(s, view)["roster"]
     assert r["illegal"] == ["back"]
-    assert r["ir_open"] == 1 and r["ir_candidates"] == ["c"]
+    assert r["ir_open"] == 1 and r["ir_candidates"] == [[{"name": "c"}, " out, move to IR"]]
 
 
 def test_a_counted_latest_game_is_guessed_locked_when_locking_beats_waiting(fixture_world):
@@ -648,7 +648,7 @@ def test_ir_candidate_comes_from_news_when_sleeper_only_says_out(fixture_world):
     feeds = {"jj": [{"published": ms, "metadata": {"title": "JJ (knee) to miss 6-8 weeks", "description": "Torn MCL, sidelined for 6-8 weeks."}}],
              "ill": [{"published": ms, "metadata": {"title": "ill is out with an illness", "description": "Day-to-day."}}]}
     fetch = lambda url, ttl: {} if "injuries" in url else feeds[url.split("/")[-2]]
-    assert team_plan(s, view, fetch=fetch)["roster"]["ir_candidates"] == ["jj"]
+    assert team_plan(s, view, fetch=fetch)["roster"]["ir_candidates"] == [[{"name": "jj"}, " out for ~42 days, move to IR"]]
     assert team_plan(s, view)["roster"]["ir_candidates"] == []
 
 
@@ -672,10 +672,23 @@ def test_espn_return_date_decides_when_it_has_a_row(fixture_world):
     view = {"today": "2026-11-21", "dates": [], "roster_positions": ["PG", "SG", "BN"], "reserve_slots": 2, "matchups": [],
             "players": {"a": pl("a"), "far": pl("far", "out_short_term"), "near": pl("near", "out_short_term")},
             "teams": [{"roster_id": 1, "name": "me", "is_user": True, "players": ["a", "far", "near"], "starters": ["a", "far"], "reserve": []}]}
-    row = lambda name, back: {"athlete": {"displayName": name}, "details": {"returnDate": back}}
+    row = lambda name, back: {"athlete": {"displayName": name}, "details": {"returnDate": back, "type": "Finger", "detail": "Sprain"}}
     espn = {"injuries": [{"injuries": [row("far", "2026-12-14"), row("near", "2026-11-22")]}]}
     fetch = lambda url, ttl: espn if url == ESPN_INJURIES else []
-    assert team_plan(s, view, fetch=fetch)["roster"]["ir_candidates"] == ["far"]
+    assert team_plan(s, view, fetch=fetch)["roster"]["ir_candidates"] == [[{"name": "far"}, " out for ~23 days with finger sprain, move to IR"]]
+
+
+def test_ir_call_says_how_long_and_why():
+    """Every shape the feeds send (2026-12-16): part and detail, part only, surgery, illness, personal, nothing, season."""
+    from app.lockin.calls import ir_words
+
+    say = lambda *a: ir_words("X", *a)[1]
+    assert say(10, False, "Finger", "Sprain") == " out for ~10 days with finger sprain, move to IR"
+    assert say(11, False, "Knee", None) == say(11, False, "Knee", "Not Specified") == " out for ~11 days with knee injury, move to IR"
+    assert say(None, True, "Achilles", "Surgery") == " out for the season after Achilles surgery, move to IR"
+    assert say(9, False, "Illness", None) == " out for ~9 days with illness, move to IR"
+    assert say(9, False, "Personal", None) == " out for ~9 days for personal reasons, move to IR"
+    assert say(None, False, "Undisclosed", None) == say(None, False, "", "") == " out, move to IR"
 
 
 def test_news_from_both_providers_is_one_entry_per_event():

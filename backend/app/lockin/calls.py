@@ -83,6 +83,22 @@ def words(w: dict, tag: str | None = None) -> dict:
     return {"title": ["Check ", backup, " @ ", {"time": w["alarm"]}], "line": None, "sub": []}
 
 
+_NO_REASON = {"", "undisclosed", "not specified", "not injury related"}
+
+
+def ir_words(name: str, days: int | None, season: bool, part: str | None, detail: str | None) -> list:
+    """The IR move as segs, with why: "P.J. Washington out for ~10 days with finger sprain, move to IR". `days` is an
+    estimate (None: unknown, left out); `part` and `detail` are the feed's words ("Finger", "Sprain"), either may be missing."""
+    part, detail = ("" if (x or "").lower() in _NO_REASON else x.lower().replace("achilles", "Achilles") for x in (part, detail))
+    if part in ("personal", "rest"):
+        why = " for personal reasons" if part == "personal" else " for rest"
+    elif detail:
+        why = f" {'after' if detail == 'surgery' else 'with'} {f'{part} {detail}'.strip()}"
+    else:
+        why = f" with {part}{'' if part == 'illness' else ' injury'}" if part else ""
+    return [{"name": name}, f" out{' for the season' if season else f' for ~{days} days' if days else ''}{why}, move to IR"]
+
+
 def plain(segs: list, tz) -> str:
     """A seg list as text (Telegram); times in `tz`."""
     from datetime import datetime

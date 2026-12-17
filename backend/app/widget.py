@@ -94,7 +94,7 @@ def card(view: dict, plan: dict) -> dict:
              for w in sorted(today.get("watch") or [], key=when) if (c := w.get("words"))]
     r = plan.get("roster") or {}
     alerts = ([f"Roster illegal: {', '.join(r['illegal'])} healthy on IR"] if r.get("illegal") else []) + \
-             ([f"Move {', '.join(r['ir_candidates'])} to IR"] if r.get("ir_candidates") else [])
+             [plain(c, tz) for c in r.get("ir_candidates") or []]
     chance = plan.get("win_chance")
     return {"league": view.get("league_name"), "week": view["week"], "updated": datetime.now(tz).isoformat(timespec="seconds"),
             "tz": view["tz"], "url": f"{app_url()}/today",

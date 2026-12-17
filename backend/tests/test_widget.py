@@ -10,7 +10,7 @@ from app import widget
 from app.core.services.app_state import AppState
 from app.lockin import api as season
 from app.lockin import service
-from app.lockin.calls import words
+from app.lockin.calls import ir_words, words
 from app.main import create_app
 from nba_fantasy_shared.providers.fixture_provider import FixturePlatformProvider, FixtureStatsProvider
 from nba_fantasy_shared.storage import JsonStore
@@ -22,7 +22,7 @@ LOCK = {"kind": "lock", "sid": "1", "name": "Ja Morant", "slot": "PG", "x": 41.2
 PLAN = {"name": "Mine", "user": "fan", "points": 210.5, "expected": 655.42, "win_chance": 0.634,
         "opponent": {"name": "Theirs", "user": "rival", "points": 198.0, "expected": 640.0},
         "today": {"watch": [{**LOCK, "words": words(LOCK)}], "moves": [{"sid": "2", "name": "B", "from": "BN", "to": "SG", "by": None}]},
-        "roster": {"illegal": [], "ir_candidates": ["C"]}}
+        "roster": {"illegal": [], "ir_candidates": [ir_words("C", 10, False, "Finger", "Sprain")]}}
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_the_link_reads_the_calls_as_plain_text(app):
     assert d["opponent"]["team"] == "Theirs"
     assert d["calls"] == [{"kind": "lock", "text": "Lock Ja Morant at PG for 41.2 FP", "line": None,
                            "detail": ["+11.2 FP over the ~30 FP still to come"], "at": LOCK["alarm"], "by": LOCK["by"]}]
-    assert d["moves"] == [{"name": "B", "from": "BN", "to": "SG", "by": None}] and d["alerts"] == ["Move C to IR"]
+    assert d["moves"] == [{"name": "B", "from": "BN", "to": "SG", "by": None}] and d["alerts"] == ["C out for ~10 days with finger sprain, move to IR"]
 
 
 def test_a_link_dies_with_the_account_or_the_league(app):
