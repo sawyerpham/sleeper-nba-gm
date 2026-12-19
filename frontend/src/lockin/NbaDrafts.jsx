@@ -112,7 +112,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
                       ? <span className="nd-move"><Tag abbr={p.team} name={p.team_name} /><Icon name="arrow-right" size={20} label="traded, first played for" /><Tag abbr={p.first_team} /></span>
                       : <Tag abbr={p.team} name={p.team_name} />}</td>
                     <td className="nd-from"><div>{p.logo && <OriginLogo path={p.logo} />}<span data-tip={p.school_short === p.school ? undefined : p.school}>{p.school_short}</span></div></td>
-                    <td className="players-owner">{owner ? <TeamName t={owner} size={40} record={false} mine={owner.is_user} /> : <span className={p.team_now ? "muted" : "muted nd-gone"}>{p.team_now ? "Free agent" : "-"}</span>}</td>
+                    <td className="players-owner">{owner ? <TeamName t={owner} size={40} mine={owner.is_user} /> : <span className={p.team_now ? "muted" : "muted nd-gone"}>{p.team_now ? "Free agent" : "-"}</span>}</td>
                     <td className="nd-level"><div><span>NBA</span></div>{p.college && <div className="nd-college"><span>Col<i>lege</i></span></div>}</td>
                     {STATS.map(([k]) => <td key={k} className="num"><div className={career ? "" : "muted"}>{num(career, k)}</div>{p.college && <div className="nd-college">{num(p.college, k)}</div>}</td>)}
                   </tr>
