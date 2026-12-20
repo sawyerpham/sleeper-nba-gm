@@ -252,7 +252,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-sheet > .panel { scrollbar-width: none; } .ap-sheet > .panel::-webkit-scrollbar { display: none; }
 .ap .ap-mascot-row { justify-content: center; background: none; }
 .ap-mascot { margin: 0; flex: none; font: 600 var(--fs-2xs)/1.15 var(--font-code); color: var(--muted); white-space: pre; background: none; border: 0 !important; }
-.ap-rec { flex: none; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ap-rec { flex: none; font-size: var(--fs-md); font-weight: 500; color: var(--muted); }   /* the same text as the tip time across the row */
 
 /* Sign-in (core/Auth.jsx) */
 .ap-login { min-height: 100svh; display: grid; place-items: center; padding: 16px; }
