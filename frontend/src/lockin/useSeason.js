@@ -68,7 +68,7 @@ export default function useSeason(leagueId, onWeek) {
   const setLock = (sid, gameDate, mark, auto = false) => {
     asked.current += 1;
     saving.current += 1;
-    setPlan((p) => markLock(p, sid, gameDate, mark));
+    if (!auto) setPlan((p) => markLock(p, sid, gameDate, mark));
     queue.current = queue.current.then(() => api.post(`/leagues/${leagueId}/season/locks`, { week: data.week, sleeper_id: sid, game_date: gameDate, mark, auto }))
       .catch((e) => setError(e.message)).finally(() => { saving.current -= 1; if (!saving.current) setTick((t) => t + 1); });
   };

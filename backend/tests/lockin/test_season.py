@@ -267,16 +267,46 @@ def test_the_score_holds_while_sleeper_counts_another_game_at_every_read():
     assert _lineups([a]) == _lineups([b]) != _lineups([{**a, "starters": ["b"]}])   # no reload for points alone
 
 
-def test_a_confirmed_prediction_never_replaces_an_answer(tmp_path):
-    """Looking at Today saves a predicted lock, unless you already said locked or not locked."""
-    from app.lockin.service import read_locks, write_lock
+def test_the_apps_locks_are_kept_apart_and_yours_always_win(fixture_world, tmp_path):
+    """Looking at Today saves a predicted lock as the app's: never over an answer of yours, gone once you give one, shown as
+    predicted, and corrected when many reads clearly say otherwise."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.lockin.service import read_locks, seen_lock, team_plan, write_lock
     from nba_fantasy_shared.storage import JsonStore
 
-    store = JsonStore(tmp_path)
+    store, mon, thu = JsonStore(tmp_path), "2026-12-07", "2026-12-10"
+    saved = lambda: read_locks(store, "L", 8)
     write_lock(store, "L", 8, "a", "")
-    write_lock(store, "L", 8, "a", "2026-12-10", auto=True)
-    write_lock(store, "L", 8, "b", "2026-12-10", auto=True)
-    assert read_locks(store, "L", 8) == {"a": "", "b": "2026-12-10"}
+    write_lock(store, "L", 8, "a", thu, auto=True)
+    assert saved() == {"a": ""}
+    write_lock(store, "L", 8, "a", None)
+    for yours, left in ((("locked", mon), {"a": mon}), (("unlocked", thu), {"a": ""}), (("unlocked", mon), {"a@auto": thu}),
+                        (("unlockable", thu), {"a": "", f"a@{thu}": "unlockable"})):
+        write_lock(store, "L", 8, "a", thu, auto=True)
+        assert saved() == {"a@auto": thu}
+        write_lock(store, "L", 8, "a", yours[1], mark=yours[0])
+        assert saved() == left
+        for day in (None, thu):   # back to no answers
+            write_lock(store, "L", 8, "a", day, mark="unlocked")
+        write_lock(store, "L", 8, "a", None)
+
+    now = datetime.now(timezone.utc)
+    g = lambda day, hours, fp: {"date": day, "proj": 10.0, "fp": fp, "state": "post", "tip": (now - timedelta(hours=hours)).isoformat()}
+    two, reads = [g(mon, 90, 12.75), g(thu, 20, 4.3)], lambda *pts: [(now.timestamp() - 60 * i, {"a": x}) for i, x in enumerate(pts)]
+    assert seen_lock([], "a", two, mon) == seen_lock(reads(*[4.3] * 10), "a", two, mon) == mon            # too few reads: it stands
+    assert seen_lock(reads(*[12.75] * 14, *[4.3] * 16), "a", two, mon) == mon                              # no clear majority: it stands
+    assert seen_lock(reads(*[4.3] * 30), "a", two, mon) is None                                            # clearly his latest: not locked on Monday
+    assert seen_lock(reads(*[12.75] * 30), "a", two, thu) == mon and seen_lock(reads(*[4.3] * 30), "a", two, thu) == thu
+
+    view = {"today": thu, "dates": [mon, "2026-12-13"], "roster_positions": ["PG"], "reserve_slots": 0,
+            "matchups": [[{"roster_id": 1, "points": 0.0, "starters": ["a"], "players": ["a"], "players_points": {}, "seen_locks": {"a": mon}}]],
+            "players": {"a": {"player_id": None, "name": "a", "team": "DEN", "pos": ["PG"], "injury": "healthy", "injury_note": "", "retired": False,
+                              "games": [*two, {**g("2026-12-12", -40, None), "state": "pre"}]}},
+            "teams": [{"roster_id": 1, "name": "t", "is_user": True, "players": ["a"], "starters": ["a"], "reserve": []}]}
+    row = lambda manual: [team_plan(make_session(fixture_world), view, manual=manual)["players"][0][k] for k in ("lock_status", "lock_date", "lock_saved")]
+    assert row({}) == ["guess", mon, False] and row({"a@auto": mon}) == ["guess", mon, True]
+    assert row({"a@auto": mon, "a": thu}) == ["locked", thu, False] and row({"a@auto": mon, "a": ""}) == ["no", None, False]
 
 
 def test_a_game_marked_unlockable_is_never_locked_or_counted(fixture_world, tmp_path):

@@ -237,7 +237,7 @@ def sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
 
 class LockIn(BaseModel):
     """Body to set a lock answer: week, Sleeper player id, a game's date ("" = not locked, null = forget) and what it is.
-    auto: a predicted lock the user saw on Today and left alone, which never replaces an answer."""
+    auto: a predicted lock the user saw on Today and left alone: saved as the app's, never over the user's answer."""
     week: int
     sleeper_id: str
     game_date: str | None

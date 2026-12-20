@@ -199,9 +199,9 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
     return () => clearTimeout(t);
   }, [focusRid, myRid, week, leagueId, s.data]);
   const setLock = (sid, date, mark) => { asked.current += 1; setOther((o) => o && { ...o, plan: markLock(o.plan, sid, date, mark) }); s.setLock(sid, date, mark); };
-  // Predicted locks on your own lineup that you looked at for SEEN_MS and left alone count as right: saved like your own.
+  // Predicted locks on your own lineup that you looked at for SEEN_MS and left alone count as right: saved as the app's (lock_saved), still dashed, and never over an answer of yours.
   const guesses = view === "week" && s.week === null && !demo && (focusRid == null || focusRid === myRid)
-    ? (s.plan?.players || []).filter((r) => r.lock_status === "guess").map((r) => `${r.sid} ${r.lock_date}`).join() : "";
+    ? (s.plan?.players || []).filter((r) => r.lock_status === "guess" && !r.lock_saved).map((r) => `${r.sid} ${r.lock_date}`).join() : "";
   useEffect(() => {
     if (!guesses) return undefined;
     let seen = 0;
