@@ -290,7 +290,7 @@ function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
                   <span className="lm-score">
                     {w && Math.abs(w.expected - w.points) >= 0.005 && <span className="mu-exp-total"><Num>{fp(w.expected)}</Num></span>}
                     <strong><Num>{fp(w?.points ?? m.points ?? 0)}</Num></strong>
-                    {!over && w?.win_chance != null && <span className="small muted lm-wp"><Num>{pct(w.win_chance)}</Num></span>}
+                    {!over && w?.win_chance != null && <span className={`small lm-wp ${w.win_chance >= 0.5 ? "good-text" : "warn-text"}`}><Num>{pct(w.win_chance)}</Num></span>}
                   </span>
                 </button>
               );
