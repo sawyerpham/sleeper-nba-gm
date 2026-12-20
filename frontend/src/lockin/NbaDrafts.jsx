@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { qs } from "../api.js";
 import useGet from "../core/useGet.js";
 import Icon from "../core/Icon.jsx";
+import { useUiPref } from "../core/uiPrefs.js";
 import { PosList, PosTag } from "../core/Pos.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import StatTable, { useSort } from "../core/StatTable.jsx";
@@ -21,10 +22,10 @@ const collegeNote = (year) => (year < 2002 ? "No college stats this far back. Co
 
 /** The logo of a college (its dark-mode version on a dark page) or a country's flag, from ESPN's small-size image service. */
 function OriginLogo({ path, size = 44 }) {
-  const url = (p) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/${p}.png&h=88&w=88`;
+  const url = (p) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/${p}.png&h=88&w=88`, x = useUiPref("x_theme");   // the X theme is always dark
   return (
     <picture>
-      {path.startsWith("ncaa") && <source media="(prefers-color-scheme: dark)" srcSet={url(path.replace("/500/", "/500-dark/"))} />}
+      {path.startsWith("ncaa") && <source media={x ? "all" : "(prefers-color-scheme: dark)"} srcSet={url(path.replace("/500/", "/500-dark/"))} />}
       <img src={url(path)} width={size} height={size} alt="" loading="lazy" />
     </picture>
   );

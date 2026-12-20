@@ -452,7 +452,7 @@ function Slate({ data, s, rid }) {
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
   const shut = mobile && !open;
-  const head = <>NBA Games <span className="small muted">{list.length} games{date > data.today ? ` ${dayName(date)}` : ""}</span></>;
+  const head = <><img className="ap-nba" src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/nba.png&h=88&w=88" alt="" />NBA <span className="small muted">{list.length} games{date > data.today ? ` ${dayName(date)}` : ""}</span></>;
   return (
     <section className="panel ap-group" data-testid="slate">
       <h3>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</h3>

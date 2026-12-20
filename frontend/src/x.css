@@ -1,0 +1,35 @@
+/* The X theme (Settings > Appearance): always dark, on black, with X's card gradient. vite.config.js gives it the dark colors of colors.js;
+   this is what differs from them. Every grey surface is the same gradient, so a tile on a panel shows by its edge (--border-inner).
+   The surfaces are gradients here, and a gradient can't be mixed, or fill text, a line or a table cell: those spots read
+   var(--flat-panel, var(--panel)) in the other files, and --flat-* exists only in this theme. */
+html:root[data-look="x"] {
+  --flat-panel: var(--x-grey); --flat-panel-2: var(--x-grey); --flat-panel-solid: var(--x-grey); --flat-primary-soft: color-mix(in srgb, var(--primary) 20%, var(--black));
+  --panel: linear-gradient(135deg, var(--x-grey) 29%, var(--black) 68%);   /* measured on X's own cards, so not eased like our other gradients */
+  --panel-2: var(--panel); --panel-solid: var(--panel); --header: var(--black);
+  --primary-soft: linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, var(--black)) 29%, color-mix(in srgb, var(--primary) 9%, var(--black)) 68%);
+  --x-button: linear-gradient(135deg, var(--primary) 29%, color-mix(in srgb, var(--primary) 62%, var(--black)) 100%);
+  --shadow: none; --glass: none;
+  color-scheme: dark;
+}
+html:root[data-look="x"] body { background: var(--page); }
+html:root[data-look="x"] th { background: var(--x-grey); }
+html:root[data-look="x"] table.depth-grid th { background: none; }
+/* Fields: :where keeps this as weak as the rule it replaces, so a field that is see-through on purpose stays so. */
+:where(html[data-look="x"]) :is(input, select, textarea), html:root[data-look="x"] .team-pick > summary { background: var(--panel) var(--black); }
+/* The open one of a row of tabs is the same gradient as the row: its edge marks it. */
+html:root[data-look="x"] .profile-tabs button.active { box-shadow: inset 0 0 0 1px var(--border); }
+html:root[data-look="x"] :is(.tp-game.is-today, .ap-banner) { background: var(--primary-soft); }
+
+/* Blue fills: the buttons, and the open tab and league in the sidebar. */
+html:root[data-look="x"] :is(button.primary, .day-pick button.active, .ap-matchups button.on, .gch-lockbtn.corner.watch, .watch-btn.on) { background: var(--x-button); }
+html:root[data-look="x"] button.primary:hover { filter: brightness(0.88); }
+html:root[data-look="x"] .ap :is(.ap-nav, .ap-league-menu) button.active { background: var(--primary-soft); }
+
+/* The sidebar has no box of its own, only white icons; on a phone, where pages scroll under it, it is plain black. */
+html:root[data-look="x"] .ap-side::before { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html:root[data-look="x"] :is(.ap-tile, .ap-brand-icon, .ap button.ap-brand-icon, .ap-call-icon) { background: none; box-shadow: none; color: var(--white); }
+html:root[data-look="x"] .ap-login .ap-brand-icon { place-items: center start; }
+html:root[data-look="x"] .ap-tile { font-size: var(--fs-2xl); }
+html:root[data-look="x"] .ap-league-name strong { display: none; }
+html:root[data-look="x"] .ap-league-name small { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+@media (max-width: 699px) { html:root[data-look="x"] .ap-side::before { inset: 0; border-radius: 0; background: var(--page); } }

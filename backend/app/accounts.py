@@ -38,7 +38,7 @@ LIMITS = {
     "demo": [("user_id", 500, 3600)],          # demo sign-ins, all visitors together (one shared demo account)
     "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues" and "whose team is this name": 2-3 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
-UI_DEFAULTS = {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}   # display settings, per account (Settings > Appearance)
+UI_DEFAULTS = {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": False}   # display settings, per account (Settings > Appearance)
 NEW_UI = {**UI_DEFAULTS, "swap_arrows": False, "table_view": True}   # saved on each new account; accounts from before 2026-12-12 that never changed a setting keep UI_DEFAULTS
 EVENT_KEEP_DAYS = 90   # usage events (with their IPs) older than this are deleted by prune(), run with the daily backup
 

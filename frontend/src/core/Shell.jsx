@@ -109,7 +109,7 @@ export function SettingsModal({ app, user }) {
   const close = () => app.setSettingsOpen(false);
   const backdrop = useBackdrop(close);
   useBackClose(app.settingsOpen, close);
-  const arrows = useUiPref("swap_arrows"), nicks = useUiPref("nicknames"), timeline = useUiPref("timeline"), tableView = useUiPref("table_view");
+  const arrows = useUiPref("swap_arrows"), nicks = useUiPref("nicknames"), timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), xTheme = useUiPref("x_theme");
   if (!app.settingsOpen) return null;
   return (
     <div className="modal-backdrop" {...backdrop} data-testid="settings-modal">
@@ -122,6 +122,8 @@ export function SettingsModal({ app, user }) {
           <button className="small danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></p>}
       </div>
       <div className="panel section-card" data-testid="section-appearance"><h2>Appearance</h2>
+        <label className="inline">Theme <select value={xTheme ? "x" : "default"} onChange={(e) => setUiPref("x_theme", e.target.value === "x")} data-testid="theme">
+          <option value="default">Default</option><option value="x">X</option></select></label>
         <label className="inline"><input type="checkbox" checked={arrows} onChange={(e) => setUiPref("swap_arrows", e.target.checked)} data-testid="arrows" /> Swap arrows</label>
         <label className="inline"><input type="checkbox" checked={timeline} onChange={(e) => setUiPref("timeline", e.target.checked)} data-testid="timeline-pref" /> Timeline</label>
         <label className="inline"><input type="checkbox" checked={tableView} onChange={(e) => setUiPref("table_view", e.target.checked)} data-testid="table-view" /> Table view</label>

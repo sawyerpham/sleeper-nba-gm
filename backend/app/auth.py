@@ -196,6 +196,7 @@ class UiIn(BaseModel):
     nicknames: bool = True
     timeline: bool = True
     table_view: bool = False
+    x_theme: bool = False
 
 
 @router.put("/ui")

@@ -37,6 +37,9 @@ export default {
   selected: [fade("primary", 12), fade("primary", 22)], // The selected table row
   progress: [fade("#787880", 20), fade("white", 16)], // The empty part of a progress bar
 
+  // ---------- X theme ----------
+  "x-grey": "#0f0f0f", // The light corner of every box, which fades to black like X's cards; the rest of the theme uses the dark colors here
+
   // ---------- Text ----------
   text: ["#1d1d1f", "#f5f5f7"], // Normal text
   muted: ["#5f5f66", "#98989f"], // Grey text: labels, times, records, anything less important

@@ -448,8 +448,8 @@ def test_display_settings_are_saved_on_the_account(app):
     nicknames on and swap arrows off; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": True}
-    assert c.put("/api/auth/ui", json={"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}).json() == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False}
+    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": True, "x_theme": False}
+    assert c.put("/api/auth/ui", json={"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True}).json() == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True}
     assert c.get("/api/auth/me").json()["ui"]["swap_arrows"] is True
 
 

@@ -21,7 +21,7 @@ const pxToRem = {
   },
 };
 
-/** src/colors.js as the stylesheet "virtual:colors.css" (light values, then dark ones), and its page color as the phone browser's bar.
+/** src/colors.js as the stylesheet "virtual:colors.css" (light values, then dark ones, which the X theme always has), and its page color as the phone browser's bar.
     The config imports colors.js, so the dev server restarts and reloads the page when a color changes. */
 const colorsCss = () => {
   const ID = "/__colors.css", mode = (i) => Object.entries(colors).map(([name, v]) => `--${name}: ${[v].flat().at(i)};`).join("\n");
@@ -29,7 +29,7 @@ const colorsCss = () => {
   return {
     name: "colors",
     resolveId: (id) => (id === "virtual:colors.css" ? ID : undefined),
-    load: (id) => (id === ID ? `:root {\n${mode(0)}\n}\n@media (prefers-color-scheme: dark) {\n:root {\n${mode(-1)}\n}\n}` : undefined),
+    load: (id) => (id === ID ? `:root {\n${mode(0)}\n}\n@media (prefers-color-scheme: dark) {\n:root {\n${mode(-1)}\n}\n}\n:root[data-look="x"] {\n${mode(-1)}\n}` : undefined),
     transformIndexHtml: () => ["light", "dark"].map((m, i) => ({ tag: "meta", attrs: { name: "theme-color", content: bar(-i), media: `(prefers-color-scheme: ${m})` } })),
   };
 };
