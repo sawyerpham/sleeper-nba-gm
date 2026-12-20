@@ -338,7 +338,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 
 /* Laptop: less room for the photos, so the scores line up from tile to tile. */
 @media (min-width: 1280px) and (max-width: 1849px) { .ap .ap-game { --mine-w: 72px; grid-template-columns: minmax(max-content, 1fr) minmax(0, 103px) auto; } }
-@media (min-width: 1280px) and (max-width: 1365px) { .ap .ap-game { --mine-w: 48px; } }
+@media (min-width: 1280px) and (max-width: 1365px) { .ap .ap-game { --mine-w: 64px; } }
 /* There and on a phone: a tighter row, so a long name (Timberwolves) fits with its record and the spread. */
 @media (min-width: 1280px) and (max-width: 1999px), (max-width: 430px) { .ap .ap-game { padding-inline: 10px; gap: 8px; } .ap-team { gap: 7px; } .ap-team img { width: 34px; height: 34px; } .ap-team strong { font-size: var(--fs-md); } .ap-team :is(.ap-rec, .ap-line) { font-size: var(--fs-sm); } }
 /* Narrow window (the app's 1279px "narrow"): NBA Games drops the my-players photo column and its divider; the win-chance ring goes. */
