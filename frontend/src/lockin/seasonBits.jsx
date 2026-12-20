@@ -48,7 +48,12 @@ export function SeasonTools({ s, leagueId }) {
 
 export const nowOf = (data) => (data.now ? Date.parse(data.now) : Date.now());
 
-export const nextCheckIn = (plan, nowMs) => (plan.timeline?.segments || []).slice(0, -1).map((x) => Date.parse(x.to)).find((ms) => ms > nowMs) ?? null;
+/** The next time to open Sleeper (ms; null: none): the timeline's next lineup change or the next timed call, whichever comes first. */
+export function nextCheckIn(data, plan) {
+  const nowMs = nowOf(data);
+  const times = [...(plan.timeline?.segments || []).slice(0, -1).map((x) => x.to), ...callsOf(data, plan).map((c) => c.when)].map((t) => Date.parse(t)).filter((ms) => ms > nowMs);
+  return times.length ? Math.min(...times) : null;
+}
 
 export function gamesOn(data, date, rid) {
   const mine = new Set(data.teams.find((t) => (rid != null ? t.roster_id === rid : t.is_user))?.players || []);

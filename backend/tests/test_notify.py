@@ -464,6 +464,8 @@ def test_alerts_go_out_at_the_users_lead_time():
     tip = "2026-11-21T00:30:00+00:00"
     assert retime({"kind": "lock", "by": tip, "alarm": "2026-11-21T00:00:00+00:00"}, prefs)["alarm"] == "2026-11-20T23:30:00+00:00"
     assert retime({"kind": "swap", "by": tip, "alarm": "x"}, prefs)["alarm"] == "2026-11-21T00:20:00+00:00"
+    check = retime({"kind": "swap", "by": tip, "alarm": "x", "words": {"title": ["Check ", {"name": "A"}, " @ ", {"time": "x"}], "line": None, "sub": []}}, prefs)
+    assert check["words"]["title"] == ["Check ", {"name": "A"}, " @ ", {"time": check["alarm"]}]
     assert retime({"kind": "gtd", "by": tip, "alarm": "x"}, prefs)["alarm"] == "2026-11-20T23:45:00+00:00"
     assert retime({"kind": "out", "by": tip, "alarm": "now"}, prefs)["alarm"] == "now"
     assert retime({"kind": "status", "alarm": "now"}, prefs)["alarm"] == "now"

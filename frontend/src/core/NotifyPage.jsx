@@ -6,7 +6,7 @@ import { Err, Swap } from "./motion.jsx";
 // [setting, label, text before the minutes box, lead setting, text after it]; no lead setting = the text alone.
 const KINDS = [
   ["lock", "Lock calls", "", "lock_lead", "min before the tip that closes a lock window"],
-  ["swap", "Keep / swap calls", "", "swap_lead", "min before a later bench player's tip (the call is final 5 min before)"],
+  ["swap", "Keep / swap calls", "", "swap_lead", "min before a later bench player's tip (the call is final 15 min before)"],
   ["out", "Player ruled OUT", "a starter ruled out before his tip, and any player on your roster newly listed Out"],
   ["dtd", "Player GTD / DTD", "a questionable starter", "dtd_lead", "min before his tip, and any player newly listed GTD / DTD"],
   ["cleared", "Player cleared to play", "a GTD / DTD / Out player whose tag is gone (or Probable)"],

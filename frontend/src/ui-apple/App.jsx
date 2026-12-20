@@ -304,7 +304,7 @@ function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
 }
 
 function Widgets({ data, plan, shown, open }) {
-  const nowMs = nowOf(data), next = nextCheckIn(shown || plan, nowMs);
+  const nowMs = nowOf(data), next = nextCheckIn(data, shown || plan);
   const p = shown || plan, wait = shown === null;
   const lockable = wait ? [] : lockableOf(p);
   const R = 34, C = 2 * Math.PI * R;

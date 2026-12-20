@@ -492,7 +492,6 @@ def _tip_group(tip: str | None, tips: list[str | None]) -> float:
         if t >= _minutes(tip):
             return start
     return _minutes(tip)
-ALARM_LEAD_MIN = 5
 
 
 def live_estimate(g: Game) -> float | None:
@@ -604,7 +603,7 @@ def _minus_minutes(iso: str | None, minutes: int) -> str | None:
 def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | None], slot_counts: dict[str, int] | None = None,
                 pinned=(), judge=None) -> list[dict]:
     """For every starter who plays today, the best bench player who could take his slot and tips LATER (any gap,
-    even 45 minutes): an alarm ALARM_LEAD_MIN before that tip, and the call KEEP / SWAP from the live score of the
+    even 45 minutes): an alarm at that tip's check-in (CHECK_LEAD_MIN before it), and the call KEEP / SWAP from the live score of the
     starter's game (PENDING until it starts). Also questionable (GTD) starters with a backup who plays today.
     judge(starter, backup, call, his slot) -> (win chance keeping, swapping) decides KEEP / SWAP, and which starter makes
     way, instead of expected FP. Not asked when his game beats the backup's and he has later games (call "open" False)."""
@@ -687,7 +686,7 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
         if decision != "KEEP":
             claimed.add(s.sid)
         lines.append({"kind": "swap", "sid": s.sid, "name": s.name, "slot": slot, "backup": b.name, "backup_sid": b.sid,
-                      "by": tip, "alarm": _minus_minutes(tip, ALARM_LEAD_MIN), **call, "decision": decision,
+                      "by": tip, "alarm": _minus_minutes(tip, CHECK_LEAD_MIN), **call, "decision": decision,
                       "options": [{"sid": o[0].sid, "name": o[0].name, "slot": o[1], **o[2]} for o in opts]})
     return lines
 

@@ -54,7 +54,7 @@ NL = "\n"
 class NotifyPrefs(BaseModel):
     """Which pushes to send. lock_min_wpa: a lock call goes out only when locking adds at least this many points of win
     chance over leaving the game open (0 = every lock call). The *_lead fields: how many minutes before the tip each kind
-    goes out (retime). A keep / swap call is only final ALARM_LEAD_MIN (5) before the tip, when the starters' live games
+    goes out (retime). A keep / swap call is only final CHECK_LEAD_MIN (15) before the tip, when the starters' live games
     are read: a longer swap_lead sends the check earlier, and the SWAP follows if it turns into one."""
     lock: bool = True
     lock_min_wpa: int = Field(0, ge=0, le=100)
@@ -331,7 +331,10 @@ def retime(w: dict, prefs: dict) -> dict:
     k = LEAD_PREF.get(w["kind"])
     if not k or w.get("alarm") in (None, "now") or w.get("by") in (None, "now"):
         return w
-    return {**w, "alarm": (_t(w["by"]) - timedelta(minutes=prefs.get(k, 0))).isoformat()}
+    alarm = (_t(w["by"]) - timedelta(minutes=prefs.get(k, 0))).isoformat()
+    if w.get("words"):   # "Check X @ 5:45 PM" names the time it goes out
+        w = {**w, "words": {**w["words"], "title": [{"time": alarm} if isinstance(s, dict) and "time" in s else s for s in w["words"]["title"]]}}
+    return {**w, "alarm": alarm}
 
 
 def with_move(w: dict, moves: list[dict]) -> dict:
