@@ -235,6 +235,38 @@ def test_a_lock_is_only_seen_in_many_reads_after_a_later_game_is_over():
     assert seen_lock([(now.timestamp() - 18 * 3600, {"a": 12.75})] * 30, "a", two) is None   # read before the later game was over
 
 
+def test_the_score_holds_while_sleeper_counts_another_game_at_every_read():
+    """2026-12-20: 111.4 to 135.7 within 75 s with nothing being played. Your locks count their own game, the rest what most reads say."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.lockin.service import _lineups, steady_score
+
+    now = datetime.now(timezone.utc)
+    g = lambda day, hours, fp, st="post": {"date": f"2026-12-{day}", "fp": fp, "state": st, "tip": (now - timedelta(hours=hours)).isoformat()}
+    players = {"mine": {"games": [g(14, 120, 24.4), g(18, 30, 3.3)]}, "open": {"games": [g(16, 80, 12.45), g(18, 30, 9.95)]},
+               "other": {"games": [g(16, 80, 8.45), g(18, 30, 5.75)]}, "sat": {"games": [g(16, 80, 9.4)]}}
+    answers = {"mine": "2026-12-14", "open": "", "open@2026-12-16": "unlockable"}
+    reads = []
+
+    def score(mine, open_, other, sat=0.0, who=players):
+        """The score shown after one more read of Sleeper's counted points."""
+        raw = {"mine": mine, "open": open_, "other": other, "sat": sat}
+        reads.append((now.timestamp() - 600 + len(reads), raw))
+        side = {"starters": [*raw, "0"], "players": [*raw], "players_points": raw, "points": sum(raw.values()), "seen_locks": {}}
+        steady_score(side, who, reads, answers, "week")
+        return side["points"]
+
+    flips = [(24.4, 9.95, 8.45), (3.3, 12.45, 5.75)] * 20   # a 50/50 split never moves it
+    assert {score(*f) for f in flips} == {round(24.4 + 9.95 + 8.45, 2)}
+    assert [score(3.3, 9.95, 5.75) for _ in range(40)][-1] == round(24.4 + 9.95 + 5.75, 2)   # a clear lead does
+    assert score(3.3, 9.95, 5.75, sat=9.4) == round(24.4 + 9.95 + 5.75, 2)   # in the lineup after his game: one read isn't enough
+    live = {**players, "other": {"games": [g(16, 80, 8.45), g(20, 0.2, 7.0, "in")]}}
+    reads.clear()
+    assert [score(24.4, 9.95, x / 2, who=live) for x in range(8)][-1] == round(24.4 + 9.95 + 7.0, 2)   # a game being played counts as it goes
+    a, b = ({"roster_id": 1, "starters": ["a"], "points": p, "players_points": {"a": p}} for p in (1.0, 2.0))
+    assert _lineups([a]) == _lineups([b]) != _lineups([{**a, "starters": ["b"]}])   # no reload for points alone
+
+
 def test_a_confirmed_prediction_never_replaces_an_answer(tmp_path):
     """Looking at Today saves a predicted lock, unless you already said locked or not locked."""
     from app.lockin.service import read_locks, write_lock

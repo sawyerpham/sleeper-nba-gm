@@ -92,6 +92,7 @@ _failed: dict[str, tuple[float, Exception]] = {}         # url -> its last faile
 # matchups url -> [(time, {sid: counted points})], at most one a minute: seen_lock's evidence.
 # ponytail: in memory, so a restart starts counting again; store it if predictions are missed after deploys.
 _reads: dict[str, deque] = {}
+_picked: dict[tuple[str, str], str] = {}   # (matchups url, sid) -> steady_count's pick: a game date, or "" = nothing counts
 DATA_STORE = JsonStore(DEFAULT_DATA_DIR)   # the data dir; tests point it at a temp dir (conftest)
 LEAGUE_URL = f"{SLEEPER}/v1/league/"
 
@@ -150,12 +151,18 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
             reads = _reads.setdefault(url, deque(maxlen=120))
             if not reads or time.time() - reads[-1][0] >= 60:
                 reads.append((time.time(), {sid: pts for m in data for sid, pts in (m.get("players_points") or {}).items()}))
-        if not hit or hit[1] != data:
+        if not hit or (_lineups(hit[1]) != _lineups(data) if "/matchups/" in url else hit[1] != data):
             _changed[url] = time.time_ns()
         _cache[url] = (time.monotonic(), data)
         return data
     fetch.platform = platform
     return fetch
+
+
+def _lineups(matchups: list[dict] | None) -> list[dict]:
+    """A matchups answer without its points: they differ at every read with nothing played (steady_count), and real ones
+    move the box scores too, so alone they are no change."""
+    return [{k: v for k, v in m.items() if k not in ("points", "starters_points", "players_points")} for m in matchups or []]
 
 
 def live_version(session, fetch: Fetch) -> str:
@@ -533,8 +540,10 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
                         "nick": nicks.get(sid), "vet": vet}
 
     reads = list(_reads.get(f"{SLEEPER}/v1/league/{lid}/matchups/{week}", ()))
+    answers = read_locks(DATA_STORE, lg.league_id, week)
     for m in (m for sides in pairs.values() for m in sides):
         m["seen_locks"] = {sid: when for sid in m["players"] or [] if (when := seen_lock(reads, sid, players[sid]["games"]))}
+        steady_score(m, players, reads, answers, f"{SLEEPER}/v1/league/{lid}/matchups/{week}")
 
     team_games: dict[str, int] = {}
     for (d, team) in plays:
@@ -715,6 +724,7 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
 
 
 SETTLE_S = 3 * 3600   # tip to surely final and scored
+SWITCH_MIN, SWITCH_SHARE = 5, 0.25   # steady_count: how far another game must lead to replace the one shown
 SEEN_MIN, SEEN_SHARE = 20, 0.75   # on 4 h of reads (2026-12-10): 2 of 120 starters ever changed verdict, 6 at 10 / 0.6
 
 
@@ -733,6 +743,55 @@ def seen_lock(reads: list[tuple[float, dict]], sid: str, games: list[dict]) -> s
     pts, n = Counter(votes).most_common(1)[0]
     same = [g for g in done if pts and abs(g["fp"] - pts) < 0.06]
     return same[-1]["date"] if same and same[-1] is not done[-1] and n >= SEEN_SHARE * len(votes) else None
+
+
+def steady_count(key: tuple[str, str], reads: list[tuple[float, dict]], sid: str, games: list[dict], counted: float) -> float:
+    """What a player counts for, from many of Sleeper's reads instead of the last one (`counted`). Each read counts any one
+    of his games, with nothing being played (2026-12-20: one team's total was 111.4 to 135.7 within 75 s, while the box
+    scores never moved). So the reads vote for a game, and its box score is the value. The pick (_picked) changes only
+    when another game leads by SWITCH_MIN votes and SWITCH_SHARE of them, so a near tie can't flip back and forth.
+    Reads from before his latest game's tip don't vote, nor, once it is over, those from while it was played."""
+    played = [g for g in games if g["fp"] is not None]
+    if not played:
+        return counted
+    last, since = played[-1], 0.0
+    if last["tip"]:
+        since = datetime.fromisoformat(last["tip"].replace("Z", "+00:00")).timestamp()
+        since += SETTLE_S if since + SETTLE_S <= time.time() else 0
+    votes: Counter = Counter()
+    recent = [r for at, r in reads if at >= since] or ([] if key in _picked else [{sid: counted}])
+    for pts, n in Counter(r.get(sid) or 0.0 for r in recent).items():
+        same = [g for g in played if abs(g["fp"] - pts) < 0.06]
+        if same or last["state"] == "in":
+            votes[(same or [last])[-1]["date"]] += n
+        elif not pts:
+            votes[""] += n
+    now = _picked.get(key)
+    if votes:
+        top, n = votes.most_common(1)[0]
+        if now is None or n - votes[now] >= max(SWITCH_MIN, SWITCH_SHARE * votes.total()):
+            now = _picked[key] = top
+    return counted if now is None else next((g["fp"] for g in played if g["date"] == now), 0.0)
+
+
+def steady_score(side: dict, players: dict[str, dict], reads: list[tuple[float, dict]], answers: dict[str, str], url: str) -> None:
+    """Replaces a matchup side's points with ones that only move when something happened. Each player counts the game you
+    marked as his lock, else the one seen_lock saw, else his latest game if you said he isn't locked (never one that can't
+    be locked), else steady_count. The team's score is its starters' sum, as Sleeper adds it up."""
+    raw = side["players_points"]
+    if not raw:
+        return
+    counts = {}
+    for sid in side["players"] or []:
+        games = players[sid]["games"]
+        fp = {g["date"]: g["fp"] for g in games if g["fp"] is not None}
+        when = answers.get(sid, side["seen_locks"].get(sid))
+        if when == "":
+            when = max((d for d in fp if game_key(sid, d) not in answers), default=None)
+        counts[sid] = fp[when] if when in fp else steady_count((url, sid), reads, sid, games, raw.get(sid) or 0.0)
+    side["players_points"] = counts
+    side["starters_points"] = [counts.get(sid, raw.get(sid) or 0.0) for sid in side["starters"] or []]
+    side["points"] = round(sum(side["starters_points"]), 2)
 
 
 def detect_lock(counted: float | None, games: list[dict], manual: str | None) -> tuple[str, str | None]:
@@ -956,7 +1015,7 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
 
 
 def _sleeper_points(side: dict) -> float:
-    """A team's score this week as Sleeper has it (its matchup's points), never one rebuilt from lock answers."""
+    """A team's score this week: its matchup's points, which week_view made steady (steady_score)."""
     return round(side.get("points") or 0.0, 2)
 
 

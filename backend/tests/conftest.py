@@ -16,6 +16,7 @@ def _espn_days_in_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "DATA_STORE", JsonStore(tmp_path))
     monkeypatch.setattr(service, "_days", None)
     monkeypatch.setattr(service, "_final", {})
+    monkeypatch.setattr(service, "_picked", {})
 
 
 @pytest.fixture(scope="session")
