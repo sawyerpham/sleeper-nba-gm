@@ -315,7 +315,8 @@ def _saved_days() -> dict[str, dict]:
 
 
 def espn_day(fetch: Fetch, day: str, today: date) -> dict[str, dict]:
-    """team code -> {tip (UTC ISO), state pre/in/post, detail, opp, home, record, opp_record} for one date's games.
+    """team code -> {tip (UTC ISO), state pre/in/post, detail, opp, home, record, opp_record, spread (points this team gets from
+    the sportsbooks: -7.5 = favored by 7.5; None without a line)} for one date's games.
     A finished day comes from disk; today and yesterday refresh every LIVE_TTL, later days every FUTURE_TTL."""
     saved = _saved_days().get(day)
     if saved is not None:
@@ -328,11 +329,13 @@ def espn_day(fetch: Fetch, day: str, today: date) -> dict[str, dict]:
         teams = {c["homeAway"]: ESPN_TEAM.get(c["team"]["abbreviation"], c["team"]["abbreviation"]) for c in comp["competitors"]}
         score = {c["homeAway"]: c.get("score") for c in comp["competitors"]}
         rec = {c["homeAway"]: next((r.get("summary") for r in c.get("records") or [] if r.get("type") == "total"), None) for c in comp["competitors"]}
+        line = next((o["spread"] for o in comp.get("odds") or [] if o and o.get("spread") is not None), None)   # the home team's
         st = e["status"]["type"]
         for side, team in teams.items():
             other = "away" if side == "home" else "home"
             out[team] = {"tip": e["date"], "state": st["state"], "detail": st.get("shortDetail", ""), "event": e.get("id"),
                          "opp": teams[other], "home": side == "home", "record": rec[side], "opp_record": rec[other],
+                         "spread": line if line is None or side == "home" else -line,
                          "score": score[side] if st["state"] != "pre" else None, "opp_score": score[other] if st["state"] != "pre" else None,
                          "period": e["status"].get("period") or 0, "clock": float(e["status"].get("clock") or 0)}
     if out and all(g["state"] == "post" for g in out.values()):
@@ -519,7 +522,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
                           "proj_min": round(float(p.get("sp") or 0) / 60, 1) if p else None,
                           "period": tip.get("period", 0), "clock": tip.get("clock", 0.0),
                           "score": tip.get("score"), "opp_score": tip.get("opp_score"),
-                          "record": tip.get("record"), "opp_record": tip.get("opp_record"),
+                          "record": tip.get("record"), "opp_record": tip.get("opp_record"), "spread": tip.get("spread"),
                           "b2b": b2b(d, team), "event": tip.get("event"),
                           "box": {k: int(st.get(k) or 0) for k in BOX_KEYS} if played else None})
             g = games[-1]

@@ -57,6 +57,7 @@ export function gamesOn(data, date, rid) {
     if (g.date !== date || !g.event || !p.team) continue;
     const e = out.get(g.event) || {
       event: g.event, state: g.state, detail: g.detail, tip: g.tip, mine: 0, sel: { game: g, team: p.team, sid, name: p.name },
+      favorite: !g.spread ? null : g.spread < 0 ? p.team : g.opp, spread: g.spread ? -Math.abs(g.spread) : null,
       ...(g.home ? { home: p.team, away: g.opp, homeScore: g.score, awayScore: g.opp_score, homeRecord: g.record, awayRecord: g.opp_record } : { away: p.team, home: g.opp, awayScore: g.score, homeScore: g.opp_score, awayRecord: g.record, homeRecord: g.opp_record }),
     };
     if (mine.has(sid)) { e.mine += 1; (e.mineSids ||= []).push(sid); }

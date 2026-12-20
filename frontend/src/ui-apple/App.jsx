@@ -445,7 +445,7 @@ function Mine({ sids, players }) {
   );
 }
 
-/** The day's NBA games; on a phone folded shut under its heading until tapped open. */
+/** The day's NBA games, before tip with the point spread on the favorite's row; on a phone folded shut under its heading until tapped open. */
 function Slate({ data, s, rid }) {
   const { list: matches } = useNBAMatches();
   const { date, list } = slate(data, rid);
@@ -461,9 +461,9 @@ function Slate({ data, s, rid }) {
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
-              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && <b><Num>{sc ?? ""}</Num></b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
+              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" ? <b><Num>{sc ?? ""}</Num></b> : g.favorite === t && <b className="ap-line" data-tip={`Point spread: ${t} favored by ${-g.spread}`}>{g.spread}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
             ))}
-            {g.state === "pre" && <b className="ap-vs">-</b>}
+            {g.state === "pre" && !g.favorite && <b className="ap-vs">-</b>}
           </span>
           <Mine sids={g.mineSids || []} players={data.players} />
           <span className="ap-meta">
