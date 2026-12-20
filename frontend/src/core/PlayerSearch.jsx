@@ -12,6 +12,8 @@ export const TEAMS = ("ATL Atlanta Hawks,BOS Boston Celtics,BKN Brooklyn Nets,CH
   "NOP New Orleans Pelicans,NYK New York Knicks,OKC Oklahoma City Thunder,ORL Orlando Magic,PHI Philadelphia 76ers,PHX Phoenix Suns," +
   "POR Portland Trail Blazers,SAC Sacramento Kings,SAS San Antonio Spurs,TOR Toronto Raptors,UTA Utah Jazz,WAS Washington Wizards")
   .split(",").map((t) => ({ abbr: t.slice(0, 3), name: t.slice(4) }));
+/** A team's name without its city: "Warriors" for GSW (the code itself when unknown). */
+export const mascot = (abbr) => TEAMS.find((t) => t.abbr === abbr)?.name.match(/Trail Blazers|\S+$/)[0] || abbr;
 
 /** An NBA team's full name, old franchises included (stats.nba.com's codes in past seasons); the code itself when unknown. */
 const PAST_TEAMS = { CHH: "Charlotte Hornets", NJN: "New Jersey Nets", NOH: "New Orleans Hornets", NOK: "New Orleans/Oklahoma City Hornets", SEA: "Seattle SuperSonics", VAN: "Vancouver Grizzlies" };

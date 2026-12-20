@@ -11,6 +11,7 @@ import DraftPage from "../draft/DraftPage.jsx";
 import PlayersView from "../lockin/PlayersView.jsx";
 import Headshot from "../core/Headshot.jsx";
 import Icon from "../core/Icon.jsx";
+import { mascot } from "../core/PlayerSearch.jsx";
 import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
@@ -461,7 +462,7 @@ function Slate({ data, s, rid }) {
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
-              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{t}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" ? <b><Num>{sc ?? ""}</Num></b> : g.favorite === t && <b className="ap-line" data-tip={`Point spread: ${t} favored by ${-g.spread}`}>{g.spread}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
+              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{mascot(t)}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" ? <b><Num>{sc ?? ""}</Num></b> : g.favorite === t && <b className="ap-line" data-tip={`Point spread: ${t} favored by ${-g.spread}`}>{g.spread}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
             ))}
             {g.state === "pre" && !g.favorite && <b className="ap-vs">-</b>}
           </span>
