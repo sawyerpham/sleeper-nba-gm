@@ -267,6 +267,26 @@ def test_the_score_holds_while_sleeper_counts_another_game_at_every_read():
     assert _lineups([a]) == _lineups([b]) != _lineups([{**a, "starters": ["b"]}])   # no reload for points alone
 
 
+def test_only_locked_games_count_in_the_score(fixture_world):
+    """2026-12-20: 131.4 was shown with 121.45 locked, the rest an unlocked starter's last game. Once the week is over it counts."""
+    from app.lockin.service import locked_scores
+
+    g = lambda day, fp, st="post": {"date": f"2026-12-{day}", "proj": 10.0, "fp": fp, "state": st, "tip": None, "min": 30.0 if fp else None}
+    who = lambda *games: {"player_id": None, "name": "x", "team": "DEN", "pos": ["PG"], "injury": "healthy", "injury_note": "", "retired": False, "games": list(games)}
+    view = {"today": "2026-12-19", "dates": ["2026-12-14", "2026-12-20"], "roster_positions": ["PG", "PG", "PG"], "reserve_slots": 0,
+            "players": {"mine": who(g(14, 24.4), g(18, 3.3)), "guess": who(g(14, 10.0), g(18, 4.0)), "open": who(g(18, 9.95), g(20, None, "pre")),
+                        "o1": who(g(14, 8.0), g(18, 5.0)), "o2": who(g(18, 2.0), g(20, None, "pre"))},
+            "teams": [{"roster_id": i, "name": "t", "is_user": i == 1, "players": ps, "starters": ps, "reserve": []} for i, ps in ((1, ["mine", "guess", "open"]), (2, ["o1", "o2"]))],
+            "matchups": [[{"roster_id": 1, "points": 38.35, "starters": ["mine", "guess", "open"], "players": ["mine", "guess", "open"], "seen_locks": {"guess": "2026-12-14"},
+                           "players_points": {"mine": 24.4, "guess": 10.0, "open": 9.95}},
+                          {"roster_id": 2, "points": 10.0, "starters": ["o1", "o2"], "players": ["o1", "o2"], "seen_locks": {}, "players_points": {"o1": 8.0, "o2": 2.0}}]]}
+    score = lambda answers: (locked_scores(make_session(fixture_world), view, answers), [m["points"] for m in view["matchups"][0]])[1]
+    assert score({"mine": "2026-12-14", "open": ""}) == [34.4, 8.0]
+    assert score({"mine": "2026-12-14", "open": "2026-12-18"}) == [44.35, 8.0]
+    view["today"] = "2026-12-21"
+    assert score({"mine": "2026-12-14", "open": "2026-12-18"}) == [44.35, 10.0]
+
+
 def test_the_apps_locks_are_kept_apart_and_yours_always_win(fixture_world, tmp_path):
     """Looking at Today saves a predicted lock as the app's: never over an answer of yours, gone once you give one, shown as
     predicted, and corrected when many reads clearly say otherwise."""

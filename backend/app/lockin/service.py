@@ -552,7 +552,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     sday = (datetime.now(ZoneInfo("America/New_York")) - timedelta(hours=SLEEPER_FLIP_HOUR)).date().isoformat()
     gap = not preview and bool(tips.get(sday)) and all(t["state"] == "post" for t in tips[sday].values())
     day = iso if preview else next((d for d in dates if d > iso or (d == iso and (not tips[d] or any(t["state"] != "post" for t in tips[d].values())))), None)
-    return {"week": week, "weeks": sorted(weeks), "dates": dates, "league_name": league.get("name") or lg.name, "today": iso, "day": day,
+    view = {"week": week, "weeks": sorted(weeks), "dates": dates, "league_name": league.get("name") or lg.name, "today": iso, "day": day,
             "league_status": league.get("status"),
             "now": None if preview else datetime.now(tz).isoformat(), "tz": tz.key, "roster_positions": positions,
             "sleeper_gap": gap,
@@ -560,6 +560,8 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
             "team_games": team_games, "injury_tags": injury_tags, "faab_budget": faab_budget, "waiver": waiver, "playoff_teams": ls.get("playoff_teams"),
             "teams": teams,
             "matchups": [sides for _, sides in sorted(pairs.items())], "players": players}
+    locked_scores(session, view, answers)
+    return view
 
 
 ESPN_SUMMARY = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={}"
@@ -781,7 +783,7 @@ def steady_count(key: tuple[str, str], reads: list[tuple[float, dict]], sid: str
 def steady_score(side: dict, players: dict[str, dict], reads: list[tuple[float, dict]], answers: dict[str, str], url: str) -> None:
     """Replaces a matchup side's points with ones that only move when something happened. Each player counts the game you
     marked as his lock, else the one seen_lock saw, else his latest game if you said he isn't locked (never one that can't
-    be locked), else steady_count. The team's score is its starters' sum, as Sleeper adds it up."""
+    be locked), else steady_count. The score here is every starter's, as Sleeper adds it up; locked_scores then leaves the unlocked out."""
     raw = side["players_points"]
     if not raw:
         return
@@ -961,6 +963,16 @@ def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
     return out, locks, {**side, "over": over}
 
 
+def locked_scores(session, view: dict, answers: dict[str, str]) -> None:
+    """Sets each team's score in a week_view to its locked games alone (the padlocks shown, yours and predicted ones): a
+    starter who isn't locked counts for nothing until he is, or until his team's week is over (_plan_players)."""
+    teams = {t["roster_id"]: t for t in view["teams"]}
+    for side in (m for pair in view["matchups"] for m in pair):
+        if side.get("players_points") and side["roster_id"] in teams:
+            players = _plan_players(session, view, teams[side["roster_id"]], answers)[0]
+            side["points"] = round(sum(p.locked for p in players if p.locked is not None), 2)
+
+
 LOCK_REMINDER_MIN = 30
 GAME_MINUTES = 135
 
@@ -1031,7 +1043,7 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
 
 
 def _sleeper_points(side: dict) -> float:
-    """A team's score this week: its matchup's points, which week_view made steady (steady_score)."""
+    """A team's score this week: its matchup's points, which week_view made its locked games' sum (locked_scores)."""
     return round(side.get("points") or 0.0, 2)
 
 
