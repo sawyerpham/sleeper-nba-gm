@@ -19,7 +19,7 @@ from ..engine import roster
 from ..services.app_state import AppState
 from ..services.league_repository import default_managers, validate_league_id
 from .deps import _session, get_state
-from .schemas import SLEEPER_ID, CreateLeague, KeeperEvaluateIn, KeeperHistoryIn, ManagerPatch, SleeperApplyIn, SleeperPreviewIn
+from .schemas import SLEEPER_ID, CreateLeague, KeeperEvaluateIn, KeeperHistoryIn, ManagerPatch, SleeperApplyIn, SleeperPreviewIn, TimezoneIn
 
 MAX_LEAGUES = 10  # per non-admin account: each league is a file on the server's disk, so a script can't fill it up
 
@@ -132,6 +132,20 @@ def create_league(body: CreateLeague, request: Request, state: AppState = Depend
     return session.to_export().model_dump(mode="json")
 
 
+@router.post("/timezone")
+def set_timezone(body: TimezoneIn, request: Request, state: AppState = Depends(get_state)) -> dict:
+    """Put every league the signed-in user owns on this time zone (theirs: Settings > Time zone, or their device's).
+    Returns the ids of the leagues that changed."""
+    from ...auth import known_zone
+
+    try:
+        zone = known_zone(body.timezone)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    mine = set(state.leagues.list_ids()) & set(state.accounts.owned(_user(request)["id"]))
+    return {"changed": [lid for lid in sorted(mine) if state.set_timezone(lid, zone)]}
+
+
 @router.get("/{league_id}")
 def get_league(league_id: str, state: AppState = Depends(get_state)) -> dict:
     """A league's document."""
@@ -165,8 +179,10 @@ def get_settings(league_id: str, state: AppState = Depends(get_state)) -> League
 @router.put("/{league_id}/settings")
 def put_settings(league_id: str, body: LeagueSettings, state: AppState = Depends(get_state)) -> LeagueSettings:
     """Replace a league's settings (validated; valuations recompute when scoring changed). The Sleeper ids must be
-    numbers (they go into Sleeper URLs)."""
-    _session(state, league_id)
+    numbers (they go into Sleeper URLs). The time zone isn't changed here but by set_timezone, so a form opened before
+    it changed can't put the old one back."""
+    now = _session(state, league_id).league
+    body = body.model_copy(update={"timezone": now.timezone, "waiver_timezone": now.waiver_timezone})
     if any(not re.fullmatch(SLEEPER_ID, i) for i in [body.sleeper_league_id or "0", *body.sleeper_history_league_ids]):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Sleeper league ids are numbers")
     try:
@@ -360,7 +376,7 @@ def _diffs(session, league, mapping, budget: int | None = None) -> list[dict]:
                       "sleeper": {s.slot: s.count for s in specs}})
     if league.total_rosters and league.total_rosters != len(session.managers):
         diffs.append({"field": "num_managers", "current": len(session.managers), "sleeper": league.total_rosters})
-    waivers = sleeper_waiver_schedule(league.settings, ZoneInfo(current.timezone))
+    waivers = sleeper_waiver_schedule(league.settings, ZoneInfo(current.waiver_timezone or current.timezone))
     if waivers and waivers != (current.waiver_days, current.waiver_hour):
         diffs.append({"field": "waivers", "current": [current.waiver_days, current.waiver_hour], "sleeper": list(waivers)})
     if budget and budget != current.budget_per_manager:
@@ -429,7 +445,7 @@ def _applied(session, league, sleeper_league_id: str, fields: list[str], budget:
                     managers[0].is_user = True
             session.managers = managers
             session.draft.nomination_order = [m.manager_id for m in managers]
-        elif field == "waivers" and (waivers := sleeper_waiver_schedule(league.settings, ZoneInfo(new.timezone))):
+        elif field == "waivers" and (waivers := sleeper_waiver_schedule(league.settings, ZoneInfo(new.waiver_timezone or new.timezone))):
             new.waiver_days, new.waiver_hour = waivers
         elif field == "budget" and budget:
             new.budget_per_manager = budget

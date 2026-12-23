@@ -4,6 +4,7 @@ pydantic>=2
 requests
 httpx
 nba_api
+tzdata
 pytest
 -e ../shared
 ruff

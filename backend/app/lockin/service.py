@@ -37,6 +37,7 @@ from ..config import DEFAULT_DATA_DIR
 from ..history import log_averages
 
 CT = ZoneInfo("America/Chicago")
+ET = ZoneInfo("America/New_York")   # the NBA's game dates are Eastern
 log = logging.getLogger(__name__)
 
 
@@ -238,8 +239,10 @@ def week_stats(fetch: Fetch, year: str, week: int, live: bool) -> list[dict]:
 
 
 def today_ct(tz: ZoneInfo = CT) -> date:
-    """Today's date in the given time zone."""
-    return datetime.now(tz).date()
+    """Today's date in the given time zone, for comparing with game dates: never ahead of the NBA's own (Eastern) date, or
+    in Manila tonight's games would already be yesterday's."""
+    now = datetime.now(timezone.utc)
+    return min(now.astimezone(tz).date(), now.astimezone(ET).date())
 
 
 def projected_fp(stats: dict, scoring, bonus_per_game: float = 0.0) -> float:
@@ -996,7 +999,10 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
 
     tz = ZoneInfo(view.get("tz") or "America/Chicago")
     first = date.fromisoformat(view["dates"][0])
-    start = datetime.combine(first - timedelta(days=first.weekday()), datetime.min.time(), tz)
+    monday = first - timedelta(days=first.weekday())
+    # A zone ahead of Eastern keeps the NBA's week: its own midnights would cut off Sunday night's games.
+    start = max(datetime.combine(monday, datetime.min.time(), z) for z in (tz, ET))
+    tz = start.tzinfo
     end = start + timedelta(days=7)
     if not view.get("day") or not view["dates"]:
         return {"start": start.isoformat(), "end": end.isoformat(), "segments": []}
@@ -1681,7 +1687,6 @@ WAIVER_SHOW = 25
 SLEEPER_RESEARCH = "https://api.sleeper.com/players/nba/research/regular/{year}/{week}"
 
 
-DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 AVG_STATS = ("pts", "reb", "ast", "stl", "blk", "tpm", "tpa", "to")
 
 
@@ -1856,9 +1861,10 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
         return {"error": "Couldn't receive Sleeper waiver and FAAB data.", "claims": []}
     tz = ZoneInfo(view.get("tz") or "America/Chicago")
     lg = session.league
-    run = next_waiver_run(datetime.fromisoformat(view["now"]).astimezone(tz) if view.get("now") else datetime.now(tz),
-                          lg.waiver_days, lg.waiver_hour)
-    lands = run.date().isoformat()
+    wtz = ZoneInfo(lg.waiver_timezone) if lg.waiver_timezone else tz
+    now_w = datetime.fromisoformat(view["now"]).astimezone(wtz) if view.get("now") else datetime.now(wtz)
+    run = next_waiver_run(now_w, lg.waiver_days, lg.waiver_hour)
+    lands = run.astimezone(ET).date().isoformat()   # a game date
     year, week = session.league.roster_season.split("-")[0], view["week"]
     schedule = season_schedule(fetch, year)
     after: dict[tuple[str, int], int] = {}
@@ -1904,7 +1910,8 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
     last = week if over else week - 1   # the newest finished week
     faab = waiver["type"] == "FAAB"
     return {"faab_left": budget - (me.get("faab_used") or 0), "claims": out, "budget": budget if faab else None,
-            "type": waiver["type"], "next_run": run.isoformat(), "runs": [DAY_NAMES[d] for d in lg.waiver_days],
-            "run_hour": lg.waiver_hour, "weakest": [who(sid, f) for sid, f in rise["weakest"] if sid in by_sid],
+            "type": waiver["type"], "next_run": run.isoformat(),
+            "runs": [next_waiver_run(now_w, [d], lg.waiver_hour).isoformat() for d in lg.waiver_days],
+            "weakest": [who(sid, f) for sid, f in rise["weakest"] if sid in by_sid],
             "watch": free_to_watch(top_free_agents(session, fetch, view, last) if last else [],
                                    [(sid, f) for sid, f in rise["rising"] if sid in by_sid], now, who)}

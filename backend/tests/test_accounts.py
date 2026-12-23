@@ -448,9 +448,10 @@ def test_display_settings_are_saved_on_the_account(app):
     nicknames on and swap arrows off; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": True, "x_theme": False}
-    assert c.put("/api/auth/ui", json={"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True}).json() == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True}
+    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": True, "x_theme": False, "timezone": ""}
+    assert c.put("/api/auth/ui", json={"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True, "timezone": "Asia/Manila"}).json() == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True, "timezone": "Asia/Manila"}
     assert c.get("/api/auth/me").json()["ui"]["swap_arrows"] is True
+    assert c.put("/api/auth/ui", json={"timezone": "Mars/Olympus"}).status_code == 422
 
 
 def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):

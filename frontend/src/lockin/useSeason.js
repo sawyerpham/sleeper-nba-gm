@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, getKeep, peek, qs } from "../api.js";
 import { markLock } from "./markLock.js";
-import { setZone } from "./tz.js";
 
 const REFRESH_MS = 60000, FIRST_PULSE_MS = 5000;
 
@@ -12,7 +11,7 @@ export default function useSeason(leagueId, onWeek) {
   const [week, setWeek] = useState(null);
   const [matchup, setMatchup] = useState(null);
   // The last week and lineup of this visit show at once while fresh ones load; or the ones asked for before the app was up.
-  const [data, setData] = useState(() => { const d = leagueId && peek(weekUrl(leagueId, null)); if (d) setZone(d.tz); return d || null; });
+  const [data, setData] = useState(() => (leagueId && peek(weekUrl(leagueId, null))) || null);
   const [plan, setPlan] = useState(() => (leagueId && peek(planUrl(leagueId, null))) || null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
@@ -30,7 +29,7 @@ export default function useSeason(leagueId, onWeek) {
     const n = ++asked.current, stale = () => n !== asked.current || saving.current > 0, early = first.current && week === null;
     first.current = false;
     return Promise.all([getKeep(weekUrl(leagueId, week), early), getKeep(planUrl(leagueId, week), early)])
-      .then(([w, p]) => { if (stale()) return; setZone(w.tz); setData(w); setPlan(p); setError(""); })
+      .then(([w, p]) => { if (stale()) return; setData(w); setPlan(p); setError(""); })
       .catch((e) => { if (!stale()) setError(e.message); });
   }, [leagueId, week]);
   useEffect(() => {

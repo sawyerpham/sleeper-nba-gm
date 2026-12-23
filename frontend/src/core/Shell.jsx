@@ -8,6 +8,7 @@ import WidgetLink from "./WidgetLink.jsx";
 import Icon from "./Icon.jsx";
 import { signOut } from "./Auth.jsx";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
+import TimeZonePicker from "./TimeZone.jsx";
 import useBackdrop from "./useBackdrop.js";
 
 
@@ -128,6 +129,9 @@ export function SettingsModal({ app, user }) {
         <label className="inline"><input type="checkbox" checked={timeline} onChange={(e) => setUiPref("timeline", e.target.checked)} data-testid="timeline-pref" /> Timeline</label>
         <label className="inline"><input type="checkbox" checked={tableView} onChange={(e) => setUiPref("table_view", e.target.checked)} data-testid="table-view" /> Table view</label>
         <label className="inline"><input type="checkbox" checked={nicks} onChange={(e) => setUiPref("nicknames", e.target.checked)} data-testid="nicks" /> Player nicknames</label>
+      </div>
+      <div className="panel section-card" data-testid="section-timezone"><h2>Time zone</h2>
+        <TimeZonePicker />
       </div>
       {user.telegram && <div className="panel section-card" data-testid="section-notify"><h2>Notifications</h2>
         <NotifyPage />

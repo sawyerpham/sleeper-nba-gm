@@ -313,6 +313,17 @@ class AppState:
             self.save_session(league_id)
             return session
 
+    def set_timezone(self, league_id: str, zone: str) -> bool:
+        """Put a league on another time zone (its waiver runs keep the zone they were set in); whether it changed."""
+        with self._lock:
+            session = self.get_session(league_id)
+            lg = session.league
+            if lg.timezone == zone:
+                return False
+            session.set_league(lg.model_copy(update={"timezone": zone, "waiver_timezone": lg.waiver_timezone or lg.timezone}))
+            self.save_session(league_id)
+            return True
+
     def delete_league(self, league_id: str) -> None:
         """Delete a league's session and document."""
         with self._lock:

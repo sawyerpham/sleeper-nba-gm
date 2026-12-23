@@ -1,4 +1,5 @@
 import { Suspense, lazy, useRef, useState } from "react";
+import { currentZone } from "../lockin/tz.js";
 import { api } from "../api.js";
 import { Err, Swap, shake } from "./motion.jsx";
 
@@ -8,7 +9,6 @@ const sleeperId = (text) => (String(text).match(/\d{12,}/) || [])[0] || null;
 // Sleeper scoring the app can't count, in words (anything else unknown is listed by its Sleeper key).
 const UNSCORED = { dd: "double-doubles", qd: "quadruple-doubles", min: "minutes", tech: "technical fouls", tf: "technical fouls",
   flagrant: "flagrant fouls", ff: "flagrant fouls", ejection: "ejections" };
-const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 
 /** Home: the team map; plus, until a league is connected, the import: a Sleeper username finds that user's NBA leagues
  *  this season to pick from (or a pasted league ID / link). */
@@ -47,7 +47,7 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
       const who = await api.get(`/leagues/sleeper/member?league=${sid}&name=${encodeURIComponent(username.trim())}`);
       let fresh = true, id;
       try {
-        id = (await api.post("/leagues", { league_id: want, name: `Sleeper ${sid}`, timezone: browserZone(),
+        id = (await api.post("/leagues", { league_id: want, name: `Sleeper ${sid}`, timezone: currentZone(),
           managers: [{ manager_id: "m1", name: who.name, is_user: true, sleeper_user_id: who.user_id, sleeper_roster_id: who.roster_id }] })).league.league_id;
       } catch (e) {
         if (!/already exists/.test(e.message)) throw e;

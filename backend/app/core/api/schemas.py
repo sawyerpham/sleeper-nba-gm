@@ -26,7 +26,7 @@ class CreateLeague(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     settings: LeagueSettings | None = None
     managers: list[Manager] | None = None
-    timezone: str | None = Field(None, max_length=64)   # the browser's zone at import; ignored when unknown
+    timezone: str | None = Field(None, max_length=64)   # the user's zone at import; ignored when unknown
 
 
 class ManagerPatch(BaseModel):
@@ -113,3 +113,8 @@ class SleeperApplyIn(BaseModel):
     """Body to apply chosen fields (name, scoring, roster slots, manager count, keepers, auction budget, waiver schedule) from a Sleeper league."""
     sleeper_league_id: str = Field(pattern=SLEEPER_ID)
     apply: list[SleeperApplyField]
+
+
+class TimezoneIn(BaseModel):
+    """The time zone to put on every league you own."""
+    timezone: str = Field(min_length=1, max_length=64)

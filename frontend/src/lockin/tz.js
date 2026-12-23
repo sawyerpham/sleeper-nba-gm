@@ -1,10 +1,14 @@
 let zone = "America/Chicago";
+/** The device's own time zone ("" when the browser won't say). */
+export const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
+/** The zone every time is shown in: Settings > Time zone, else the device's (useTimeZone). */
+export const currentZone = () => zone;
 export const setZone = (z) => { if (z) zone = z; };
 export const fmt = (ms, opts) => new Date(ms).toLocaleString("en-US", { timeZone: zone, ...opts });
 export const timeOf = (iso) => (iso ? fmt(iso, { hour: "numeric", minute: "2-digit" }) : "");
 
-/** Today as YYYY-MM-DD in the league's zone (matches game dates). */
-export const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: zone });
+/** Today as YYYY-MM-DD to compare with game dates, which are Eastern: never ahead of them (backend: today_ct). */
+export const todayIso = () => [zone, "America/New_York"].map((z) => new Date().toLocaleDateString("en-CA", { timeZone: z })).sort()[0];
 
 const dayKey = (ms) => fmt(ms, { year: "numeric", month: "numeric", day: "numeric" });
 /** A tip time as the game popup says it: minutes to go, "18h 27m" (or "Tips soon"), and "Tomorrow, 5:00 PM". */

@@ -12,10 +12,11 @@ import json
 import logging
 import os
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .accounts import DEMO_TTL, SESSION_TTL, UI_DEFAULTS, RateLimited
 from .core.api.deps import get_state
@@ -185,18 +186,34 @@ def me_of(user: dict) -> dict:
             "ui": get_ui(user), "demo": is_demo(user)}
 
 
+def known_zone(name: str) -> str:
+    """The IANA time zone name when it is a real one; ValueError otherwise."""
+    try:
+        ZoneInfo(name)
+    except Exception as exc:
+        raise ValueError(f"unknown time zone {name!r}") from exc
+    return name
+
+
 def get_ui(user: dict) -> dict:
     """The user's display settings from their row, defaults filled in."""
     return {**UI_DEFAULTS, **json.loads(user.get("ui") or "{}")}
 
 
 class UiIn(BaseModel):
-    """PUT /auth/ui body: the display settings (Settings > Appearance)."""
+    """PUT /auth/ui body: the display settings (Settings > Appearance, Time zone)."""
     swap_arrows: bool = True
     nicknames: bool = True
     timeline: bool = True
     table_view: bool = False
     x_theme: bool = False
+    timezone: str = Field("", max_length=64)   # an IANA name; "" follows the device
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_zone(cls, v: str) -> str:
+        """Refuse a zone the server doesn't know."""
+        return v and known_zone(v)
 
 
 @router.put("/ui")

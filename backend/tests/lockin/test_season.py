@@ -1002,3 +1002,24 @@ def test_each_team_gets_its_side_of_the_point_spread():
         return out["TOR"]["spread"], out["HOU"]["spread"]
     assert day({"odds": [None, {"details": "HOU -7.5", "spread": 7.5}]}) == (7.5, -7.5)
     assert day({}) == day({"odds": [None]}) == day({"odds": [{"details": "x"}]}) == (None, None)
+
+
+def test_a_zone_ahead_of_eastern_keeps_the_nba_day_and_week(monkeypatch):
+    """At 10 AM Thursday in Manila, Wednesday's games are on: today is still Wednesday, and the timeline's week runs on
+    Eastern midnights. West of Eastern the zone's own date and midnights count."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    from app.lockin import service
+
+    class Clock(datetime):
+        """A stopped clock."""
+        @classmethod
+        def now(cls, tz=None):
+            """Dec 23, 9 PM Eastern."""
+            return datetime(2026, 12, 24, 2, 0, tzinfo=timezone.utc).astimezone(tz)
+    monkeypatch.setattr(service, "datetime", Clock)
+    assert service.today_ct(ZoneInfo("Asia/Manila")) == service.today_ct(ZoneInfo("America/Los_Angeles")) == date(2026, 12, 23)
+    week = lambda tz: service.week_timeline([], {}, {"tz": tz, "dates": ["2026-12-21"], "day": None}, None)["start"]
+    assert week("Asia/Manila") == "2026-12-21T00:00:00-05:00"
+    assert week("America/Los_Angeles") == "2026-12-21T00:00:00-08:00"

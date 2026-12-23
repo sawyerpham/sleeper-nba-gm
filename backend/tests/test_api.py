@@ -130,6 +130,20 @@ def test_create_list_get_delete_league(pulled):
     assert client.get("/api/leagues/tmp/draft").status_code == 404
 
 
+def test_time_zone_goes_on_every_league_and_waivers_stay_put(pulled):
+    """POST /leagues/timezone moves each league's zone, not when its waivers run; a settings form opened before can't undo it."""
+    client, *_ = pulled
+    for lid in ("tz-a", "tz-b"):
+        league(client, lid, lid)
+    form = client.get("/api/leagues/tz-a/settings").json()
+    assert {"tz-a", "tz-b"} <= set(client.post("/api/leagues/timezone", json={"timezone": "Asia/Manila"}).json()["changed"])
+    assert client.post("/api/leagues/timezone", json={"timezone": "Asia/Manila"}).json() == {"changed": []}
+    assert client.post("/api/leagues/timezone", json={"timezone": "Mars/Olympus"}).status_code == 400
+    client.post("/api/leagues/timezone", json={"timezone": "Europe/London"})
+    saved = client.put("/api/leagues/tz-a/settings", json={**form, "waiver_hour": 3}).json()
+    assert (saved["timezone"], saved["waiver_timezone"], saved["waiver_hour"]) == ("Europe/London", "America/Chicago", 3)
+
+
 def test_settings_put_recomputes_valuations_and_validates(pulled):
     """Settings put recomputes valuations and validates."""
     client, state, *_ = pulled

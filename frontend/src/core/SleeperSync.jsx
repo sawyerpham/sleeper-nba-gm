@@ -1,8 +1,9 @@
+import { fmt } from "../lockin/tz.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Err, Swap } from "./motion.jsx";
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+const when = (iso) => (iso ? fmt(iso, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const localize = (text) => text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+\+00:00/g, (iso) => when(iso));
 const KIND = { trade: "trade", waiver: "waiver", free_agent: "free agent", commissioner: "commish", keeper: "keeper", member: "member", rules: "rules", draft: "draft" };
 

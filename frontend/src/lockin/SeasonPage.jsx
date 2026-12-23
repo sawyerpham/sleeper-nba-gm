@@ -653,7 +653,7 @@ function Timeline({ tl, nowMs, atMs, setAt, view, setView, differs }) {
   const start = Date.parse(tl.start), end = Date.parse(tl.end);
   const frac = (ms) => Math.min(1, Math.max(0, (ms - start) / (end - start)));
   const at = (ms) => `calc(${frac(ms)} * (100% - 16px) + 8px)`;
-  const days = Array.from({ length: 7 }, (_, i) => start + i * 86400000 + 12 * 3600000);
+  const days = Array.from({ length: 7 }, (_, i) => Date.parse(tl.start.slice(0, 10)) + i * 86400000);   // game dates, whatever the zone
   return (
     <div className="timeline" data-testid="timeline">
       <button className="tl-next" onClick={() => setView(view === "best" ? "sleeper" : "best")} disabled={!differs} data-testid="lineup-toggle"
@@ -662,7 +662,7 @@ function Timeline({ tl, nowMs, atMs, setAt, view, setView, differs }) {
         <strong className="tl-toggle-val"><span className={view === "best" ? "" : "off"}>Best</span><span className={view === "best" ? "off" : ""}>Current</span></strong>
       </button>
       <div className="tl-main">
-        <div className="tl-days">{days.map((d) => <span key={d}>{fmt(d, { weekday: "short" })} {fmt(d, { month: "2-digit", day: "2-digit" })}</span>)}</div>
+        <div className="tl-days">{days.map((d) => <span key={d}>{fmt(d, { weekday: "short", timeZone: "UTC" })} {fmt(d, { month: "2-digit", day: "2-digit", timeZone: "UTC" })}</span>)}</div>
         <div className="tl-bar">
           <div className="tl-past" style={{ width: at(nowMs) }} />
           {tl.segments.slice(0, -1).map((s) => <div key={s.to} className="tl-mark" style={{ left: at(Date.parse(s.to)) }} />)}
@@ -1011,7 +1011,6 @@ export function WaiversView({ leagueId, onSelect }) {
       {label}{sort?.k === k && (sort.dir === 1 ? " ▲" : " ▼")}</th>);
   const until = untilText(Math.max(0, Math.round((Date.parse(w.next_run) - Date.now()) / 60000)));
   const runDay = fmt(w.next_run, { weekday: "short" });
-  const hour = `${w.run_hour % 12 || 12} ${w.run_hour < 12 ? "AM" : "PM"}`;
   return (
     <>
     {w.watch?.length > 0 && <FreeToWatch players={w.watch} weakest={w.weakest} onSelect={onSelect} />}
@@ -1019,7 +1018,7 @@ export function WaiversView({ leagueId, onSelect }) {
       <div className="wv-head">
         <h3>Best available</h3>
         <span className="wv-chip">{faab ? "Blind FAAB" : `${w.type} priority`}</span>
-        <span className="wv-chip">Runs {w.runs.join(" & ")} at {hour}</span>
+        <span className="wv-chip">Runs {w.runs.map((r) => fmt(r, { weekday: "short" })).join(" & ")} at {timeOf(w.next_run)}</span>
         <span className="wv-next" data-testid="waiver-next">Next run <strong>{runDay} {timeOf(w.next_run)}</strong> <span className="muted">in {until}</span></span>
         {faab && (
           <span className="wv-faab" data-tip="FAAB left this season">

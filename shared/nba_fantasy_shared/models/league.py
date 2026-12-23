@@ -145,6 +145,7 @@ class LeagueSettings(BaseModel):
     timezone: str = "America/Chicago"
     waiver_days: list[int] = Field(default_factory=lambda: [5, 6])
     waiver_hour: int = 2
+    waiver_timezone: str | None = None   # the zone waiver_days and waiver_hour are in; None: `timezone` (set when that changes, so the runs stay put)
     scoring_format: ScoringFormat = "h2h_points"
     draft_type: DraftType = "auction"
     nomination_order_type: NominationOrder = "fixed_rotation"
@@ -157,10 +158,12 @@ class LeagueSettings(BaseModel):
     scoring: ScoringSettings = Field(default_factory=ScoringSettings)
     ranking: RankingSettings = Field(default_factory=RankingSettings)
 
-    @field_validator("timezone")
+    @field_validator("timezone", "waiver_timezone")
     @classmethod
-    def _known_zone(cls, v: str) -> str:
+    def _known_zone(cls, v: str | None) -> str | None:
         """Validate an IANA time zone name."""
+        if v is None:
+            return v
         from zoneinfo import ZoneInfo
 
         try:

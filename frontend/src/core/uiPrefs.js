@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api.js";
 
-/** The signed-in account's display settings (Settings > Appearance), kept on the server: loaded with /auth/me, saved by PUT /auth/ui. */
-let prefs = { swap_arrows: true, nicknames: true, timeline: true, table_view: false, x_theme: false };
+/** The signed-in account's display settings (Settings > Appearance, Time zone), kept on the server: loaded with /auth/me, saved by PUT /auth/ui. */
+let prefs = { swap_arrows: true, nicknames: true, timeline: true, table_view: false, x_theme: false, timezone: "" };
 const listeners = new Set();
 
 /** Put the X theme (x.css) on or off the page, and its black on the phone browser's own bar. */

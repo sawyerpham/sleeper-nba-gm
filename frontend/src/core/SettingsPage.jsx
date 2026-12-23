@@ -15,14 +15,6 @@ function Num({ value, onChange, step = "any", ...rest }) {
   return <input type="number" step={step} value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} {...rest} />;
 }
 
-const TIMEZONES = [
-  ["America/New_York", "Eastern (ET)"], ["America/Chicago", "Central (CT)"], ["America/Denver", "Mountain (MT)"],
-  ["America/Phoenix", "Arizona (MST)"], ["America/Los_Angeles", "Pacific (PT)"], ["America/Anchorage", "Alaska (AKT)"],
-  ["Pacific/Honolulu", "Hawaii (HT)"], ["America/Toronto", "Toronto (ET)"], ["America/Vancouver", "Vancouver (PT)"],
-  ["Europe/London", "London (UK)"], ["Europe/Berlin", "Central Europe (CET)"], ["Asia/Manila", "Manila (PHT)"],
-  ["Asia/Tokyo", "Tokyo (JST)"], ["Australia/Sydney", "Sydney (AET)"],
-];
-
 export default function SettingsPage({ leagueId }) {
   const [s, setS] = useState(null);
   const [saved, setSaved] = useState(null);
@@ -83,9 +75,6 @@ export default function SettingsPage({ leagueId }) {
           <label>Last season <input type="text" value={s.stats_season} onChange={(e) => set({ stats_season: e.target.value })} /></label>
           <label>Game mode <select value={s.game_mode} onChange={(e) => set({ game_mode: e.target.value })}><option value="lock_in">Lock-In</option><option value="standard">Standard</option></select>
             <span className="muted small">Today, League, News and Waivers are for Lock-In leagues.</span></label>
-          <label>Time zone <select value={s.timezone || "America/Chicago"} onChange={(e) => set({ timezone: e.target.value })} data-testid="timezone">
-            {TIMEZONES.map(([z, label]) => <option key={z} value={z}>{label}</option>)}</select>
-            <span className="muted small">Every in-season time (tips, alarms, news, the timeline) and when "today" ends.</span></label>
           <label>Waiver runs
             <span className="day-pick" data-testid="waiver-days">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => {
               const days = s.waiver_days || [5, 6], on = days.includes(i);
@@ -94,7 +83,7 @@ export default function SettingsPage({ leagueId }) {
             })}</span>
             <select value={s.waiver_hour ?? 2} onChange={(e) => set({ waiver_hour: Number(e.target.value) })} data-testid="waiver-hour">
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`}</option>)}</select>
-            <span className="muted small">When waivers run in your league, in your time zone.</span></label>
+            <span className="muted small">When waivers run in your league, in {(s.waiver_timezone || s.timezone).replace(/_/g, " ")} time.</span></label>
           <label>You are <select value={managers.find((m) => m.is_user)?.manager_id || ""} onChange={(e) => markMe(e.target.value)} data-testid="you-are">
             {managers.map((m) => <option key={m.manager_id} value={m.manager_id}>{m.name}</option>)}</select>
             <span className="muted small">Your team: your side of the matchup, waivers, news. Saves at once.</span></label>

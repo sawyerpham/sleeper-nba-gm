@@ -114,7 +114,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
           <div className="bid-label sp-head">Latest news</div>
           {sea.news.map((n, i) => (
             <div key={i} className="news-item small">
-              <div className="news-top"><strong>{n.headline}</strong><span className="news-date">{n.published ? new Date(n.published).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span></div>
+              <div className="news-top"><strong>{n.headline}</strong><span className="news-date">{n.published ? fmt(n.published, { month: "short", day: "numeric" }) : ""}</span></div>
               {n.story && n.story !== n.headline && <div className={`muted ${hang(n.story)}`}>{n.story}</div>}
             </div>
           ))}

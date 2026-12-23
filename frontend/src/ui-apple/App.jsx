@@ -23,6 +23,7 @@ import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
 import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, untilText } from "../lockin/SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
+import { useTimeZone } from "../core/TimeZone.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
 import { markLock } from "../lockin/markLock.js";
 
@@ -112,6 +113,7 @@ function LeagueSwitch({ app }) {
 export default function App({ user }) {
   const app = useAppState();
   const { tab, setTab, leagueId, health } = app;
+  const zoneKey = useTimeZone(user.demo);
   // Once the draft is over the Draft tab becomes Research (players and NBA teams, PlayersView).
   const drafted = useDrafted(leagueId);
   useEffect(() => { if (drafted && tab === "draft") setTab("players"); }, [drafted, tab]);
@@ -158,7 +160,7 @@ export default function App({ user }) {
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
-        {SEASON_VIEWS[tab] && <AppleSeason leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} onWeek={() => setTab("season")} />}
+        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} onWeek={() => setTab("season")} />}
         </ErrorBoundary>
       </main>
       <SettingsModal app={app} user={user} />
