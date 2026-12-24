@@ -875,13 +875,59 @@ def _write_lock(store, league_id: str, week: int, sid: str, game_date: str | Non
     store.write_json(LOCKS_FILE, data)
 
 
+WIDGET_ANSWERS_FILE = "season_widget_answers.json"   # league id -> call id -> the widget's last answer and what it replaced
+
+
+def read_widget_answer(store, league_id: str, call_id: str) -> dict | None:
+    """The phone widget's last answer to a call ({"answer", "before", "after"}; answer None: taken back), or None."""
+    return (store.read_json(WIDGET_ANSWERS_FILE) if store.exists(WIDGET_ANSWERS_FILE) else {}).get(league_id, {}).get(call_id)
+
+
+def widget_answer(store, league_id: str, week: int, sid: str, game_date: str, call_id: str, answer: str) -> None:
+    """An answer from the phone widget about one game: "locked" / "unlocked" / "unlockable" save what the site's own three
+    buttons save (_write_lock); "clear" puts back what was there before the last one. The same answer again changes
+    nothing, so a resent tap can still be undone. An undo leaves an answer given on the site since then alone."""
+    keys = (sid, game_key(sid, game_date))
+
+    def state() -> dict:
+        """The saved answers the buttons for this game touch."""
+        saved = read_locks(store, league_id, week)
+        return {k: saved[k] for k in (*keys, auto_key(sid)) if k in saved}
+
+    def same(a: dict, b: dict) -> bool:
+        """Whether your own answers match (the app may save a prediction in between)."""
+        return all(a.get(k) == b.get(k) for k in keys)
+    with _file_lock:
+        old, now = read_widget_answer(store, league_id, call_id), state()
+        standing = bool(old and old["answer"] and same(old["after"], now))
+        if answer == "clear":
+            if not old or not old["answer"]:
+                return
+            if standing:
+                data = store.read_json(LOCKS_FILE)
+                saved = data[league_id][str(week)]
+                for k in keys:
+                    saved.pop(k, None)
+                saved.update({k: v for k, v in old["before"].items() if k in keys or k not in saved})
+                store.write_json(LOCKS_FILE, data)
+            record = {**old, "answer": None}
+        elif standing and old["answer"] == answer:
+            return
+        else:
+            _write_lock(store, league_id, week, sid, game_date, answer)
+            record = {"answer": answer, "before": now, "after": state()}
+        data = store.read_json(WIDGET_ANSWERS_FILE) if store.exists(WIDGET_ANSWERS_FILE) else {}
+        data.setdefault(league_id, {})[call_id] = record
+        store.write_json(WIDGET_ANSWERS_FILE, data)
+
+
 WATCH_FILE = "season_watched.json"
 
 
 def forget_league(store, league_id: str) -> None:
-    """Drop a deleted league's lock answers and watched players from the shared files."""
+    """Drop a deleted league's lock answers (the widget's record of its own too) and watched players from the shared files."""
     with _file_lock:
-        for rel in (LOCKS_FILE, WATCH_FILE):
+        for rel in (LOCKS_FILE, WIDGET_ANSWERS_FILE, WATCH_FILE):
             if store.exists(rel):
                 data = store.read_json(rel)
                 if data.pop(league_id, None) is not None:
@@ -1151,8 +1197,9 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
         if q.action == "LOCK" and q.locked is None:
             nxt = next((g for g in q.games if not g.started), None)
             if nxt and nxt.tip:
+                done = next(g.date for g in reversed(q.games) if g.fp == q.x)   # the finished game to lock
                 wait = q.slot_w if q.slot_w is not None else q.w
-                reminders.append({"kind": "lock", "sid": q.sid, "name": q.name, "slot": q.seat, "by": nxt.tip,
+                reminders.append({"kind": "lock", "sid": q.sid, "game_date": done, "name": q.name, "slot": q.seat, "by": nxt.tip,
                                   "alarm": _minus_minutes(nxt.tip, LOCK_REMINDER_MIN), "decision": "LOCK",
                                   "x": round(q.x, 1), "wait": round(wait, 1), "win_lock": q.win_lock, "win_wait": q.win_wait})
     timeline = week_timeline(players, counts, view, t.seats if t else None, judge) if view["dates"] else None
@@ -1205,7 +1252,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
                     "ir_candidates": [ir_call(q) for q in active if ir_allowed(tag(q), view.get("ir_rules") or {}) and long_out(q)] if ir_open else []}
     return {**_team_tag(team),
             "expected": plan.expected, "slots": counts,
-            "points": _sleeper_points(side), "win_chance": round(chance, 3) if chance is not None else None,
+            "points": _sleeper_points(side), "win_chance": round(chance, 3) if chance is not None else None, "win_exact": chance,
             "outlook": outlook,
             "games_left": sum(1 for q in players if q.slot != "IR" for g in q.games if not g.started),
             "players": [{**_player_out(q, locks), "replaceable": q.slot == "IR" or replaceable(q, players, counts)}

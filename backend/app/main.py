@@ -113,6 +113,8 @@ def create_app(state: AppState | None = None) -> FastAPI:
         Clients that send no Origin (curl, tests) aren't browsers and pass. (2) Security headers on every response
         (SECURITY_HEADERS); API answers are also never cached, and say how long they took (Server-Timing)."""
         origin = request.headers.get("origin")
+        if request.url.path.startswith("/api/widget/answer/"):
+            origin = None   # the phone widget's taps: its own secret in the address, no cookie, so nothing to forge
         if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
             allowed = {request.headers.get("host", ""), urlsplit(auth.app_url()).netloc} | {urlsplit(o).netloc for o in DEFAULT_ORIGINS}
             if urlsplit(origin).netloc not in allowed:

@@ -7,6 +7,7 @@ no Admin tab) and "user". Owners and admins count as admin; everyone but a plain
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -35,6 +36,7 @@ LIMITS = {
     "tg_link": [("user_id", 5, 3600)],
     "tg_sent": [("user_id", 100, 24 * 3600)],
     "sleeper_sync": [("user_id", 30, 3600)],
+    "widget_answer": [("user_id", 60, 10 * 60)],   # taps on the phone widget's lock buttons
     "demo": [("user_id", 500, 3600)],          # demo sign-ins, all visitors together (one shared demo account)
     "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues" and "whose team is this name": 2-3 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
@@ -63,6 +65,12 @@ class RateLimited(Exception):
 def _hash(token: str) -> str:
     """The stored form of a token."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def answer_token(secret: str) -> str:
+    """The secret that saves lock answers, for a widget link's own: worked out from it, since only hashes are stored, and
+    useless for finding it."""
+    return hmac.new(secret.encode(), b"widget answers", hashlib.sha256).hexdigest()
 
 
 def admin_emails() -> set[str]:
@@ -336,29 +344,46 @@ class Accounts:
 
     # --- phone widget links ---
 
-    def widget_link(self, user_id: int, league_id: str) -> str:
-        """A new private widget link secret for one of the user's leagues; the old one, if any, stops working. Kept until
-        turned off (or the account is deleted)."""
-        self.widget_off(user_id, league_id)
+    def widget_link(self, user_id: int, league_id: str, answers: bool = False) -> str:
+        """A new private widget link secret for one of the user's leagues; the old one of the same sort, if any, stops
+        working. Kept until turned off (or the account is deleted). `answers`: a link whose feed also carries a second
+        secret (answer_token) that saves lock answers; a plain link can only read."""
+        self.widget_off(user_id, league_id, answers)
         secret = secrets.token_urlsafe(32)
-        self._q("INSERT INTO tokens (hash, kind, user_id, league_id, expires) VALUES (?, 'widget', ?, ?, ?)",
-                _hash(secret), user_id, league_id, float("inf"))
+        rows = [("widget_rw", secret), ("widget_answer", answer_token(secret))] if answers else [("widget", secret)]
+        for kind, value in rows:
+            self._q("INSERT INTO tokens (hash, kind, user_id, league_id, expires) VALUES (?, ?, ?, ?, ?)",
+                    _hash(value), kind, user_id, league_id, float("inf"))
         return secret
 
-    def widget_off(self, user_id: int, league_id: str) -> None:
-        """Turn off the user's widget link for a league."""
-        self._q("DELETE FROM tokens WHERE kind = 'widget' AND user_id = ? AND league_id = ?", user_id, league_id)
+    def widget_off(self, user_id: int, league_id: str, answers: bool = False) -> None:
+        """Turn off the user's widget link for a league: the read-only one, or the one with answers."""
+        for kind in ("widget_rw", "widget_answer") if answers else ("widget",):
+            self._q("DELETE FROM tokens WHERE kind = ? AND user_id = ? AND league_id = ?", kind, user_id, league_id)
 
-    def widget_on(self, user_id: int, league_id: str) -> bool:
-        """Whether the user has a widget link for a league."""
-        return self._one("SELECT 1 FROM tokens WHERE kind = 'widget' AND user_id = ? AND league_id = ?", user_id, league_id) is not None
+    def widget_on(self, user_id: int, league_id: str, answers: bool = False) -> bool:
+        """Whether the user has a widget link of that sort for a league."""
+        return self._one("SELECT 1 FROM tokens WHERE kind = ? AND user_id = ? AND league_id = ?",
+                         "widget_rw" if answers else "widget", user_id, league_id) is not None
+
+    def _widget_row(self, secret: str, *kinds: str) -> sqlite3.Row | None:
+        """The token row of a widget secret of one of `kinds`; a league the user no longer owns counts as none."""
+        rows = self._q("SELECT kind, user_id, league_id FROM tokens WHERE hash = ?", _hash(secret or ""))
+        return rows[0] if rows and rows[0]["kind"] in kinds and self.owner(rows[0]["league_id"]) == rows[0]["user_id"] else None
 
     def widget_for(self, secret: str) -> tuple[int, str] | None:
-        """(user id, league id) of a widget link secret, or None; a league the user no longer owns counts as none."""
-        rows = self._q("SELECT user_id, league_id FROM tokens WHERE kind = 'widget' AND hash = ?", _hash(secret or ""))
-        if not rows or self.owner(rows[0]["league_id"]) != rows[0]["user_id"]:
-            return None
-        return rows[0]["user_id"], rows[0]["league_id"]
+        """(user id, league id) of a widget link secret (either sort), or None."""
+        row = self._widget_row(secret, "widget", "widget_rw")
+        return row and (row["user_id"], row["league_id"])
+
+    def widget_answer_token(self, secret: str) -> str | None:
+        """The secret that saves answers, for a link made with them; None for a read-only link."""
+        return answer_token(secret) if self._widget_row(secret, "widget_rw") else None
+
+    def widget_answer_for(self, token: str) -> tuple[int, str] | None:
+        """(user id, league id) an answer token may save lock answers for, or None (a link's own secret can't)."""
+        row = self._widget_row(token, "widget_answer")
+        return row and (row["user_id"], row["league_id"])
 
     # --- server settings (admin) ---
 

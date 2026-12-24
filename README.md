@@ -199,7 +199,10 @@ iOS app's widget, not a native app of this project's own; the backend supplies t
 Settings > Phone widget makes a private link, `GET /api/widget/<secret>`, that returns a league's Today calls and
 matchup (win chance, both scores and expected FP, the calls in plain text, lineup moves) as a small JSON for a Home
 Screen widget, with no sign-in. Only the link's hash is stored, a new link stops the old one, Turn off ends it, and the
-access log shows `/api/widget/...` in place of the secret. The code is in `backend/app/widget.py`.
+access log shows `/api/widget/...` in place of the secret. This link can only read. A second one, "With lock buttons",
+also carries an `answer_url` with a secret of its own: the widget posts `{"id", "answer"}` there to save Locked, Unlocked
+or Can't be locked on a finished game, as the site's padlock does, or to take its last answer back. Nothing changes in
+Sleeper. Each link is replaced and turned off on its own. The code is in `backend/app/widget.py`.
 
 ## Repository layout
 
