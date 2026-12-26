@@ -201,13 +201,8 @@ earlier tip), then players by their next game.
 a game counts as under way until $t_{\text{tip}}+135$ minutes. One swap alarm rings 5 minutes before the later player's tip.
 \item \textbf{Locked points (shown).} $\sum_{\text{locked}} L$ (Sleeper's own total also counts each starter's latest
 game, which is not banked until it is locked).
-\item \textbf{Lock status.} Sleeper's own list of locked games decides, for every team; an answer of yours fills in a lock it
-doesn't show yet, until his next game tips. Only when that list can't be read: your recorded answer wins; otherwise, with $c$ = Sleeper's counted points for the player:
-\[
-\text{status}=\begin{cases}\text{locked}& \exists\ \text{earlier game with }|FP_g-c|<0.06\\
-\text{maybe}& \text{only his latest game matches}\\ \text{no}&\text{no match}\end{cases}
-\]
-For a rival, ``maybe'' becomes ``guess locked'' if the game is final and $\mathrm{FP}\ge W$ of his later games.
+\item \textbf{Lock status.} Sleeper's own list of the game each starter is locked on, for every team. Once a team has no games left, a
+starter who isn't locked counts his last scheduled game, 0 if he missed it.
 \item \textbf{Alerts.} A starter ruled out before tip: bench him and start the best eligible bench player. A questionable
 starter: alarm 30 minutes before tip. A LOCK not yet locked: reminder 30 minutes before the next tip.
 \end{itemize}

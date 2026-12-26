@@ -169,7 +169,6 @@ def test_one_injury_is_one_message_through_the_watcher(monkeypatch):
     monkeypatch.setattr(deps, "_session", lambda *a: None)
     monkeypatch.setattr(service, "week_view", lambda *a, **k: {**view, "players": {"1": {"name": "A", "injury_tag": tag["v"]}}})
     monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
-    monkeypatch.setattr(service, "read_locks", lambda *a: {})
     monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
     monkeypatch.setattr(notify, "read_prefs", lambda accounts, uid: notify.NotifyPrefs().model_dump())
     msgs = []
@@ -185,8 +184,8 @@ def test_one_injury_is_one_message_through_the_watcher(monkeypatch):
 
 
 def test_lineup_moves_wait_until_the_locks_settle(monkeypatch, tmp_path):
-    """Replay of 12-12: a poll planned from locks saved halfway sent a move the last lock ruled out. Moves wait until no lock
-    was saved for LOCKS_SETTLE, then go out if they still stand."""
+    """Replay of 12-12: a poll planned from locks made halfway sent a move the last lock ruled out. Moves wait until no lock
+    changed on Sleeper for LOCKS_SETTLE, then go out if they still stand."""
     import os
     import time
     from types import SimpleNamespace
@@ -199,7 +198,7 @@ def test_lineup_moves_wait_until_the_locks_settle(monkeypatch, tmp_path):
     moves = [{"sid": "1", "name": "James Harden", "from": "BN", "to": "PG", "by": "2099-01-01T00:00Z"}]
     plan = {"players": [{"sid": "1"}], "today": {"date": "2026-12-12", "watch": [], "moves": moves}}
     view = {"today": "2026-12-12", "tz": "America/Chicago", "week": 8, "players": {"1": {"name": "James Harden"}}}
-    monkeypatch.setattr(deps, "_session", lambda *a: None)
+    monkeypatch.setattr(deps, "_session", lambda *a: SimpleNamespace(league=SimpleNamespace(sleeper_league_id="L1")))
     monkeypatch.setattr(service, "week_view", lambda *a, **k: view)
     monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
     monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
@@ -209,11 +208,11 @@ def test_lineup_moves_wait_until_the_locks_settle(monkeypatch, tmp_path):
     monkeypatch.setattr(notify, "send", lambda text, chat, accounts=None: msgs.append(text) or True)
     store = JsonStore(tmp_path)
     state = SimpleNamespace(store=store, platform=None, leagues=SimpleNamespace(list_ids=lambda: ["lg"]), accounts=linked_owner())
-    service.write_lock(store, "lg", 8, "2", "2026-12-10")
+    service.read_picks(lambda *a: {"data": {"matchup_legs_raw": [{"roster_id": 1, "starters_games": {"2": "g"}}]}}, "L1", 8)   # a new lock
     notify.watch_once(state, sent := set(), {})
     assert not msgs and not sent
     old = time.time() - notify.LOCKS_SETTLE.total_seconds() - 1
-    os.utime(store.path(service.LOCKS_FILE), (old, old))
+    os.utime(service.DATA_STORE.path(service._last_good_rel(service.picks_url("L1", 8))), (old, old))
     notify.watch_once(state, sent, {})
     assert len(msgs) == 1 and "James Harden: BN → PG" in msgs[0]
 
@@ -238,7 +237,6 @@ def test_two_copies_of_one_sleeper_league_alert_once(monkeypatch):
     monkeypatch.setattr(deps, "_session", session)
     monkeypatch.setattr(service, "week_view", lambda *a, **k: {"today": "2026-11-22", "tz": "UTC", "week": 1, "players": {}})
     monkeypatch.setattr(service, "team_plan", lambda *a, **k: {"players": [], "today": {}})
-    monkeypatch.setattr(service, "read_locks", lambda *a: {})
     monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
     monkeypatch.setattr(service, "espn_injuries", lambda *a: {})
     acc = linked_owner()
@@ -308,7 +306,6 @@ def test_an_injured_starter_gets_one_message_with_the_injury_and_days(monkeypatc
     monkeypatch.setattr(service, "week_view", lambda *a, **k: {"today": "2026-11-21", "tz": "America/New_York", "week": 1,
                                                                "players": {"1": {"name": "Jaren Jackson Jr.", "injury_tag": tag["v"]}}})
     monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
-    monkeypatch.setattr(service, "read_locks", lambda *a: {})
     monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
     monkeypatch.setattr(service, "espn_injuries", lambda f: {notify.normalize_name("Jaren Jackson Jr."): _row("2026-12-14")} if rows["on"] else {})
     monkeypatch.setattr(notify, "read_prefs", lambda accounts, uid: notify.NotifyPrefs().model_dump())
@@ -354,7 +351,6 @@ def test_the_message_that_reports_a_season_ending_injury_says_sorry_once(monkeyp
     monkeypatch.setattr(service, "week_view", lambda *a, **k: {"today": day["d"], "tz": "America/New_York", "week": 1,
                                                                "players": {"1": {"name": "Jaren Jackson Jr.", "injury_tag": tag["v"]}}})
     monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
-    monkeypatch.setattr(service, "read_locks", lambda *a: {})
     monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
     monkeypatch.setattr(service, "espn_injuries", lambda f: row if tag["v"] else {})
     monkeypatch.setattr(notify, "read_prefs", lambda accounts, uid: notify.NotifyPrefs().model_dump())
@@ -511,7 +507,6 @@ def test_a_player_nobody_can_replace_gets_no_dtd_push_advice_or_swap(monkeypatch
     monkeypatch.setattr(deps, "_session", lambda *a: None)
     monkeypatch.setattr(service, "week_view", lambda *a, **k: {"today": "2026-12-08", "tz": "UTC", "week": 8, "players": {"1": {"name": "Coward", "injury_tag": tag["v"]}}})
     monkeypatch.setattr(service, "team_plan", lambda *a, **k: plan)
-    monkeypatch.setattr(service, "read_locks", lambda *a: {})
     monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
     monkeypatch.setattr(notify, "read_prefs", lambda accounts, uid: {**notify.NotifyPrefs().model_dump(), "moves_lead": 240})
     monkeypatch.setattr(ai, "latest_takeaways", lambda *a: {"1": "Wait for confirmation before starting him."})
@@ -542,8 +537,7 @@ def test_plan_is_reused_until_the_week_changes():
     from app.lockin.api import cached_plan
 
     calls = []
-    def plan(view, manual):
-        return cached_plan(("cache-test", None), view, manual, lambda: calls.append(1) or {"n": len(calls)})
-    assert plan({"week": 1, "now": "a"}, {}) == plan({"week": 1, "now": "b"}, {}) == {"n": 1}   # the clock alone changes nothing
-    assert plan({"week": 1, "now": "b", "x": 2}, {}) == {"n": 2}
-    assert plan({"week": 1, "now": "b", "x": 2}, {"p": ""}) == {"n": 3}
+    def plan(view):
+        return cached_plan(("cache-test", None), view, lambda: calls.append(1) or {"n": len(calls)})
+    assert plan({"week": 1, "now": "a"}) == plan({"week": 1, "now": "b"}) == {"n": 1}   # the clock alone changes nothing
+    assert plan({"week": 1, "now": "b", "x": 2}) == {"n": 2}

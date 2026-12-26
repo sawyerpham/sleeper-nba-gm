@@ -227,52 +227,23 @@ export const lockFp = (r) => (r.x ?? 0) - (r.slot_w ?? r.w ?? 0);
 export const decided = (p) => p.win_chance != null && (p.win_chance >= 0.98 || p.win_chance <= 0.02);
 export const lockableOf = (p) => {
   const fpOnly = decided(p), edge = fpOnly ? lockFp : lockEdge;
-  return p.players.filter((r) => r.x != null && r.x_final && r.lock_status !== "locked" && r.lock_status !== "guess" && (fpOnly || lockEdge(r) >= -0.05))
+  return p.players.filter((r) => r.x != null && r.x_final && r.lock_status !== "locked" && (fpOnly || lockEdge(r) >= -0.05))
     .sort((a, b) => edge(b) - edge(a));
 };
 export const pct = (x) => `${((x ?? 0) * 100).toFixed(1)}%`;   // win chances: one decimal everywhere
 
-const LOCK_MARKS = [["unlockable", "Can't be locked"], ["unlocked", "Unlocked"], ["locked", "Locked"]];
-const MarkIcon = ({ mark }) => (mark === "unlockable" ? <Icon name="x" className="gch-lock" /> : <LockIcon open={mark === "unlocked"} />);
-
-/** The padlock badge on a game: it shows what the game is, and opens into the three choices under the mouse (or on a tap or Enter). */
-function LockMenu({ mark, onPick }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const away = (e) => { if (e.key ? e.key === "Escape" : !box.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", away);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
-  }, [open]);
-  const mouse = (on) => (e) => { if (e.pointerType === "mouse") setOpen(on); };   // a finger's "hover" would pick what opens under it
-  const pick = (m) => { setOpen(false); box.current.firstChild.focus(); onPick(m); };
-  return (
-    <span ref={box} className="gch-lockbox" onClick={(e) => e.stopPropagation()} onPointerEnter={mouse(true)} onPointerLeave={mouse(false)}>
-      <button className={`gch-lockbtn corner ${mark}`} onClick={() => setOpen(true)} aria-haspopup="true" aria-expanded={open}
-        aria-label={LOCK_MARKS.find(([m]) => m === mark)[1]} data-testid="lock-badge"><MarkIcon mark={mark} /></button>
-      {open && <span className="gch-lockmenu" role="group" aria-label="Lock">{LOCK_MARKS.map(([m, tip]) => (
-        <button key={m} className={`gch-lockbtn ${m}`} aria-pressed={m === mark} aria-label={tip} data-tip={tip} onClick={() => pick(m)} data-testid={`mark-${m}`}><MarkIcon mark={m} /></button>
-      ))}</span>}
-    </span>
-  );
-}
-
-function GameChips({ games, today, lockDate, lockGuess, unlockable, lockable, benched, stuck, hurt, day, lane, cols, team, onOpen, onLock }) {
+function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day, lane, cols, team, onOpen }) {
   const graph = useNarrow();
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
         const played = g.fp != null, live = g.state === "in" || (played && g.state !== "post");
         const later = games.slice(i + 1).some((x) => x.state !== "pre" || x.fp != null);
-        const marked = unlockable?.includes(g.date);
-        const dead = marked || lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
+        const dead = lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
         const upcoming = g.state === "pre" && !played && !dead;
         // He plays that day but no swap can get him off the bench, so the game can't be locked: a dashed grey outline instead of the blue one.
         // His Out tag is about today's game (and any other Sleeper projects nothing for): greyed out, whatever slot he's in.
         const out = hurt && upcoming && (g.date === today || g.proj == null);
         const sits = !out && stuck && upcoming && (g.date === day || g.date === today);
-        const mark = !onLock ? null : lockDate === g.date ? "locked" : marked ? "unlockable" : !lockDate && g.state === "post" && played && !benched ? "unlocked" : null;
         const exp = live && g.pace != null ? g.pace : g.proj;
         const tip = [
           graph && [timeOf(g.tip), played && `${fp(g.fp)} FP`, exp != null && `proj ${fp(exp)}`].filter(Boolean).join("\n"),
@@ -280,18 +251,17 @@ function GameChips({ games, today, lockDate, lockGuess, unlockable, lockable, be
           played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
           g.b2b && g.state === "pre" && "2nd night of a back-to-back",
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-          lockDate === g.date ? (lockGuess ? "probably locked" : "locked") : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && mark !== "unlocked" && "can't be locked",
+          lockDate === g.date ? "locked" : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && "can't be locked",
         ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
-            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? `locked ${lockGuess ? "guess" : ""}` : ""} ${day ? (out || sits || marked ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
+            className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? "locked" : ""} ${day ? (out || sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
             {cols && <img className="gch-bg" src={teamLogo(g.opp)} alt="" />}
             <span className="gch-day">{live ? shortQuarter(g.detail) : cols ? `${g.home ? "vs" : "@"} ${g.opp}` : dayName(g.date)} <span className="gch-time">{live ? "LIVE"
-              : lockDate === g.date && !mark ? <LockIcon />  
               : played ? "final" : timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a")}</span></span>
-            {mark && <LockMenu mark={mark} onPick={(m) => onLock(g.date, m)} />}
+            {lockDate === g.date && <span className="gch-lockbadge" data-testid="lock-badge" role="img" aria-label="Locked"><LockIcon /></span>}
             {graph ? <><span className="gch-fp"><Num>{fp(played ? g.fp : exp)}</Num></span>
               {live && <span className={`gch-exp ${g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span>}</> : <span className="gch-fp"><Num>{played ? fp(g.fp) : "—"}</Num><span className={`gch-exp ${live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span></span>}
           </span>
@@ -308,9 +278,9 @@ export const shortQuarter = (detail) => quarters(detail).replace("End of ", "End
 
 const boxLine = (b, min) => `${min != null ? `${Math.round(min)} MIN, ` : ""}${b.pts} PTS, ${b.reb} REB, ${b.ast} AST, ${b.stl} STL, ${b.blk} BLK\n${b.fgm}/${b.fga} FG, ${b.tpm} 3PM, ${b.ftm}/${b.fta} FT, ${b.to} TO, ${b.pf} PF`;
 
-export const LockIcon = ({ open }) => (
+const LockIcon = () => (
   <svg className="gch-lock" viewBox="0 0 10 12" aria-hidden="true">
-    <path d={open ? "M3 5.2V2.6a2 2 0 0 1 4 0v.6" : "M3 5.2V3.6a2 2 0 0 1 4 0v1.6"} fill="none" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M3 5.2V3.6a2 2 0 0 1 4 0v1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
     <rect x="1" y="5" width="8" height="6.5" rx="1.6" fill="currentColor" />
   </svg>
 );
@@ -376,7 +346,7 @@ export function TeamHeadshot({ sid, src, name, team, size, tip }) {
   );
 }
 
-const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, setLock, mine, stuck, side, day, lane, cols }) {
+const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, mine, stuck, side, day, lane, cols }) {
   const nicks = useUiPref("nicknames");
   if (!r) return <div className={`mu-card empty ${side}`}><span className="muted small">empty</span></div>;
   const p = data.players[r.sid] || { games: [] };
@@ -393,9 +363,8 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, set
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockGuess={r.lock_status === "guess"} unlockable={r.unlockable} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane} cols={cols}
-          onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null}
-          onLock={setLock ? (date, mark) => setLock(r.sid, date, mark) : null} />
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane} cols={cols}
+          onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null} />
       </div>
     </div>
   );
@@ -418,7 +387,7 @@ export function flashEl(el) {
   el.addEventListener("animationend", () => el.classList.remove("ap-flash"), { once: true });
 }
 
-export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, focus, pill, strip }) {
+export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pill, strip }) {
   const narrow = useNarrow(), thin = useThin(), mobile = useMobile(), arrows = useUiPref("swap_arrows") && !mobile, timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), gutter = !arrows ? 0 : narrow ? 60 : ARROW_GUTTER;
   const idxOf = (rid) => data.matchups.findIndex((pair) => pair.some((m) => m.roster_id === rid));
   const mineIdx = Math.max(0, idxOf(plan.roster_id));
@@ -525,9 +494,9 @@ export function WeekView({ data, plan, shown, open, openGame, setLock, onShow, f
   const stuck = (r, rows) => (r && !canStart(r, rows, data.roster_positions) ? "every slot he fits is locked" : "");
   const row = (l, r, key, slot, first, gr) => (
     <React.Fragment key={key}>
-      <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} setLock={setLock} mine={isMine} stuck={stuck(l?.r, me.rows)} side="left" day={seg?.date} lane={xs} cols={cols} /></div>
+      <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} mine={isMine} stuck={stuck(l?.r, me.rows)} side="left" day={seg?.date} lane={xs} cols={cols} /></div>
       <div className={`mu-slot ${first ? "first" : ""}`} style={{ gridRow: gr }}><PosTag text={slot} /></div>
-      {!thin && <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={r?.r} open={open} openGame={openGame} setLock={setLock} stuck={stuck(r?.r, them.rows)} side="right" day={them.seg?.date} lane={xs} cols={cols} /></div>}
+      {!thin && <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={r?.r} open={open} openGame={openGame} stuck={stuck(r?.r, them.rows)} side="right" day={them.seg?.date} lane={xs} cols={cols} /></div>}
     </React.Fragment>
   );
   const benchAt = L.lines.length + 2, irAt = benchAt + nBench + (nBench ? 1 : 0);

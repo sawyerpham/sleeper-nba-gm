@@ -219,7 +219,7 @@ def test_the_starter_headed_lowest_tonight_sits_for_the_later_player_not_the_one
 
 def test_a_finished_week_auto_locks_the_last_game_of_every_unlocked_starter():
     """A finished week shows the lineup it had (Sleeper's matchup, not today's roster), and a starter nobody locked
-    counts his last game: 0 when he sat it out. On your own team your answer stays; on a rival's Sleeper's final count wins over it."""
+    counts his last game: 0 when he sat it out."""
     from app.lockin.service import _plan_players
 
     g = lambda d, fp: {"date": d, "fp": fp, "proj": 10.0, "tip": None, "state": "post", "b2b": False}
@@ -231,14 +231,12 @@ def test_a_finished_week_auto_locks_the_last_game_of_every_unlocked_starter():
             "matchups": [[{"roster_id": 1, "starters": ["a", "b"], "players": ["a", "b", "c"], "players_points": {}}]]}
     team = {"roster_id": 1, "is_user": True, "starters": ["c", "a"], "players": ["a", "c"], "reserve": []}
     session = type("S", (), {"valuations": {}})()
-    players, locks, _ = _plan_players(session, view, team, {})
+    players, locks, _ = _plan_players(session, view, team)
     by = {p.sid: p for p in players}
     assert (by["a"].slot, by["b"].slot, by["c"].slot) == ("PG", "C", "BN")
     assert (by["a"].locked, by["b"].locked, by["c"].locked) == (8.0, 0.0, None)
-    view["matchups"][0][0]["players_points"] = {"a": 20.0}
-    players, _, _ = _plan_players(session, view, team, {"a": "2026-11-01"})
-    assert next(p for p in players if p.sid == "a").locked == 8.0
-    players, _, _ = _plan_players(session, view, {**team, "is_user": False}, {"a": "2026-11-01"})
+    view["matchups"][0][0]["picks"] = {"a": "2026-10-26"}
+    players, _, _ = _plan_players(session, view, team)
     assert next(p for p in players if p.sid == "a").locked == 20.0
 
 

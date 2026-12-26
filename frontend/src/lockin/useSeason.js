@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, getKeep, peek, qs } from "../api.js";
-import { markLock } from "./markLock.js";
 
 const REFRESH_MS = 60000, FIRST_PULSE_MS = 5000;
 
@@ -18,15 +17,14 @@ export default function useSeason(leagueId, onWeek) {
   const [syncing, setSyncing] = useState(false);
   const [nav, setNav] = useState({ stack: [], i: -1 });
 
-  // asked: the newest load or lock tap; saving: lock taps not saved yet. An answer asked for before either is dropped, so
-  // a refresh already under way can't flip a padlock back.
-  const asked = useRef(0), saving = useRef(0), queue = useRef(Promise.resolve()), loadedAt = useRef(0);
+  // asked: the newest load; the answer to an older one is dropped.
+  const asked = useRef(0), loadedAt = useRef(0);
 
   const first = useRef(true);
   const load = useCallback(() => {
     if (!leagueId) return undefined;
     loadedAt.current = Date.now();
-    const n = ++asked.current, stale = () => n !== asked.current || saving.current > 0, early = first.current && week === null;
+    const n = ++asked.current, stale = () => n !== asked.current, early = first.current && week === null;
     first.current = false;
     return Promise.all([getKeep(weekUrl(leagueId, week), early), getKeep(planUrl(leagueId, week), early)])
       .then(([w, p]) => { if (stale()) return; setData(w); setPlan(p); setError(""); })
@@ -62,16 +60,6 @@ export default function useSeason(leagueId, onWeek) {
     setSyncing(true);
     api.post(`/leagues/${leagueId}/season/sync`, {}).then(() => setTick((t) => t + 1)).catch((e) => setError(e.message)).finally(() => setSyncing(false));
   };
-  // Shown at once, saved one at a time in tap order, then the numbers reload (after a failed save too: the padlock goes back).
-  // auto: a predicted lock seen and left alone; the server keeps any answer already there.
-  const setLock = (sid, gameDate, mark, auto = false) => {
-    asked.current += 1;
-    saving.current += 1;
-    if (!auto) setPlan((p) => markLock(p, sid, gameDate, mark));
-    queue.current = queue.current.then(() => api.post(`/leagues/${leagueId}/season/locks`, { week: data.week, sleeper_id: sid, game_date: gameDate, mark, auto }))
-      .catch((e) => setError(e.message)).finally(() => { saving.current -= 1; if (!saving.current) setTick((t) => t + 1); });
-  };
-
   const gameKey = (g) => g && (g.game.event || `${g.game.date}-${g.team}`);
   const go = (entry) => setNav(({ stack, i }) => {
     const same = (a, b) => (a?.pid && a.pid === b.pid) || (a?.game && gameKey(a.game) === gameKey(b.game)) || (a?.team && a.team === b.team);
@@ -88,7 +76,7 @@ export default function useSeason(leagueId, onWeek) {
 
   return {
     // Another week forgets a jump to a manager's matchup, or that week's Today flashes their side again.
-    week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, tick, syncing, sync, setLock, matchup, openMatchup, clearMatchup: () => setMatchup(null),
+    week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, tick, syncing, sync, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { canStart, fits, reseat, swapSteps, swapText } from "./swaps.js";
-import { markLock } from "./markLock.js";
 
 function replay(before, after, pos) {
   const cur = { ...before }, steps = swapSteps(before, after, pos);
@@ -40,14 +39,8 @@ assert.equal(swapText({ in: "a", out: "b", from: "PG", to: "SG" }, (x) => x), "S
 const line = ["PF", "C", "C", "BN"], c = (lock_status) => ({ slot: "C", lock_status }), big = { slot: "BN", pos: ["C"] };
 assert.equal(canStart(big, [c("locked"), c(null)], line), true);
 assert.equal(canStart(big, [c("locked")], line), true);   // an empty slot
-assert.equal(canStart(big, [c("locked"), c("guess")], line), false);
+assert.equal(canStart(big, [c("locked"), c("locked")], line), false);
 assert.equal(canStart({ ...big, pos: ["PF", "C"] }, [c("locked"), c("locked"), { slot: "PF" }], line), true);
 assert.equal(canStart({ ...big, slot: "IR" }, [c("locked"), c(null)], line), true);
 assert.equal(canStart({ ...big, slot: "IR" }, [c("locked"), c("locked")], line), false);
 
-// Marking a game: only a lock on that very game is undone, and another game's lock stays.
-const team = (r) => ({ players: [{ sid: "a", ...r }] }), marked = (r, date, mark) => { const { lock_status, lock_date, unlockable } = markLock(team(r), "a", date, mark).players[0]; return [lock_status, lock_date, unlockable]; };
-assert.deepEqual(marked({ lock_status: "guess", lock_date: "mon" }, "mon", "unlockable"), ["no", null, ["mon"]]);
-assert.deepEqual(marked({ lock_status: "locked", lock_date: "mon" }, "wed", "unlockable"), ["locked", "mon", ["wed"]]);
-assert.deepEqual(marked({ lock_status: "locked", lock_date: "mon", unlockable: ["wed"] }, "wed", "locked"), ["locked", "wed", []]);
-assert.deepEqual(marked({ lock_status: "no", lock_date: null, unlockable: ["wed"] }, "wed", "unlocked"), ["no", null, []]);

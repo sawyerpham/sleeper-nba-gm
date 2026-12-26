@@ -7,7 +7,6 @@ import hashlib
 import json
 import time
 from datetime import date
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
@@ -27,7 +26,6 @@ from .service import (
     injury_report,
     league_players,
     live_version,
-    read_locks,
     read_watch,
     season_news,
     season_player,
@@ -41,7 +39,6 @@ from .service import (
     waivers,
     week_view,
     weekly_report,
-    write_lock,
     write_watch,
 )
 
@@ -80,10 +77,10 @@ PLAN_TTL_S = 5 * 60   # a plan also moves with the clock (a swap's check-in), so
 _plans: dict[tuple, tuple[str, float, dict]] = {}
 
 
-def cached_plan(who: tuple, view: dict, manual: dict, compute) -> dict:
-    """compute()'s plan, kept for PLAN_TTL_S while the week view (its clock aside) and the lock answers are unchanged,
+def cached_plan(who: tuple, view: dict, compute) -> dict:
+    """compute()'s plan, kept for PLAN_TTL_S while the week view (its clock aside) is unchanged,
     so reloading the page doesn't work it out again."""
-    stamp = hashlib.sha1(json.dumps([{**view, "now": None}, manual], sort_keys=True, default=str).encode()).hexdigest()
+    stamp = hashlib.sha1(json.dumps({**view, "now": None}, sort_keys=True, default=str).encode()).hexdigest()
     key = (*who, view.get("week"))
     hit = _plans.get(key)
     if hit and hit[0] == stamp and time.monotonic() - hit[1] < PLAN_TTL_S:
@@ -109,8 +106,7 @@ def plan(league_id: str, request: Request, week: int | None = Query(None, ge=1),
         view = week_view(session, fetch, week, today)
         if roster_id is None and request.state.user["telegram"]:
             view = adjust(view, state.store)
-        manual = read_locks(state.store, league_id, view["week"])
-        return cached_plan((league_id, roster_id), view, manual, lambda: team_plan(session, view, roster_id, manual, fetch))
+        return cached_plan((league_id, roster_id), view, lambda: team_plan(session, view, roster_id, fetch))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -233,24 +229,6 @@ def sync(league_id: str, state: AppState = Depends(get_state)) -> dict:
     _session(state, league_id)
     _cache.clear()
     return {"ok": True, "renamed": state.sync_league_name(league_id)}
-
-
-class LockIn(BaseModel):
-    """Body to set a lock answer: week, Sleeper player id, a game's date ("" = not locked, null = forget) and what it is.
-    auto: a predicted lock the user saw on Today and left alone: saved as the app's, never over the user's answer."""
-    week: int
-    sleeper_id: str
-    game_date: str | None
-    mark: Literal["locked", "unlocked", "unlockable"] = "locked"
-    auto: bool = False
-
-
-@router.post("/locks")
-def set_lock(league_id: str, body: LockIn, state: AppState = Depends(get_state)) -> dict:
-    """Save a lock answer and return the week's locks."""
-    _session(state, league_id)
-    write_lock(state.store, league_id, body.week, body.sleeper_id, body.game_date, body.auto, body.mark)
-    return {"locks": read_locks(state.store, league_id, body.week)}
 
 
 @router.get("/player/{player_id}")

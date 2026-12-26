@@ -2,8 +2,8 @@
 export const fits = (pos, slot) => slot === "BN" || slot === "UTIL" ? true : slot === "G" ? pos.some((p) => p === "PG" || p === "SG")
   : slot === "F" ? pos.some((p) => p === "SF" || p === "PF") : pos.includes(slot);
 
-/** Whether the lock status says his slot is taken for the week: locked, or probably so. */
-export const isLocked = (r) => r.lock_status === "locked" || r.lock_status === "guess";
+/** Whether his slot is taken for the week. */
+export const isLocked = (r) => r.lock_status === "locked";
 
 /** Whether a player can still play in the lineup: he starts, or some slot he fits isn't held by a locked player, since
  *  anyone else there can be benched for him. Sliding other starters never opens more: a locked one keeps his slot. IR is

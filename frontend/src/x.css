@@ -21,7 +21,7 @@ html:root[data-look="x"] .profile-tabs button.active { box-shadow: inset 0 0 0 1
 html:root[data-look="x"] :is(.tp-game.is-today, .ap-banner) { background: var(--primary-soft); }
 
 /* Blue fills: the buttons, and the open tab and league in the sidebar. */
-html:root[data-look="x"] :is(button.primary, .day-pick button.active, .ap-matchups button.on, .gch-lockbtn.corner.watch, .watch-btn.on) { background: var(--x-button); }
+html:root[data-look="x"] :is(button.primary, .day-pick button.active, .ap-matchups button.on, .watch-btn.on) { background: var(--x-button); }
 html:root[data-look="x"] button.primary:hover { filter: brightness(0.88); }
 html:root[data-look="x"] .ap :is(.ap-nav, .ap-league-menu) button.active { background: var(--primary-soft); }
 

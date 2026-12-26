@@ -16,7 +16,6 @@ import logging
 import re
 import threading
 import time
-from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
@@ -66,7 +65,6 @@ RETIRED = {"1434"}
 SLEEPER_INJURY = {"GTD": "day_to_day", "DTD": "day_to_day", "Questionable": "day_to_day", "Doubtful": "day_to_day",
                   "Probable": "healthy", "Out": "out_short_term", "Suspended": "out_short_term", "Sus": "out_short_term",
                   "IR": "out_long_term"}
-LOCKS_FILE = "season_locks.json"
 _LONG_INJURY = re.compile(r"surgery|fracture|rupture|torn|tear|broken|dislocat|\bacl\b|achilles", re.I)
 
 
@@ -93,10 +91,6 @@ _cache: dict[str, tuple[float, Any]] = {}
 _changed: dict[str, int] = {}                         # url -> when its answer last differed (time_ns), for live_version
 _fetching: dict[tuple[str, bool], threading.Lock] = {}   # (url, background) -> held while it is being fetched
 _failed: dict[str, tuple[float, Exception]] = {}         # url -> its last failed fetch
-# matchups url -> [(time, {sid: counted points})], at most one a minute: seen_lock's evidence.
-# ponytail: in memory, so a restart starts counting again; store it if predictions are missed after deploys.
-_reads: dict[str, deque] = {}
-_picked: dict[tuple[str, str], str] = {}   # (matchups url, sid) -> steady_count's pick: a game date, or "" = nothing counts
 DATA_STORE = JsonStore(DEFAULT_DATA_DIR)   # the data dir; tests point it at a temp dir (conftest)
 LEAGUE_URL = f"{SLEEPER}/v1/league/"
 
@@ -151,10 +145,6 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
                 data = hit[1] if hit else DATA_STORE.read_json(rel) if DATA_STORE.exists(rel) else None
             elif not hit or hit[1] != data:
                 DATA_STORE.write_json(rel, data, indent=None)
-        if "/matchups/" in url and data:
-            reads = _reads.setdefault(url, deque(maxlen=120))
-            if not reads or time.time() - reads[-1][0] >= 60:
-                reads.append((time.time(), {sid: pts for m in data for sid, pts in (m.get("players_points") or {}).items()}))
         if not hit or (_lineups(hit[1]) != _lineups(data) if "/matchups/" in url else hit[1] != data):
             _changed[url] = time.time_ns()
         _cache[url] = (time.monotonic(), data)
@@ -164,7 +154,7 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
 
 
 def _lineups(matchups: list[dict] | None) -> list[dict]:
-    """A matchups answer without its points: they differ at every read with nothing played (steady_count), and real ones
+    """A matchups answer without its points: they differ at every read with nothing played, and real ones
     move the box scores too, so alone they are no change."""
     return [{k: v for k, v in m.items() if k not in ("points", "starters_points", "players_points")} for m in matchups or []]
 
@@ -189,26 +179,36 @@ def picks_url(lid: str, week: int) -> str:
     return SLEEPER_GRAPHQL + quote(f"{{matchup_legs_raw(league_id:{json.dumps(str(lid))},round:{int(week)}){{roster_id starters_games}}}}")
 
 
-def read_picks(fetch: Fetch, lid: str, week: int) -> dict[int, dict[str, str]] | None:
+def read_picks(fetch: Fetch, lid: str, week: int) -> dict[int, dict[str, str]]:
     """Every team's locks as Sleeper has them: roster id -> {Sleeper id: game id}. Checked on weeks 1-9 of 2026-27: these
     games plus each unlocked starter's last scheduled one (0 if he missed it) give the standings' points and all 108
-    results, where the public matchups' points got 90. When it can't be read, the last good answer (a lock is final, so
-    it can only be missing new ones), else None: locks are then worked out from the counted points (seen_lock, detect_lock)."""
+    results, where the public matchups' points got 90. When it can't be read, the last good answer, kept on disk across
+    restarts (a lock is final, so it can only be missing new ones); never read, nobody is locked."""
     url = picks_url(lid, week)
+    rel = _last_good_rel(url)
     try:
         data = fetch(url, LIVE_TTL)
         rows = data["data"]["matchup_legs_raw"]
         got = {r["roster_id"]: {str(s): str(g) for s, g in (r["starters_games"] or {}).items()} for r in rows}
     except (requests.RequestException, OSError, KeyError, TypeError, AttributeError, ValueError) as exc:
-        log.info("Sleeper's locks not read: %s", type(exc).__name__)
-        return _picks.get(url)
+        log.warning("Sleeper's locks not read: %s", type(exc).__name__)
+        got = {}
+    if url not in _picks and DATA_STORE.exists(rel):
+        _picks[url] = {int(rid): locks for rid, locks in DATA_STORE.read_json(rel).items()}
     if not got:
-        return _picks.get(url)
-    _picks[url] = got
+        return _picks.get(url, {})
+    if _picks.get(url) != got:
+        DATA_STORE.write_json(rel, {str(rid): locks for rid, locks in got.items()}, indent=None)
+        _picks[url] = got
     return got
 
 
-_picks: dict[str, dict[int, dict[str, str]]] = {}   # url -> its last good answer
+_picks: dict[str, dict[int, dict[str, str]]] = {}   # url -> its last good answer, as on disk
+
+
+def locks_age(lid: str, week: int) -> timedelta | None:
+    """How long ago a lock last changed in a league's week, as far as this server saw; None when it never read them."""
+    return DATA_STORE.age(_last_good_rel(picks_url(lid, week)))
 
 
 _final: dict[str, Any] = {}
@@ -581,17 +581,11 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
                         "injury_tag": injury_tags.get(sid), "injury_note": note, "retired": retired, "games": games,
                         "nick": nicks.get(sid), "vet": vet}
 
-    reads = list(_reads.get(f"{SLEEPER}/v1/league/{lid}/matchups/{week}", ()))
-    answers = read_locks(DATA_STORE, lg.league_id, week)
     picks = locks_read.result()
     day_of = {str(g["game_id"]): g["date"] for g in schedule if g.get("game_id")}
     for m in (m for sides in pairs.values() for m in sides):
-        if picks is not None and m["roster_id"] in picks:
-            m["picks"] = {sid: day_of[g] for sid, g in picks[m["roster_id"]].items() if g in day_of}
-            picked_score(m, players)
-            continue
-        m["seen_locks"] = {sid: when for sid in m["players"] or [] if (when := seen_lock(reads, sid, players[sid]["games"], answers.get(auto_key(sid))))}
-        steady_score(m, players, reads, answers, f"{SLEEPER}/v1/league/{lid}/matchups/{week}")
+        m["picks"] = {sid: day_of[g] for sid, g in picks.get(m["roster_id"], {}).items() if g in day_of}
+        picked_score(m, players)
 
     team_games: dict[str, int] = {}
     for (d, team) in plays:
@@ -608,7 +602,7 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
             "team_games": team_games, "injury_tags": injury_tags, "faab_budget": faab_budget, "waiver": waiver, "playoff_teams": ls.get("playoff_teams"),
             "teams": teams,
             "matchups": [sides for _, sides in sorted(pairs.items())], "players": players}
-    locked_scores(session, view, answers)
+    locked_scores(session, view)
     return view
 
 
@@ -773,61 +767,6 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
     return out
 
 
-SETTLE_S = 3 * 3600   # tip to surely final and scored
-SWITCH_MIN, SWITCH_SHARE = 5, 0.25   # steady_count: how far another game must lead to replace the one shown
-SEEN_MIN, SEEN_SHARE = 20, 0.75   # on 4 h of reads (2026-12-10): 2 of 120 starters ever changed verdict, 6 at 10 / 0.6
-
-
-def seen_lock(reads: list[tuple[float, dict]], sid: str, games: list[dict], saved: str | None = None) -> str | None:
-    """The date of the game Sleeper's counted points say he is locked on, or None when they don't say. One read can't be
-    trusted: the same player flips between his games from one read to the next, and an unlocked one shows his previous
-    game while a new one is being played (2026-12-13). So: a later game of his must be over (tip + SETTLE_S), and since
-    then SEEN_MIN reads or more must have counted an earlier game, SEEN_SHARE of them the same one. `saved`, the lock the app
-    saved for him (auto_key), stands until that many reads clearly say another game, or his latest (so not locked on it)."""
-    def settled(g: dict) -> float:
-        """When the game is surely over and scored."""
-        return datetime.fromisoformat(g["tip"].replace("Z", "+00:00")).timestamp() + SETTLE_S
-    done = [g for g in games if g["fp"] is not None and g["state"] == "post" and g["tip"] and settled(g) <= time.time()]
-    votes = [r.get(sid) for at, r in reads if at >= settled(done[-1])] if len(done) > 1 else []
-    if len(votes) < SEEN_MIN:
-        return saved
-    pts, n = Counter(votes).most_common(1)[0]
-    same = [g for g in done if pts and abs(g["fp"] - pts) < 0.06]
-    if not same or n < SEEN_SHARE * len(votes):
-        return saved
-    when = same[-1]["date"]
-    return when if same[-1] is not done[-1] or when == saved else None
-
-
-def steady_count(key: tuple[str, str], reads: list[tuple[float, dict]], sid: str, games: list[dict], counted: float) -> float:
-    """What a player counts for, from many of Sleeper's reads instead of the last one (`counted`). Each read counts any one
-    of his games, with nothing being played (2026-12-20: one team's total was 111.4 to 135.7 within 75 s, while the box
-    scores never moved). So the reads vote for a game, and its box score is the value. The pick (_picked) changes only
-    when another game leads by SWITCH_MIN votes and SWITCH_SHARE of them, so a near tie can't flip back and forth.
-    Reads from before his latest game's tip don't vote, nor, once it is over, those from while it was played."""
-    played = [g for g in games if g["fp"] is not None]
-    if not played:
-        return counted
-    last, since = played[-1], 0.0
-    if last["tip"]:
-        since = datetime.fromisoformat(last["tip"].replace("Z", "+00:00")).timestamp()
-        since += SETTLE_S if since + SETTLE_S <= time.time() else 0
-    votes: Counter = Counter()
-    recent = [r for at, r in reads if at >= since] or ([] if key in _picked else [{sid: counted}])
-    for pts, n in Counter(r.get(sid) or 0.0 for r in recent).items():
-        same = [g for g in played if abs(g["fp"] - pts) < 0.06]
-        if same or last["state"] == "in":
-            votes[(same or [last])[-1]["date"]] += n
-        elif not pts:
-            votes[""] += n
-    now = _picked.get(key)
-    if votes:
-        top, n = votes.most_common(1)[0]
-        if now is None or n - votes[now] >= max(SWITCH_MIN, SWITCH_SHARE * votes.total()):
-            now = _picked[key] = top
-    return counted if now is None else next((g["fp"] for g in played if g["date"] == now), 0.0)
-
-
 def picked_score(side: dict, players: dict[str, dict]) -> None:
     """A matchup side's points from Sleeper's own locks (side["picks"]): each player counts the game he is locked on, else
     his latest scheduled game that has started, 0 if he missed it (Sleeper's rule for the last game of the week)."""
@@ -841,148 +780,16 @@ def picked_score(side: dict, players: dict[str, dict]) -> None:
     side["points"] = round(sum(side["starters_points"]), 2)
 
 
-def steady_score(side: dict, players: dict[str, dict], reads: list[tuple[float, dict]], answers: dict[str, str], url: str) -> None:
-    """Replaces a matchup side's points with ones that only move when something happened. Each player counts the game you
-    marked as his lock, else the one seen_lock saw, else his latest game if you said he isn't locked (never one that can't
-    be locked), else steady_count. The score here is every starter's, as Sleeper adds it up; locked_scores then leaves the unlocked out."""
-    raw = side["players_points"]
-    if not raw:
-        return
-    counts = {}
-    for sid in side["players"] or []:
-        games = players[sid]["games"]
-        fp = {g["date"]: g["fp"] for g in games if g["fp"] is not None}
-        when = answers.get(sid, side["seen_locks"].get(sid))
-        if when == "":
-            when = max((d for d in fp if game_key(sid, d) not in answers), default=None)
-        counts[sid] = fp[when] if when in fp else steady_count((url, sid), reads, sid, games, raw.get(sid) or 0.0)
-    side["players_points"] = counts
-    side["starters_points"] = [counts.get(sid, raw.get(sid) or 0.0) for sid in side["starters"] or []]
-    side["points"] = round(sum(side["starters_points"]), 2)
-
-
-def detect_lock(counted: float | None, games: list[dict], manual: str | None) -> tuple[str, str | None]:
-    """("locked" | "maybe" | "no", locked game date). Your answer ("" = not locked) always wins: Sleeper's public data
-    can count a player's live game while he is locked on an earlier one (seen 2026-12-12). Without one, Sleeper's
-    counted points decide: equal to an earlier game than his latest -> locked on it, equal to his latest -> maybe."""
-    if manual is not None:
-        return ("locked", manual) if manual else ("no", None)
-    played = [g for g in games if g["fp"] is not None]
-    same = [g for g in played if abs(g["fp"] - counted) < 0.06] if counted and played else []
-    if not same:
-        return "no", None
-    g = same[-1]
-    return ("maybe" if g is played[-1] else "locked"), g["date"]
-
-
-def game_key(sid: str, day: str) -> str:
-    """The lock answers' key for one game of a player: present = you marked that game as one that can't be locked."""
-    return f"{sid}@{day}"
-
-
-def auto_key(sid: str) -> str:
-    """The lock answers' key for the lock the app saved for a player (a prediction you saw and left alone). Kept apart from
-    your own answer (the plain id), which always wins; it shows as a predicted lock and seen_lock can correct it."""
-    return f"{sid}@auto"
-
-
-def read_locks(store, league_id: str, week: int) -> dict[str, str]:
-    """The saved lock answers for a league and week: Sleeper id -> game date or "" (yours), auto_key -> game date (the
-    app's), and game_key -> "unlockable"."""
-    data = store.read_json(LOCKS_FILE) if store.exists(LOCKS_FILE) else {}
-    return data.get(league_id, {}).get(str(week), {})
-
-
 _file_lock = threading.Lock()
-
-
-def write_lock(store, league_id: str, week: int, sid: str, game_date: str | None, auto: bool = False, mark: str = "locked") -> None:
-    """game_date = the game `mark` is about: "locked", "unlocked" or "unlockable" (it can't be locked: never predicted,
-    never counted). "" = not locked; None = forget your answer (back to detection). `auto` (a prediction you saw and left
-    alone) is saved under auto_key and never replaces an answer of yours. One shared file for every league, so writes are serialized (_file_lock)."""
-    with _file_lock:
-        if not auto:
-            _write_lock(store, league_id, week, sid, game_date, mark)
-        elif not {sid, game_key(sid, game_date)} & read_locks(store, league_id, week).keys():
-            _write_lock(store, league_id, week, auto_key(sid), game_date, "locked")
-
-
-def _write_lock(store, league_id: str, week: int, sid: str, game_date: str | None, mark: str) -> None:
-    """write_lock's read-modify-write. Only a lock on this very game is undone by "unlocked" / "unlockable"; "unlocked"
-    without any answer yet also says not locked, so nothing is predicted for him that week."""
-    data = store.read_json(LOCKS_FILE) if store.exists(LOCKS_FILE) else {}
-    week_locks = data.setdefault(league_id, {}).setdefault(str(week), {})
-    was = week_locks.get(sid, week_locks.get(auto_key(sid)))   # the lock shown: yours, else the app's
-    if game_date is None:
-        week_locks.pop(sid, None)
-    elif not game_date or mark == "locked":
-        week_locks[sid] = game_date
-        week_locks.pop(game_key(sid, game_date), None)
-    else:
-        if mark == "unlockable":
-            week_locks[game_key(sid, game_date)] = mark
-        else:
-            week_locks.pop(game_key(sid, game_date), None)
-        if was == game_date or (was is None and mark == "unlocked"):
-            week_locks[sid] = ""
-    if game_date is None or sid in week_locks:
-        week_locks.pop(auto_key(sid), None)   # your answer takes its place
-    store.write_json(LOCKS_FILE, data)
-
-
-WIDGET_ANSWERS_FILE = "season_widget_answers.json"   # league id -> call id -> the widget's last answer and what it replaced
-
-
-def read_widget_answer(store, league_id: str, call_id: str) -> dict | None:
-    """The phone widget's last answer to a call ({"answer", "before", "after"}; answer None: taken back), or None."""
-    return (store.read_json(WIDGET_ANSWERS_FILE) if store.exists(WIDGET_ANSWERS_FILE) else {}).get(league_id, {}).get(call_id)
-
-
-def widget_answer(store, league_id: str, week: int, sid: str, game_date: str, call_id: str, answer: str) -> None:
-    """An answer from the phone widget about one game: "locked" / "unlocked" / "unlockable" save what the site's own three
-    buttons save (_write_lock); "clear" puts back what was there before the last one. The same answer again changes
-    nothing, so a resent tap can still be undone. An undo leaves an answer given on the site since then alone."""
-    keys = (sid, game_key(sid, game_date))
-
-    def state() -> dict:
-        """The saved answers the buttons for this game touch."""
-        saved = read_locks(store, league_id, week)
-        return {k: saved[k] for k in (*keys, auto_key(sid)) if k in saved}
-
-    def same(a: dict, b: dict) -> bool:
-        """Whether your own answers match (the app may save a prediction in between)."""
-        return all(a.get(k) == b.get(k) for k in keys)
-    with _file_lock:
-        old, now = read_widget_answer(store, league_id, call_id), state()
-        standing = bool(old and old["answer"] and same(old["after"], now))
-        if answer == "clear":
-            if not old or not old["answer"]:
-                return
-            if standing:
-                data = store.read_json(LOCKS_FILE)
-                saved = data[league_id][str(week)]
-                for k in keys:
-                    saved.pop(k, None)
-                saved.update({k: v for k, v in old["before"].items() if k in keys or k not in saved})
-                store.write_json(LOCKS_FILE, data)
-            record = {**old, "answer": None}
-        elif standing and old["answer"] == answer:
-            return
-        else:
-            _write_lock(store, league_id, week, sid, game_date, answer)
-            record = {"answer": answer, "before": now, "after": state()}
-        data = store.read_json(WIDGET_ANSWERS_FILE) if store.exists(WIDGET_ANSWERS_FILE) else {}
-        data.setdefault(league_id, {})[call_id] = record
-        store.write_json(WIDGET_ANSWERS_FILE, data)
 
 
 WATCH_FILE = "season_watched.json"
 
 
 def forget_league(store, league_id: str) -> None:
-    """Drop a deleted league's lock answers (the widget's record of its own too) and watched players from the shared files."""
+    """Drop a deleted league's watched players from the shared file, and what is left of the lock marks once kept here."""
     with _file_lock:
-        for rel in (LOCKS_FILE, WIDGET_ANSWERS_FILE, WATCH_FILE):
+        for rel in ("season_locks.json", "season_widget_answers.json", WATCH_FILE):
             if store.exists(rel):
                 data = store.read_json(rel)
                 if data.pop(league_id, None) is not None:
@@ -995,7 +802,7 @@ def read_watch(store, league_id: str) -> list[int]:
 
 
 def write_watch(store, league_id: str, player_id: int, watched: bool) -> list[int]:
-    """Watch or unwatch one player; returns the league's watched ids (serialized with the lock writes: one shared file)."""
+    """Watch or unwatch one player; returns the league's watched ids (serialized: one file for every league)."""
     with _file_lock:
         data = store.read_json(WATCH_FILE) if store.exists(WATCH_FILE) else {}
         ids = [p for p in data.get(league_id, []) if p != player_id] + ([player_id] if watched else [])
@@ -1013,79 +820,57 @@ def _slot_counts(positions: list[str]) -> dict[str, int]:
     return counts
 
 
-def _plan_players(session, view: dict, team: dict, manual: dict[str, str]):
+def _plan_players(session, view: dict, team: dict):
     """Build the plan players for one team: games with projections and results, current slots, locks and values, as the week plan needs them.
-    Sleeper's own locks (side["picks"]) decide when they could be read. Then an answer of yours only fills in, on your own
-    team, a lock Sleeper doesn't show yet: until a later game of his tips or the week is over, when it would show it.
-    Without them your answers always win. On your own team a player without one is at most predicted locked ("guess") from many reads
-    (seen_lock), never from a single one. A game you marked as one that can't be locked is never his lock and is worth 0."""
-    from .weekplan import Game, PlanPlayer, swing_of, wait_value
+    Who is locked on what is Sleeper's own list (side["picks"])."""
+    from .weekplan import Game, PlanPlayer, swing_of
 
     positions = view["roster_positions"]
     side = next((m for pair in view["matchups"] for m in pair if m["roster_id"] == team["roster_id"]), {}) or {}
     # Over for this team: the week has ended, or none of its players has a game left, so nothing can change any more.
-    # Then Sleeper's matchup says who started and what each counted, whatever the answers for that team
-    # say. On your own team your answers and predicted locks stay, and a starter without one counts his last game (Sleeper's rule).
+    # Then Sleeper's matchup says who started, and each counts his lock, else his last game.
     week_games = [g for sid in team["players"] if sid not in (team["reserve"] or []) for g in (view["players"].get(sid) or {}).get("games", [])]
     done = bool(week_games) and all(g["state"] == "post" for g in week_games)
     over = (done or (bool(view["dates"]) and view["today"] > view["dates"][-1])) and bool(side.get("players"))
     starters, roster_ids, reserve = (side["starters"] or [], side["players"], []) if over else (team["starters"], team["players"], team["reserve"])
     slot_of = {sid: positions[i] for i, sid in enumerate(starters) if i < len(positions) and sid and sid != "0"}
-    counted = side.get("players_points") or {}
     now = datetime.fromisoformat(view["now"]) if view.get("now") else None
     def tipped(g: dict) -> bool:
         """Whether the clock says the game has tipped (ESPN's state can lag a minute or two)."""
         return bool(now and g["tip"] and datetime.fromisoformat(g["tip"].replace("Z", "+00:00")) <= now)
-    out, locks, mine = [], {}, bool(team.get("is_user"))
-    picks = side.get("picks")
+    out, locks = [], {}
+    picks = side.get("picks") or {}
     for sid in roster_ids:
         p = view["players"].get(sid)
         if p is None:
             continue
         val = session.valuations.get(p["player_id"]) if p["player_id"] else None
         slot = "IR" if sid in reserve else slot_of.get(sid, "BN")
-        pick, answer = (picks or {}).get(sid), manual.get(sid)
-        if picks is not None:
-            late = over or not mine or any(g["date"] > (answer or "") and (g["state"] != "pre" or tipped(g)) for g in p["games"])
-            answer = pick or ("" if late else answer or "")
-        marked = [g["date"] for g in p["games"] if game_key(sid, g["date"]) in manual and g["date"] != pick]
-        games = [Game(date=g["date"], proj=g["proj"], fp=0.0 if g["date"] in marked else g["fp"], lockable=g["date"] not in marked, started=g["state"] != "pre" or g["fp"] is not None or tipped(g),
+        games = [Game(date=g["date"], proj=g["proj"], fp=g["fp"], started=g["state"] != "pre" or g["fp"] is not None or tipped(g),
                       live=g["state"] == "in" or (g["state"] == "pre" and tipped(g)), tip=g["tip"], final=g["state"] == "post", min=g.get("min"),
                       proj_min=g.get("proj_min"), period=g.get("period", 0), clock=g.get("clock", 0.0), b2b=g.get("b2b", False), vet=p.get("vet", False))
                  for g in p["games"]]
         swing = swing_of(val.per_game_fpts) if val else swing_of([])
-        status, when = detect_lock(None if mine else counted.get(sid), p["games"], answer) if slot not in ("BN", "IR") else ("no", None)
-        seen = (side.get("seen_locks") or {}).get(sid)
-        if seen and sid not in manual and slot not in ("BN", "IR"):
-            status, when = "guess" if mine else "locked", seen
-        if when in marked:
-            status, when = "no", None
-        if status == "maybe":
-            then = next(g for g in p["games"] if g["date"] == when)
-            final = then["state"] == "post"
-            status = "guess" if final and then["fp"] >= wait_value([g for g in games if not g.started], swing, p["injury"]) else "maybe"
-        locked = next((g["fp"] for g in p["games"] if g["date"] == when), None) if status in ("locked", "guess") else None
-        if over and slot not in ("BN", "IR") and picks is not None:
-            status, when, locked = "locked", pick or (p["games"][-1]["date"] if p["games"] else None), counted.get(sid) or 0.0
-        elif over and slot not in ("BN", "IR") and not (mine and locked is not None):
-            pts = None if mine else counted.get(sid)
-            same = [g for g in p["games"] if pts is not None and g["fp"] is not None and abs(g["fp"] - pts) < 0.06]
-            last = (same or [g for g in p["games"] if not mine or g["date"] not in marked] or [None])[-1]
-            status, when = "locked", last["date"] if last else None
-            locked = pts if pts is not None else (last or {}).get("fp") or 0.0
-        locks[sid] = (status, when, marked, status == "guess" and manual.get(auto_key(sid)) == when)
+        when = picks.get(sid) if slot not in ("BN", "IR") else None
+        final = over and slot not in ("BN", "IR")   # nothing can change any more: his lock, else his last game, 0 if he missed it
+        if final and not when and p["games"]:
+            when = p["games"][-1]["date"]
+        locked = next((g["fp"] for g in p["games"] if g["date"] == when), None)
+        if locked is None and final:
+            locked = 0.0
+        locks[sid] = ("no" if locked is None else "locked", when if locked is not None else None)
         out.append(PlanPlayer(sid=sid, name=p["name"], eligibility=p["pos"], games=games, slot=slot, locked=locked,
                               swing=swing, injury=p["injury"]))
     return out, locks, {**side, "over": over}
 
 
-def locked_scores(session, view: dict, answers: dict[str, str]) -> None:
-    """Sets each team's score in a week_view to its locked games alone (the padlocks shown, yours and predicted ones): a
+def locked_scores(session, view: dict) -> None:
+    """Sets each team's score in a week_view to its locked games alone (the padlocks shown): a
     starter who isn't locked counts for nothing until he is, or until his team's week is over (_plan_players)."""
     teams = {t["roster_id"]: t for t in view["teams"]}
     for side in (m for pair in view["matchups"] for m in pair):
         if side.get("players_points") and side["roster_id"] in teams:
-            players = _plan_players(session, view, teams[side["roster_id"]], answers)[0]
+            players = _plan_players(session, view, teams[side["roster_id"]])[0]
             side["points"] = round(sum(p.locked for p in players if p.locked is not None), 2)
 
 
@@ -1166,7 +951,7 @@ def _sleeper_points(side: dict) -> float:
     return round(side.get("points") or 0.0, 2)
 
 
-def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[str, str] | None = None, fetch: Fetch | None = None) -> dict:
+def team_plan(session, view: dict, roster_id: int | None = None, fetch: Fetch | None = None) -> dict:
     """The week plan (engine/weekplan.py) for one team of a week_view (default: yours), with lock status, the
     opponent's outlook, every lock / pass / swap decided by the chance to win the week, and today's lineup."""
     from .calls import ir_words, words
@@ -1190,7 +975,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
     if team is None:
         raise ValueError("no such team in this league")
     counts = _slot_counts(view["roster_positions"])
-    players, locks, side = _plan_players(session, view, team, manual or {})
+    players, locks, side = _plan_players(session, view, team)
     plan = plan_week(players, counts)
 
     opp = None
@@ -1199,7 +984,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
     chance, theirs, outlook = None, None, None
     if other:
         oteam = next(t for t in view["teams"] if t["roster_id"] == other["roster_id"])
-        oplayers, olocks, oside = _plan_players(session, view, oteam, manual or {})
+        oplayers, olocks, oside = _plan_players(session, view, oteam)
         oplan = plan_week(oplayers, counts)
         for _ in range(3):
             mine_t, theirs = team_total(players), team_total(oplayers)
@@ -1223,7 +1008,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
             outlook = {"safe": chance, "risky": chance}
         opp = {**_team_tag(oteam),
                "expected": oplan.expected,
-               "points": _sleeper_points(oside), "locked": sum(1 for v in olocks.values() if v[0] in ("locked", "guess")),
+               "points": _sleeper_points(oside), "locked": sum(1 for v in olocks.values() if v[0] == "locked"),
                "games_left": sum(1 for q in oplayers if q.slot != "IR" for g in q.games if not g.started),
                "players": [_player_out(q, olocks) for q in sorted(oplan.players, key=lambda q: (q.seat is None, -q.value))]}
 
@@ -1330,10 +1115,10 @@ def team_plan(session, view: dict, roster_id: int | None = None, manual: dict[st
 
 def _player_out(q, locks: dict) -> dict:
     """A plan player as the API returns him: ids, slot, seat, value, swing, lock state and the win chances."""
-    status, when, marked, saved = locks.get(q.sid, ("no", None, [], False))
+    status, when = locks.get(q.sid, ("no", None))
     return {"sid": q.sid, "name": q.name, "pos": q.eligibility, "slot": q.slot, "seat": q.seat, "x": q.x,
             "w": round(q.w, 2), "value": round(q.value, 2), "swing": round(q.swing, 2), "locked": q.locked,
-            "lock_status": status, "lock_date": when, "lock_saved": saved, "unlockable": marked, "action": q.action, "why": q.why, "injury": q.injury,
+            "lock_status": status, "lock_date": when, "action": q.action, "why": q.why, "injury": q.injury,
             "win_lock": round(q.win_lock, 3) if q.win_lock is not None else None,
             "win_wait": round(q.win_wait, 3) if q.win_wait is not None else None,
             "slot_w": round(q.slot_w, 2) if q.slot_w is not None else None, "slot_from": [list(d) for d in q.slot_from],

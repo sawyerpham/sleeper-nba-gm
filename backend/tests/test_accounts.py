@@ -422,23 +422,23 @@ def test_old_usage_events_and_their_ips_are_pruned():
 
 
 def test_a_user_deletes_their_account_and_its_data(app):
-    """Typing the email again deletes the account, its leagues (file, lock answers, watch list), sessions and events; the
+    """Typing the email again deletes the account, its leagues (file, old lock marks, watch list), sessions and events; the
     owner can't delete itself here; a wrong email changes nothing."""
-    from app.lockin.service import LOCKS_FILE, WATCH_FILE, write_lock, write_watch
+    from app.lockin.service import WATCH_FILE, write_watch
 
     state = app.state.app_state
     fan, owner = TestClient(app), TestClient(app)
     fan_id = sign_in(fan, "fan@test.local")["id"]
     sign_in(owner)
     assert fan.post("/api/leagues", json={"league_id": "mine", "name": "Mine"}).status_code == 201
-    write_lock(state.store, "mine", 1, "123", "2026-11-20")
+    state.store.write_json("season_locks.json", {"mine": {"1": {"123": "2026-11-20"}}})   # from when lock marks were kept
     write_watch(state.store, "mine", 7, True)
     assert fan.post("/api/auth/delete", json={"email": "other@test.local"}).status_code == 400
     assert owner.post("/api/auth/delete", json={"email": ADMIN}).status_code == 400
     assert fan.post("/api/auth/delete", json={"email": "Fan@test.local "}).json() == {"deleted": True}
     assert fan.get("/api/auth/me").status_code == 401
     assert state.accounts.user(fan_id) is None and not state.leagues.exists("mine")
-    assert "mine" not in state.store.read_json(LOCKS_FILE) and "mine" not in state.store.read_json(WATCH_FILE)
+    assert "mine" not in state.store.read_json("season_locks.json") and "mine" not in state.store.read_json(WATCH_FILE)
     assert not state.accounts._q("SELECT 1 FROM events WHERE user_id = ? OR email = 'fan@test.local'", fan_id)
     assert owner.get("/api/auth/me").status_code == 200
 

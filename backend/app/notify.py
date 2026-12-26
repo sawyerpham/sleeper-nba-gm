@@ -306,13 +306,12 @@ def only_benches(moves: list[tuple[str, dict]], alone: set[str]) -> bool:
     return all(m["to"] == "BN" and m["sid"] in alone for _, m in moves)
 
 
-def locks_settling(store) -> bool:
-    """Whether a lock answer was saved in the last LOCKS_SETTLE: the plan may predate it, or you may still be marking the
-    rest. Seen 2026-12-12: "Harden BN → PG" went out 0.3 s after the lock that ruled it out was saved."""
-    from .lockin.service import LOCKS_FILE
+def locks_settling(lid: str | None, week: int) -> bool:
+    """Whether a lock changed on Sleeper in the last LOCKS_SETTLE: you may still be locking the rest. Seen 2026-12-12:
+    "Harden BN → PG" went out 0.3 s after the lock that ruled it out."""
+    from .lockin.service import locks_age
 
-    # ponytail: one lock file for every league, so anyone's save holds everyone's moves; go per league if many users mark locks
-    age = store.age(LOCKS_FILE)
+    age = locks_age(lid, week) if lid else None
     return age is not None and age < LOCKS_SETTLE
 
 
@@ -489,7 +488,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
     (league -> monotonic time of its last poll), a league is polled only every QUIET_S while no game is live or close
     (slate_hot). Its Sleeper calls are background calls (the smaller share of the server's Sleeper budget)."""
     from .core.api.deps import _session
-    from .lockin.service import espn_injuries, http_fetch, read_locks, team_plan, today_ct, week_view
+    from .lockin.service import espn_injuries, http_fetch, team_plan, today_ct, week_view
 
     tags = {} if tags is None else tags
     accounts = state.accounts
@@ -513,7 +512,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
                 continue
             seen.add((owner["id"], sleeper_id))
             view = week_view(session, fetch, None)
-            plan = team_plan(session, ai.adjust(view, state.store), None, read_locks(state.store, lid, view["week"]))
+            plan = team_plan(session, ai.adjust(view, state.store))
             espn = espn_injuries(fetch)
         except Exception as exc:
             log.info("watch skipped %s: %s", lid, exc)
@@ -547,7 +546,7 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         moves = due(mv, date, now, sent, lid)
         sent.update(k for k, m in moves if m["sid"] in done)
         moves = [(k, m) for k, m in moves if m["sid"] not in done]
-        if only_benches(moves, alone) or (moves and locks_settling(state.store)):   # held moves are due again next poll
+        if only_benches(moves, alone) or (moves and locks_settling(sleeper_id, view["week"])):   # held moves are due again next poll
             moves = []
         free = [m for m in today.get("moves", []) if not m.get("by") and m["sid"] not in done]
         if moves and send(moves_text([m for _, m in moves], free, ZoneInfo(view["tz"])), chat, accounts):

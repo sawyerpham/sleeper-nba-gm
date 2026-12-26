@@ -23,8 +23,7 @@ chance of winning the matchup. A 12-team league uses it every week, and it pushe
   at any minute of the week, with ticks at the check-ins where a Sleeper visit is needed.
 - Lock or wait calls for every finished game, each with the win chance locked and the win chance left open. The app
   shows both numbers and never dictates.
-- Hover (or tap) the padlock on a finished game to mark it locked, unlocked, or one that can't be locked. Marks are saved
-  to your account, so they're the same in every browser, and the plan leaves out games that can't be locked.
+- Every manager's locks, read from Sleeper: a padlock on the game each starter is locked on, and exact locked points.
 - Keep or swap calls while games are live: where a starter's game is headed versus the bench player tipping later.
 - Injury watch (GTD / OUT) with the backup to start, the week's lockable games ranked by win-probability added, and the
   opponent's remaining projection and banked points.
@@ -127,9 +126,8 @@ field), so the Waivers list shows an error rather than guessing if it changes. S
 morning, so the app knows when the lineup it reads is yesterday's. The game each
 starter is locked on, for every team, comes from the endpoint Sleeper's own app reads (undocumented, no login): those
 games plus each unlocked starter's last scheduled one give all 108 results of weeks 1-9 and the standings' points to
-0.01 FP a team-week, where the public API's matchup points miss by 3.4 and get 90 results. A padlock you tap counts
-until Sleeper shows the lock or his next game tips. If that endpoint can't be read, the last good answer stands, then
-locks are inferred by comparing Sleeper's counted points with the box scores.
+0.01 FP a team-week, where the public API's matchup points miss by 3.4 and get 90 results. If that
+endpoint can't be read, the last good answer stands.
 
 ## Measured
 
@@ -202,10 +200,8 @@ iOS app's widget, not a native app of this project's own; the backend supplies t
 Settings > Phone widget makes a private link, `GET /api/widget/<secret>`, that returns a league's Today calls and
 matchup (win chance, both scores and expected FP, the calls in plain text, lineup moves) as a small JSON for a Home
 Screen widget, with no sign-in. Only the link's hash is stored, a new link stops the old one, Turn off ends it, and the
-access log shows `/api/widget/...` in place of the secret. This link can only read. A second one, "With lock buttons",
-also carries an `answer_url` with a secret of its own: the widget posts `{"id", "answer"}` there to save Locked, Unlocked
-or Can't be locked on a finished game, as the site's padlock does, or to take its last answer back. Nothing changes in
-Sleeper. Each link is replaced and turned off on its own. The code is in `backend/app/widget.py`.
+access log shows `/api/widget/...` in place of the secret. The link can only read. The code is in
+`backend/app/widget.py`.
 
 ## Repository layout
 

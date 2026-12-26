@@ -25,7 +25,6 @@ import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekVi
 import { PosTag } from "../core/Pos.jsx";
 import { useTimeZone } from "../core/TimeZone.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
-import { markLock } from "../lockin/markLock.js";
 
 
 const SIDE = [["season", "calendar", "Today", "var(--nav-today)"], ["standings", "trophy", "League", "var(--nav-league)"], ["news", "news", "News", "var(--nav-news)"], ["waivers", "user-plus", "Waivers", "var(--nav-waivers)"], ["draft", "gavel", "Draft", "var(--nav-research)"]];
@@ -169,7 +168,6 @@ export default function App({ user }) {
   );
 }
 
-const SEEN_MS = 15000;
 const SETTLE_MS = 800;   // no new matchup pick for this long: load it
 
 function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
@@ -201,20 +199,6 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
     }, SETTLE_MS);
     return () => clearTimeout(t);
   }, [focusRid, myRid, week, leagueId, s.data]);
-  const setLock = (sid, date, mark) => { asked.current += 1; setOther((o) => o && { ...o, plan: markLock(o.plan, sid, date, mark) }); s.setLock(sid, date, mark); };
-  // Predicted locks on your own lineup that you looked at for SEEN_MS and left alone count as right: saved as the app's (lock_saved), still dashed, and never over an answer of yours.
-  const guesses = view === "week" && s.week === null && !demo && (focusRid == null || focusRid === myRid)
-    ? (s.plan?.players || []).filter((r) => r.lock_status === "guess" && !r.lock_saved).map((r) => `${r.sid} ${r.lock_date}`).join() : "";
-  useEffect(() => {
-    if (!guesses) return undefined;
-    let seen = 0;
-    const t = setInterval(() => {
-      if (document.visibilityState !== "visible" || (seen += 1000) < SEEN_MS) return;
-      clearInterval(t);
-      guesses.split(",").forEach((g) => s.setLock(...g.split(" "), "locked", true));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [guesses]);
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
   if (s.error && !s.data) return <div className="panel error">{s.error}</div>;
   if (!s.data || !s.plan) return (
@@ -246,7 +230,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
                 <Slate data={data} s={s} rid={shown.roster_id} />
                 <Calls data={data} plan={shown} />
               </div>
-              <WeekView key={data.week} data={data} plan={plan} shown={shown} open={s.open} openGame={s.openGame} setLock={setLock} onShow={setFocusRid} focus={s.matchup} pill={pill} strip={strip} />
+              <WeekView key={data.week} data={data} plan={plan} shown={shown} open={s.open} openGame={s.openGame} onShow={setFocusRid} focus={s.matchup} pill={pill} strip={strip} />
             </section>
           </div>
         )}
