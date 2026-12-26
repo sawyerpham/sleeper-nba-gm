@@ -953,7 +953,7 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
                       {w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
                       <strong><Num>{fp(m.points || 0)}</Num></strong>
                     </span>
-                    {!over && <span className="small muted lm-wp" data-tip="Chance to win this week">{w ? <Num>{pct(w.win)}</Num> : waiting ? <span className="sk" aria-label="Working out the win chance">00%</span> : "-"}</span>}
+                    {!over && <span className={`small lm-wp ${!w ? "muted" : w.win >= 0.5 ? "good-text" : "warn-text"}`} data-tip="Chance to win this week">{w ? <Num>{pct(w.win)}</Num> : waiting ? <span className="sk" aria-label="Working out the win chance">00%</span> : "-"}</span>}
                   </div>
                 );
               })}
