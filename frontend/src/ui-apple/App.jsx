@@ -18,7 +18,7 @@ import useBackdrop from "../core/useBackdrop.js";
 import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
 import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
 import { signOut } from "../core/Auth.jsx";
-import { useNBAMatches, findMatch, watchUrl } from "../lockin/streams.jsx";
+import { watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
 import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, untilText } from "../lockin/SeasonPage.jsx";
@@ -450,7 +450,6 @@ function Mine({ sids, players }) {
 
 /** The day's NBA games, before tip with the point spread on the favorite's row; on a phone folded shut under its heading until tapped open. */
 function Slate({ data, s, rid }) {
-  const { list: matches } = useNBAMatches();
   const { date, list } = slate(data, rid);
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
@@ -471,7 +470,7 @@ function Slate({ data, s, rid }) {
           <Mine sids={g.mineSids || []} players={data.players} />
           <span className="ap-meta">
             <Swap as="span" className="ap-game-status" id={g.state}>{g.state === "in" ? <><i className="live-dot" />{quarters(g.detail)}</> : g.state === "post" ? "Final" : timeOf(g.tip)}</Swap>
-            {g.state !== "post" && <a className="gp-watch" href={watchUrl(findMatch(matches, g.sel.game, g.sel.team))} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>▶ Watch</a>}
+            {g.state !== "post" && <a className="gp-watch" href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>▶ Watch</a>}
           </span>
         </div>
       ))}
