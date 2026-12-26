@@ -42,7 +42,7 @@ export const useMobile = () => useMedia("(max-width: 699px)");
 
 export function TeamName({ t, cls = "", size = 24, record = true, rank = true, mine = false, streak = false }) {
   const rec = record && t.wins != null;
-  const run = streak && t.results ? t.results.match(/(.)*$/)?.[0] : null;   // "LWWWW" -> "WWWW", shown as 4W
+  const run = streak && t.results ? t.results.match(/(.)\1*$/)?.[0] : null;   // "LWWWW" -> "WWWW", shown as 4W
   return (
     <span className={`team-name-tag ${mine ? "is-me" : ""}`}>
       {t.avatar && <img className="team-avatar" src={t.avatar} width={size} height={size} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
