@@ -124,9 +124,12 @@ nothing is dropped silently and every non-trivial match lands in a report shown 
 **Working with Sleeper as it is.** The multi-megabyte player file may be fetched once a day, so it sits behind an
 on-disk guard that is never bypassed at startup. Sleeper's "% rostered" figures come from an undocumented endpoint on `api.sleeper.com` (its public API has no such
 field), so the Waivers list shows an error rather than guessing if it changes. Sleeper serves one lineup day at a time and flips to the next in the early
-morning, so the app knows when the lineup it reads is yesterday's. Whether a rival locked a game is inferred by
-comparing Sleeper's counted points with the box scores, and a finished week takes Sleeper's final count over any
-saved answer.
+morning, so the app knows when the lineup it reads is yesterday's. The game each
+starter is locked on, for every team, comes from the endpoint Sleeper's own app reads (undocumented, no login): those
+games plus each unlocked starter's last scheduled one give all 108 results of weeks 1-9 and the standings' points to
+0.01 FP a team-week, where the public API's matchup points miss by 3.4 and get 90 results. A padlock you tap counts
+until Sleeper shows the lock or his next game tips. If that endpoint can't be read, the last good answer stands, then
+locks are inferred by comparing Sleeper's counted points with the box scores.
 
 ## Measured
 

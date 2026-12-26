@@ -31,7 +31,7 @@ def cpu_load() -> float:
     return os.getloadavg()[0] / (os.cpu_count() or 1) if hasattr(os, "getloadavg") else 0.0
 
 
-SLEEPER_HOSTS = {"api.sleeper.app", "api.sleeper.com"}
+SLEEPER_HOSTS = {"api.sleeper.app", "api.sleeper.com", "sleeper.com"}
 
 
 class SleeperLimiter:

@@ -1023,3 +1023,70 @@ def test_a_zone_ahead_of_eastern_keeps_the_nba_day_and_week(monkeypatch):
     week = lambda tz: service.week_timeline([], {}, {"tz": tz, "dates": ["2026-12-21"], "day": None}, None)["start"]
     assert week("Asia/Manila") == "2026-12-21T00:00:00-05:00"
     assert week("America/Los_Angeles") == "2026-12-21T00:00:00-08:00"
+
+
+def _lock_world(fixture_world):
+    """A league of two teams in a finished week 1 and what Sleeper answers: "a" is locked on Tuesday's game, "b" isn't
+    locked and missed Thursday's, "c" was traded to UTA since and is locked on his Tuesday game for DEN."""
+    s = make_session(fixture_world, sleeper_league_id="L1")
+    base = s.players[JOKIC]
+    for i, (sid, team) in enumerate((("a", "DEN"), ("b", "DEN"), ("c", "UTA"))):
+        s.players[JOKIC + i * 10**7] = base.model_copy(update={"player_id": JOKIC + i * 10**7, "sleeper_id": sid, "team_abbr": team})
+    s.managers[0] = s.managers[0].model_copy(update={"sleeper_roster_id": 1})
+    line = lambda sid, day, pts, team="DEN": {"player_id": sid, "date": f"2026-10-{day}", "team": team, "stats": {"pts": pts, "sp": 1800} if pts else {}}
+    game = lambda n, day, away: {"game_id": n, "date": f"2026-10-{day}", "week": 1, "status": "complete", "home": {"team": "DEN"}, "away": {"team": away}}
+    ros = lambda i, who: {"roster_id": i, "owner_id": f"u{i}", "players": who, "starters": who, "settings": {}}
+    canned = {
+        "schedule/nba/regular/2026": [game("g1", 20, "LAL"), game("g2", 22, "PHX")],
+        "stats/nba/2026/1": [line("a", 20, 40), line("a", 22, 10), line("b", 20, 30), line("b", 22, 0), line("c", 20, 20)],
+        "league/L1/rosters": [ros(1, ["a", "b"]), ros(2, ["c"])],
+        "league/L1/matchups/1": [{"roster_id": 1, "matchup_id": 1, "points": 1.0, "players": ["a", "b"], "starters": ["a", "b"], "players_points": {"a": 1.0, "b": 9.0}},
+                                 {"roster_id": 2, "matchup_id": 1, "points": 2.0, "players": ["c"], "starters": ["c"], "players_points": {"c": 2.0}}],
+        "graphql": {"data": {"matchup_legs_raw": [{"roster_id": 1, "starters_games": {"a": "g1"}}, {"roster_id": 2, "starters_games": {"c": "g1"}}]}},
+        "league/L1/users": [],
+        "league/L1": {"roster_positions": ["C", "C"], "settings": {}},
+    }
+
+    def fetch(url, ttl):
+        """Sleeper, with ESPN out of reach."""
+        if "espn.com" in url:
+            raise OSError("no ESPN")
+        return next((v for k, v in canned.items() if k in url), None)
+    return s, canned, fetch
+
+
+def test_sleepers_own_locks_decide_the_score(fixture_world, monkeypatch):
+    """Locked: that game. Not locked: his last scheduled game, 0 when he missed it. A traded player keeps his old team's games."""
+    from app.lockin import service
+
+    monkeypatch.setattr(service, "_picks", {})
+    s, canned, fetch = _lock_world(fixture_world)
+    fp = lambda pts: round(actual_fp({"pts": pts, "sp": 1800}, s.league.scoring), 2)
+    points = lambda: [m["points"] for m in week_view(s, fetch, 1, today=date(2026, 10, 27))["matchups"][0]]
+    assert points() == [fp(40), fp(20)]
+    canned["graphql"] = {"data": {"matchup_legs_raw": None}, "errors": [{"code": "unauthorized"}]}
+    assert points() == [fp(40), fp(20)]   # refused: the last good answer stands
+    service._picks.clear()
+    assert "picks" not in week_view(s, fetch, 1, today=date(2026, 10, 27))["matchups"][0][0]   # never read: worked out from the points
+
+
+def test_your_answer_only_fills_in_a_lock_sleeper_doesnt_show_yet(fixture_world):
+    """Sleeper's lock beats your answer; yours counts on your own team until his next game tips, and never on a rival's."""
+    from app.lockin.service import locked_scores
+
+    g = lambda day, fp, st="post": {"date": f"2026-12-{day}", "proj": 10.0, "fp": fp, "state": st, "tip": None, "min": 30.0 if fp else None}
+    who = lambda *games: {"player_id": None, "name": "x", "team": "DEN", "pos": ["PG"], "injury": "healthy", "injury_note": "", "retired": False, "games": list(games)}
+    sides = {1: ["a", "b"], 2: ["c"]}
+    view = {"today": "2026-12-16", "dates": ["2026-12-14", "2026-12-20"], "roster_positions": ["PG", "PG"], "reserve_slots": 0,
+            "players": {"a": who(g(14, 24.0), g(15, 3.0), g(20, None, "pre")), "b": who(g(15, 8.0), g(18, None, "pre")), "c": who(g(15, 5.0), g(20, None, "pre"))},
+            "teams": [{"roster_id": i, "name": "t", "is_user": i == 1, "players": ps, "starters": ps, "reserve": []} for i, ps in sides.items()],
+            "matchups": [[{"roster_id": i, "points": 0.0, "starters": ps, "players": ps, "players_points": {p: 1.0 for p in ps}, "picks": {}} for i, ps in sides.items()]]}
+    mine = view["matchups"][0][0]
+    score = lambda answers: (locked_scores(make_session(fixture_world), view, answers), [m["points"] for m in view["matchups"][0]])[1]
+    assert score({}) == [0, 0]
+    assert score({"b": "2026-12-15", "c": "2026-12-15"}) == [8.0, 0]
+    assert score({"a": "2026-12-14"}) == [0, 0]   # his next game was played: Sleeper would show the lock by now
+    mine["picks"] = {"a": "2026-12-14"}
+    assert score({"a": "", "b": ""}) == score({"a@2026-12-14": "unlockable"}) == [24.0, 0]
+    view["players"]["b"]["games"][1]["state"] = "in"
+    assert score({"b": "2026-12-15"}) == [24.0, 0]
