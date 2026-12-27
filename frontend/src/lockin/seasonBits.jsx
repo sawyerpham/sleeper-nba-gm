@@ -1,7 +1,7 @@
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
-import { GamePanel, TeamPanel, bestLineup, shortQuarter } from "./SeasonPage.jsx";
+import { GamePanel, TeamPanel, bestLineup, shortQuarter, untilText } from "./SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { timeOf } from "./tz.js";
 import { swapText } from "./swaps.js";
@@ -91,9 +91,15 @@ export function callsOf(data, plan) {
   // Beside a check on a game being played: its quarter and clock. A swap or keep that rests on a finished game is for now.
   const clock = (w) => w.kind === "swap" && w.decision === "PENDING" && games[w.sid]?.find((g) => g.state === "in");
   const due = (w) => (made(w) || (w.decision === "KEEP" && w.final) ? "now" : w.alarm);
+  // A title that names the time already ("Check X @ 5:45 PM") has how long until then beside it, not the time again.
+  const until = (w) => {
+    if (!w.words?.title.some((x) => x.time)) return undefined;
+    const mins = Math.ceil((Date.parse(w.alarm) - nowMs) / 60000);
+    return mins > 0 ? `in ${untilText(mins)}` : "Now";
+  };
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
-      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: due(w), clock: clock(w) ? shortQuarter(clock(w).detail) : undefined, sid: w.sid, sid2: w.backup_sid,
+      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: due(w), clock: clock(w) ? shortQuarter(clock(w).detail) : undefined, until: until(w), sid: w.sid, sid2: w.backup_sid,
       tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
     }));
   const r = plan.roster;
