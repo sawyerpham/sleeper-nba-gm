@@ -1137,17 +1137,70 @@ def sleeper_injuries(fetch: Fetch) -> dict[str, dict]:
     Tags come from this week's projections (the week view's cached copy, INJURY_TTL); depth order, which they lack, from
     the /players/nba copy the provider keeps on disk (refreshed at most once a day, as Sleeper asks)."""
     try:
-        state = fetch(f"{SLEEPER}/v1/state/nba", WEEK_TTL) or {}
-        rows = fetch(f"{SLEEPER}/projections/nba/{state['season']}/{state['week']}?season_type=regular", INJURY_TTL) or []
+        feed = _player_feed(fetch)[1]
     except Exception:
         return {}
-    feed = {str(e["player_id"]): e.get("player") or {} for e in rows}
     depth = _depth_orders(fetch)
     return {sid: {"sid": sid, "name": p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(),
                   "team": p["team"], "pos": p.get("fantasy_positions") or [], "status": p["injury_status"],
                   "group": "out" if p["injury_status"] in OUT_TAGS else "q",
                   "body": p.get("injury_body_part"), "note": p.get("injury_notes"), "starter": depth.get(sid) == 1}
             for sid, p in feed.items() if p.get("injury_status") and p.get("team")}
+
+
+def _player_feed(fetch: Fetch) -> tuple[str, dict[str, dict]]:
+    """The season's year and every player in this week's projections (sleeper id -> his name, team, injury tag ...)."""
+    state = fetch(f"{SLEEPER}/v1/state/nba", WEEK_TTL) or {}
+    rows = fetch(f"{SLEEPER}/projections/nba/{state['season']}/{state['week']}?season_type=regular", INJURY_TTL) or []
+    return state["season"], {str(e["player_id"]): e.get("player") or {} for e in rows}
+
+
+ESPN_TEAM_STATS = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/teams/{}/athletes/statistics?season={}&seasontype=2"
+_starts: dict[str, tuple[float, dict[str, tuple[float, float, float]]]] = {}   # url -> (good until, team_starts' answer)
+
+
+def team_starts(fetch: Fetch, year: str, team: str) -> dict[str, tuple[float, float, float]]:
+    """Normalized name -> (games started, games played, minutes a game) for one NBA team this season, from ESPN: Sleeper
+    has no games started. Kept DAY_TTL without the ~240 KB answer it is read from. When ESPN fails: the last answer
+    ({} without one), tried again after INJURY_TTL."""
+    code = next((espn for espn, ours in ESPN_TEAM.items() if ours == team), team)
+    url = ESPN_TEAM_STATS.format(code.lower(), int(year) + 1)
+    hit = _starts.get(url)
+    if hit and time.monotonic() < hit[0]:
+        return hit[1]
+    try:
+        out = {}
+        for block in (fetch(url, DAY_TTL) or {}).get("results") or []:
+            for a in block.get("leaders") or []:
+                st = {s["name"]: s.get("value") or 0 for c in a.get("statistics") or [] for s in c.get("stats") or []}
+                if st.get("gamesPlayed"):
+                    out[normalize_name(a["athlete"]["displayName"])] = (st.get("gamesStarted", 0), st["gamesPlayed"], st.get("avgMinutes", 0))
+        ttl = DAY_TTL
+    except Exception as exc:
+        log.warning("ESPN games started for %s unavailable: %s", team, exc)
+        out, ttl = hit[1] if hit else {}, INJURY_TTL
+    _cache.pop(url, None)
+    _starts[url] = (time.monotonic() + ttl, out)
+    return out
+
+
+def season_starters(fetch: Fetch, only: str | None = None) -> dict[str, set[str]]:
+    """NBA team -> the sleeper ids of its starting five when healthy: of its players now, the five who started the largest
+    share of the games they played for it (at least half; ties: most minutes). Not the depth chart: that drops a starter
+    who is out for long to the bottom and moves his backup up. A team ESPN has no games for is left out. only: just this team."""
+    try:
+        year, feed = _player_feed(fetch)
+    except Exception:
+        return {}
+    teams: dict[str, dict[str, str]] = {}
+    for sid, p in feed.items():
+        if p.get("team") and only in (None, p["team"]):
+            teams.setdefault(p["team"], {})[normalize_name(p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}")] = sid
+    with ContextPool(8) as pool:
+        starts = dict(zip(teams, pool.map(lambda t: team_starts(fetch, year, t), teams)))
+    return {t: {sid for *_, sid in sorted(((gs / gp, mins, teams[t][n]) for n, (gs, gp, mins) in rows.items()
+                                           if n in teams[t] and gs * 2 >= gp), reverse=True)[:5]}
+            for t, rows in starts.items() if rows}
 
 
 def _depth_orders(fetch: Fetch) -> dict[str, int]:

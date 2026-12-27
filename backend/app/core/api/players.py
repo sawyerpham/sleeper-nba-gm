@@ -164,13 +164,19 @@ def _team_block(state: AppState, session, player_id: int) -> dict:
     abbr = session.players[player_id].team_abbr
     roster = sorted(by_team.get(abbr, []), reverse=True)
     pos_order = ("PG", "SG", "SF", "PF", "C")
+    five = live_starters(state, abbr)
 
-    def depth(pid: int) -> tuple[int, int]:
-        """Sort key for a teammate card: his depth-chart order, then the position order; unranked players last."""
+    def starts(pid: int) -> bool:
+        """Is he in the starting five by games started; before the first game (or without ESPN), first on the depth chart?"""
+        rec = session.players[pid]
+        return rec.sleeper_id in five if five is not None else bool(rec.fantasy and rec.fantasy.depth_chart_order == 1)
+
+    def depth(pid: int) -> tuple[bool, int, int]:
+        """Sort key for a teammate card: starters PG -> C, then the rest by depth-chart order and position; unranked players last."""
         f = session.players[pid].fantasy
         if not f or not f.depth_chart_order or f.depth_chart_position not in pos_order:
-            return (99, 9)
-        return (f.depth_chart_order, pos_order.index(f.depth_chart_position))
+            return (not starts(pid), 99, 9)
+        return (not starts(pid), 1 if starts(pid) else f.depth_chart_order, pos_order.index(f.depth_chart_position))
     by_depth = sorted((pid for _, pid in roster), key=lambda pid: (depth(pid), -dict((p, f) for f, p in roster)[pid]))
     shown = by_depth[:ROTATION + 2]
     if player_id not in shown and player_id in session.players:   # a player with no projection is not in the roster
@@ -181,10 +187,12 @@ def _team_block(state: AppState, session, player_id: int) -> dict:
         """A teammate card: ids, projected FP/G, depth-chart slot, starter flag, projected minutes, eligibility and who drafted him."""
         rec = session.players[pid]
         proj_min = (rec.projection or {}).get("sp")
-        f = rec.fantasy
+        f, starter = rec.fantasy, starts(pid)
+        # a starter's spot alone, and no "1" for a backup: a hurt starter is PF8 on the chart, his backup PF1
+        order = f.depth_chart_order if f and not starter and f.depth_chart_order != 1 else ""
         return {"player_id": pid, "name": rec.full_name, "sleeper_id": rec.sleeper_id, "fpg": round(fpg, 1),
-                "depth": f"{f.depth_chart_position}{f.depth_chart_order}" if f and f.depth_chart_order else None,
-                "starter": bool(f and f.depth_chart_order == 1),
+                "depth": f"{f.depth_chart_position}{order}" if f and f.depth_chart_order else None,
+                "starter": starter,
                 "min": round(proj_min / 60, 1) if proj_min else None,
                 "pos": (session.overrides.get(pid).eligibility if session.overrides.get(pid) else []),
                 "drafted_by": names.get(drafted.get(pid)), "is_self": pid == player_id}
@@ -262,6 +270,15 @@ def live_injuries(state: AppState) -> dict[str, dict]:
     if state.platform is None or not hasattr(state.platform, "session"):
         return {}
     return sleeper_injuries(http_fetch(state.platform))
+
+
+def live_starters(state: AppState, abbr: str) -> set[str] | None:
+    """One NBA team's starting five by games started (lockin season_starters), as sleeper ids; None when unknown."""
+    from ...lockin.service import http_fetch, season_starters
+
+    if state.platform is None or not hasattr(state.platform, "session"):
+        return None
+    return season_starters(http_fetch(state.platform), abbr).get(abbr)
 
 
 def depth_grid(session, roster: list[tuple[float, int]], self_id: int | None = None, inj: dict | None = None) -> dict:

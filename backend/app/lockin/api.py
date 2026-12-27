@@ -29,6 +29,7 @@ from .service import (
     read_watch,
     season_news,
     season_player,
+    season_starters,
     sleeper_injuries,
     team_news,
     team_plan,
@@ -211,14 +212,14 @@ def injuries(league_id: str, state: AppState = Depends(get_state)) -> dict:
     by_sid = {r.sleeper_id: pid for pid, r in session.players.items() if r.sleeper_id}
     by_team = team_rosters(session)[0]
     rosters = {t: sorted(r, reverse=True) for t, r in by_team.items()}
-    hurt = {}
-    for sid, h in sleeper_injuries(_fetch(state)).items():
+    fetch, hurt = _fetch(state), {}
+    starters = season_starters(fetch)
+    for sid, h in sleeper_injuries(fetch).items():
         pid = by_sid.get(sid)
         role = _team_role(session, rosters.get(h["team"], []), pid) if pid else None
-        fantasy = session.players[pid].fantasy if pid else None
         hurt[sid] = {**h, "player_id": pid, "role": role and {"label": role["label"], "star": role["star"], "rank": role["rank"],
                                                   "shared_with": role["shared_with"]},
-                     "starter": fantasy.depth_chart_order == 1 if fantasy else h["starter"]}
+                     "starter": sid in starters[h["team"]] if h["team"] in starters else h["starter"]}
     return {"teams": injury_report(hurt), "names": _team_names(state)}
 
 

@@ -7,7 +7,7 @@ import threading
 import time
 
 from .core.api.deps import _session
-from .lockin.service import NEWS_TTL, http_fetch, read_watch, season_news, sleeper_injuries, waivers, week_view
+from .lockin.service import NEWS_TTL, http_fetch, read_watch, season_news, season_starters, sleeper_injuries, waivers, week_view
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ def warm_once(state) -> None:
             view = week_view(session, fetch, extra=tuple(sids))
             season_news(view, fetch, sids)
             sleeper_injuries(fetch)
+            season_starters(fetch)
             waivers(session, fetch, view)
         except Exception as exc:
             log.info("warm skipped %s: %s", lid, exc)

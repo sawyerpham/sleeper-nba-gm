@@ -452,7 +452,24 @@ def test_player_detail_has_his_team_with_teammates_and_ranks(pulled):
     starters = [m for m in team["teammates"] if m["starter"]]
     assert team["teammates"][:len(starters)] == starters
     order = ["PG", "SG", "SF", "PF", "C"]
-    assert [order.index(m["depth"][:-1]) for m in starters] == sorted(order.index(m["depth"][:-1]) for m in starters)
+    assert [order.index(m["depth"]) for m in starters] == sorted(order.index(m["depth"]) for m in starters)
+
+
+def test_teammates_list_starters_by_games_started_over_the_depth_chart(pulled, monkeypatch):
+    """A hurt starter Sleeper dropped down the chart is listed with the starters, the backup in his spot with the rest."""
+    from app.core.api import players
+
+    client, *_ = pulled
+    league(client, "lg-five", "Five League")
+    rec = client.app.state.app_state.get_session("lg-five").players[JOKIC]
+    rec.fantasy = rec.fantasy.model_copy(update={"depth_chart_position": "C", "depth_chart_order": 8})
+    me = lambda: next(m for m in client.get(f"/api/players/{JOKIC}?league_id=lg-five&include_history=false").json()["team"]["teammates"] if m["is_self"])
+    assert (me()["starter"], me()["depth"]) == (False, "C8")
+    monkeypatch.setattr(players, "live_starters", lambda state, abbr: {rec.sleeper_id})
+    assert (me()["starter"], me()["depth"]) == (True, "C")
+    rec.fantasy = rec.fantasy.model_copy(update={"depth_chart_order": 1})
+    monkeypatch.setattr(players, "live_starters", lambda state, abbr: set())
+    assert (me()["starter"], me()["depth"]) == (False, "C")
 
 
 def test_player_detail_works_for_a_player_with_no_projection(pulled):

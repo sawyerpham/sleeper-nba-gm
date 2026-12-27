@@ -421,6 +421,28 @@ def test_sleeper_injuries_tag_every_hurt_player_red_or_yellow():
     assert sleeper_injuries(lambda url, ttl: (_ for _ in ()).throw(OSError("down"))) == {}
 
 
+def test_starters_come_from_games_started_not_the_depth_chart():
+    """A starter out since October still counts, his backup atop the depth chart doesn't; ESPN down: no answer, not a wrong one."""
+    from app.lockin.service import season_starters
+
+    line = {"Guard One": (30, 30, 34), "Wing Hurt": (3, 3, 31), "Big Hurt": (3, 3, 30), "Center One": (29, 29, 27), "Sixth Man": (14, 25, 28),
+            "Fifth Guy": (21, 31, 29), "Backup Big": (6, 21, 22), "Traded Away": (20, 20, 35)}
+    ids = {name: str(i) for i, name in enumerate(line)}
+    rows = [{"player_id": sid, "player": {"first_name": n.split()[0], "last_name": n.split()[1], "team": "BOS" if n == "Traded Away" else "GSW"}}
+            for n, sid in ids.items()]
+    stats = {"results": [{"leaders": [{"athlete": {"displayName": n}, "statistics": [{"stats": [
+        {"name": "gamesStarted", "value": gs}, {"name": "gamesPlayed", "value": gp}, {"name": "avgMinutes", "value": m}]}]}
+        for n, (gs, gp, m) in line.items()]}]}
+
+    def fetch(url, ttl):
+        if "/teams/gs/" in url and "season=2027" in url:
+            return stats
+        if "espn" in url:
+            raise OSError("down")
+        return {"season": "2026", "week": 7} if url.endswith("/v1/state/nba") else rows
+    assert season_starters(fetch) == {"GSW": {ids[n] for n in ("Guard One", "Wing Hurt", "Big Hurt", "Center One", "Fifth Guy")}}
+
+
 def test_team_card_schedule_stats_and_injury_report(fixture_world):
     """Team card schedule stats and injury report."""
     from app.lockin.service import injury_report, team_player_stats, team_schedule
