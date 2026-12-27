@@ -201,7 +201,7 @@ def _team_block(state: AppState, session, player_id: int) -> dict:
     return {
         **team_header(state, session, abbr, rosters),
         "teammates": [mate(fpg_of.get(pid, 0.0), pid) for pid in shown],
-        "depth_grid": depth_grid(session, roster, player_id, inj=inj),
+        "depth_grid": depth_grid(session, roster, player_id, inj=inj, five=five),
         "injuries": team_injuries(session, inj, abbr),
         "role": _team_role(session, roster, player_id),
     }
@@ -246,7 +246,7 @@ def team_header(state: AppState, session, abbr: str, rosters=None) -> dict:
             "logo": f"https://sleepercdn.com/images/team_logos/nba/{abbr.lower()}.png",
             "fp_rank": sum(v > fp[abbr] for v in fp.values()) + 1 if abbr in fp else None, "teams": len(fp),
             "fpg": round(fp.get(abbr, 0.0), 1), "fp_projected": projected,
-            "depth_grid": depth_grid(session, sorted(by_team.get(abbr, []), reverse=True), inj=live_injuries(state))}
+            "depth_grid": depth_grid(session, sorted(by_team.get(abbr, []), reverse=True), inj=live_injuries(state), five=live_starters(state, abbr))}
 
 
 def season_teams(state: AppState, session) -> dict[str, dict] | None:
@@ -281,9 +281,11 @@ def live_starters(state: AppState, abbr: str) -> set[str] | None:
     return season_starters(http_fetch(state.platform), abbr).get(abbr)
 
 
-def depth_grid(session, roster: list[tuple[float, int]], self_id: int | None = None, inj: dict | None = None) -> dict:
+def depth_grid(session, roster: list[tuple[float, int]], self_id: int | None = None, inj: dict | None = None,
+               five: set[str] | None = None) -> dict:
     """Sleeper's depth chart for one NBA team (roster: team_rosters' [(projected FP/G, player id)]): PG -> C,
-    1st to 5th option at each spot, each with his injury tag right now (inj: sleeper_injuries). Shared by the
+    1st to 5th option at each spot, each with his injury tag right now (inj: sleeper_injuries). The starting five
+    (five: season_starters, sleeper ids) come first at their spots: Sleeper drops a hurt starter to the bottom. Shared by the
     player profile's Team tab, the season game card and the Team card."""
     inj = inj or {}
     drafted = {p.player_id: p.manager_id for p in session.draft.picks}
@@ -298,10 +300,10 @@ def depth_grid(session, roster: list[tuple[float, int]], self_id: int | None = N
                 **{k: (inj.get(rec.sleeper_id) or {}).get(f) for k, f in (("injury", "status"), ("health", "group"), ("injury_body", "body"))}}
 
     def at(pos: str) -> list[int]:
-        """The (up to five) players at one position, in depth-chart order."""
+        """The (up to five) players at one position: starters first, then in depth-chart order."""
         f = lambda pid: session.players[pid].fantasy
         return sorted((pid for pid in fpg_of if f(pid) and f(pid).depth_chart_position == pos and f(pid).depth_chart_order),
-                      key=lambda pid: f(pid).depth_chart_order)[:5]
+                      key=lambda pid: (session.players[pid].sleeper_id not in (five or ()), f(pid).depth_chart_order))[:5]
     return {pos: [cell(pid) for pid in at(pos)] for pos in ("PG", "SG", "SF", "PF", "C")}
 
 

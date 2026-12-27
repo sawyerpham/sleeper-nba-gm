@@ -472,6 +472,21 @@ def test_teammates_list_starters_by_games_started_over_the_depth_chart(pulled, m
     assert (me()["starter"], me()["depth"]) == (False, "C")
 
 
+def test_depth_grid_puts_a_hurt_starter_first_at_his_spot(pulled):
+    """Sleeper drops a starter who is out for long to the bottom of the chart (past the five shown); he still leads his spot."""
+    from app.core.api.players import depth_grid
+
+    client, *_ = pulled
+    league(client, "lg-grid", "Grid League")
+    session = client.app.state.app_state.get_session("lg-grid")
+    pids = [p for p, r in session.players.items() if r.fantasy and r.sleeper_id][:7]
+    for order, pid in enumerate(pids, 1):
+        session.players[pid].fantasy = session.players[pid].fantasy.model_copy(update={"depth_chart_position": "PF", "depth_chart_order": order})
+    grid = lambda five: [c["player_id"] for c in depth_grid(session, [(10.0, p) for p in pids], five=five)["PF"]]
+    assert grid(None) == pids[:5]
+    assert grid({session.players[pids[6]].sleeper_id}) == [pids[6], *pids[:4]]
+
+
 def test_player_detail_works_for_a_player_with_no_projection(pulled):
     """A deep-bench player with no projection or valuation (not in his team's roster list) still gets his Team block; it used to 500."""
     client, *_ = pulled

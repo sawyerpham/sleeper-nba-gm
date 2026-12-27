@@ -688,7 +688,8 @@ def game_detail(session, fetch: Fetch, event: str) -> dict:
                       "score": c.get("score"), "home": c.get("homeAway") == "home",
                       "record": next((r.get("summary") for r in c.get("record") or [] if r.get("type") == "total"), None),
                       "players": played, "dnp": dnp, "ranks": team_ranks(rows, abbr, done) if now else None,
-                      "depth_grid": depth_grid(session, sorted(by_team.get(abbr, []), reverse=True), inj=hurt) if now else None})
+                      "depth_grid": depth_grid(session, sorted(by_team.get(abbr, []), reverse=True), inj=hurt,
+                                               five=season_starters(fetch, abbr).get(abbr)) if now else None})
     teams.sort(key=lambda t: t["home"])
     return {"event": event, "tip": comp.get("date"), "state": st.get("state"), "detail": st.get("shortDetail"), "teams": teams}
 
