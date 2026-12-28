@@ -104,7 +104,7 @@ export function callsOf(data, plan) {
     }));
   const r = plan.roster;
   const roster = [
-    ...(r?.illegal.length ? [{ key: "illegal", kind: "alert", when: "now", title: `Roster illegal: ${r.illegal.join(", ")} healthy on IR`, sub: ["Sleeper blocks lineup changes and locks until you drop or trade someone"], tone: "bad" }] : []),
+    ...(r?.illegal.length ? [{ key: "illegal", kind: "alert", when: "now", title: `Roster illegal: ${r.illegal.join(", ")} healthy on IR`, sub: ["Sleeper blocks adds, claims and trades until he's off IR; you can still change your lineup"], tone: "bad" }] : []),
     ...(r?.ir_candidates || []).map((c) => ({ key: `ir-${c[0].name}`, kind: "alert", when: "now", title: segs(c), tone: "even" })),
   ];
   return [...swaps, ...watch, ...roster];
