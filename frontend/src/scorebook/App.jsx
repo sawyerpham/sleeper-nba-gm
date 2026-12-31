@@ -193,30 +193,45 @@ export default function App({ user }) {
   );
 }
 
-const SETTLE_MS = 800;   // no new matchup pick for this long: load it
+const WARM_MS = 5 * 60000;
 
-export function useShownPlan(leagueId, s, focusRid) {
+export function useShownPlan(leagueId, s, focusRid, active) {
   const [other, setOther] = useState(null);
-  const week = s.data?.week, myRid = s.plan?.roster_id;
-  const asked = useRef(0);
+  const last = useRef(null);
+  const { data, plan } = s, week = data?.week, myRid = plan?.roster_id, rid = focusRid ?? myRid;
+  const urlOf = (r) => `/leagues/${leagueId}/season/plan` + qs({ week, roster_id: r });
+  const url = week == null || rid === myRid ? null : urlOf(rid);
   useEffect(() => {
-    const n = ++asked.current, rid = focusRid ?? myRid;
-    if (rid == null || week == null) return undefined;
-    const t = setTimeout(() => {
-      if (rid === myRid) setOther(null);
-      else api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: rid })).then((p) => { if (n === asked.current) setOther({ week, plan: p }); }).catch(() => {});
-    }, SETTLE_MS);
-    return () => clearTimeout(t);
-  }, [focusRid, myRid, week, leagueId, s.data]);
-  return { shown: other && other.week === week ? other.plan : s.plan, forget: () => setOther(null) };
+    if (!url) return undefined;
+    let live = true;
+    getKeep(url).then((p) => { if (live) setOther({ url, plan: p }); }).catch(() => {});
+    return () => { live = false; };
+  }, [url, data]);
+  useEffect(() => {
+    if (!active || week == null || myRid == null) return undefined;
+    let live = true;
+    const pairs = [...data.matchups].sort((a, b) => b.some((m) => m.roster_id === myRid) - a.some((m) => m.roster_id === myRid));
+    const warm = async () => {
+      for (const m of pairs.flat()) {
+        if (!live) return;
+        if (m.roster_id !== myRid) await getKeep(urlOf(m.roster_id)).catch(() => {});
+      }
+    };
+    warm();
+    return () => { live = false; };
+  }, [active, leagueId, week, myRid, data && Math.floor(nowOf(data) / WARM_MS)]);
+  const ready = !url ? plan : other?.url === url ? other.plan : peek(url);
+  useEffect(() => { if (ready) last.current = { leagueId, week, plan: ready }; });
+  const before = last.current;
+  return ready || (before?.leagueId === leagueId && before.week === week ? before.plan : plan);
 }
 
 function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onSettings }) {
   const s = useSeason(leagueId, onWeek);
   const [focusRid, setFocusRid] = useState(null);
-  const { shown, forget } = useShownPlan(leagueId, s, focusRid);
+  const shown = useShownPlan(leagueId, s, focusRid, view === "week");
   // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
-  useEffect(() => { if (view !== "week") { s.clearMatchup(); forget(); } }, [view]);
+  useEffect(() => { if (view !== "week") { s.clearMatchup(); setFocusRid(null); setPill(null); } }, [view]);
   const [pill, setPill] = useState(null);
   const mobile = useMobile();
   useEffect(() => {

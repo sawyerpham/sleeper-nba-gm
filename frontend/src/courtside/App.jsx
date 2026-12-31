@@ -149,8 +149,8 @@ function Search({ s, leagueId }) {
 function Season({ leagueId, leagueName, view, onWeek, onSettings, ready }) {
   const s = useSeason(leagueId, onWeek);
   const [picked, setPicked] = useState(null);
-  const { shown, forget } = useShownPlan(leagueId, s, picked);
-  useEffect(() => { if (view !== "week") { s.clearMatchup(); forget(); setPicked(null); } }, [view]);
+  const shown = useShownPlan(leagueId, s, picked, view === "week");
+  useEffect(() => { if (view !== "week") { s.clearMatchup(); setPicked(null); } }, [view]);
   useEffect(() => { if (s.matchup) setPicked(s.matchup.rid); }, [s.matchup]);
   const { data, plan } = s;
   if (!leagueId && ready) return <div className="sb-empty" data-testid="no-league"><h1>No league chosen</h1><p>Pick a Sleeper league to see your week.</p><button type="button" className="primary" onClick={onSettings}>Open settings</button></div>;

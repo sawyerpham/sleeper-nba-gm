@@ -66,6 +66,8 @@ Motion is short (under 300ms), eases out, and is off with the system's reduced m
 - The first tooltip fades in. The next one appears at once if it follows within 0.4 seconds (`core/Terms.jsx`).
 - Photos stay hidden until they have loaded, then fade in (`core/Headshot.jsx`).
 - Watch switches as soon as it is pressed and switches back if saving fails (`core/watch.js`).
+- Picking another matchup on Today shows it at once: every team's lineup is loaded ahead when Today opens and again every 5
+  minutes, and the picked one is refreshed right after it shows (`useShownPlan` in `scorebook/App.jsx`).
 - Hover colors only apply where there is a mouse, so a tapped button doesn't stay grey on a phone. The build does this:
   `hoverOnlyWithMouse` in `frontend/vite.config.js` wraps each `:hover` rule that only changes looks. Rules that reveal something
   on hover are left alone.
