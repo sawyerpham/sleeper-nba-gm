@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const TERMS = {
   worth: ["Worth", "What he's worth in this room: $1 + his value above replacement × the room's $ per point of value. Same for every manager; shifts as money and talent leave. Bid up to this freely."],
@@ -74,21 +74,25 @@ export function priceTone(price, worth, isKeeper) {
   return { cls: "tone-way", tip: `Way overpaid. ${tip}` };
 }
 
+const NEXT_TIP_MS = 400;
+
 export function TipLayer() {
   const [tip, setTip] = useState(null);
+  const hidden = useRef(0);
   useEffect(() => {
+    const show = (next) => setTip((was) => ({ ...next, first: was ? was.first : Date.now() - hidden.current > NEXT_TIP_MS }));
+    const hide = () => setTip((was) => { if (was) hidden.current = Date.now(); return null; });
     const over = (e) => {
       let el = e.target.closest?.("[data-tip]"), text = el?.dataset.tip;
       if (!text) {
         const c = e.target.closest?.("[data-clip]");
         if (c && c.scrollWidth > c.clientWidth) { el = c; text = c.dataset.clip; }
       }
-      if (!text) return setTip(null);
+      if (!text) return hide();
       const r = el.getBoundingClientRect();
-      if (el.dataset.tipSide) return setTip({ text, side: true, x: r.right + 10, y: r.top + r.height / 2 });
-      setTip({ text, x: r.left + r.width / 2, below: r.bottom + 8, above: r.top - 8 });
+      if (el.dataset.tipSide) return show({ text, side: true, x: r.right + 10, y: r.top + r.height / 2 });
+      show({ text, x: r.left + r.width / 2, below: r.bottom + 8, above: r.top - 8 });
     };
-    const hide = () => setTip(null);
     const hideSide = () => setTip((t) => (t?.side ? null : t));
     // Phones get no hover tips: a tap would pop one up and leave it stuck over the page.
     if (window.matchMedia("(max-width: 699px), (hover: none)").matches) return undefined;
@@ -101,8 +105,8 @@ export function TipLayer() {
     return () => { document.removeEventListener("mouseover", over); document.removeEventListener("focusin", focused); document.removeEventListener("focusout", hide); document.removeEventListener("click", hideSide); document.removeEventListener("scroll", hide, true); };
   }, []);
   if (!tip) return null;
-  if (tip.side) return <div className="tip side" style={{ left: tip.x, top: tip.y }} role="tooltip">{tip.text}</div>;
+  if (tip.side) return <div className={`tip side ${tip.first ? "first" : ""}`} style={{ left: tip.x, top: tip.y }} role="tooltip">{tip.text}</div>;
   const up = tip.below > window.innerHeight - 160;
   const x = Math.min(Math.max(tip.x, 170), window.innerWidth - 170);
-  return <div className={`tip ${up ? "up" : ""}`} style={{ left: x, top: up ? tip.above : tip.below }} role="tooltip">{tip.text}</div>;
+  return <div className={`tip ${up ? "up" : ""} ${tip.first ? "first" : ""}`} style={{ left: x, top: up ? tip.above : tip.below }} role="tooltip">{tip.text}</div>;
 }

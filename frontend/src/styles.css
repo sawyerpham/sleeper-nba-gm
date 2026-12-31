@@ -32,6 +32,7 @@ header.top .meta button { border-radius: 4px; padding: 5px 12px; }
 main { padding: 24px 28px 48px; max-width: 1720px; margin: 0 auto; }
 main:has(.draft-grid) { max-width: none; padding-bottom: 16px; }
 
+body { text-wrap-style: pretty; }
 h2, h3, h4 { text-wrap: balance; }
 h2 { font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -0.02em; margin: 28px 0 12px; }
 h2:first-child { margin-top: 0; }
@@ -1252,7 +1253,7 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
   .players-filters .search-box { flex: 1 1 100%; max-width: none; }
   .players-filters .pl-pick { position: static; flex: 1 1 calc(50% - 6px); min-width: max-content; }
   .players-filters .pl-pick-btn { width: 100%; justify-content: center; padding-inline: 6px; min-height: 40px; white-space: nowrap; }
-  :root .pl-pick .pl-menu { position: fixed; top: auto; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); left: 16px; min-width: 0; max-height: 55svh; }
+  :root .pl-pick .pl-menu { transform-origin: 50% 100%; position: fixed; top: auto; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); left: 16px; min-width: 0; max-height: 55svh; }
   :root[data-theme] .pl-menu button { min-height: 44px; }
   .pl-tags { flex: 1 1 100%; }
   :root[data-theme] .pl-tag { min-height: 36px; }
@@ -1269,10 +1270,14 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
 /* Motion (core/motion.jsx). Off entirely with prefers-reduced-motion: the same changes, at once. */
 :is(input, select, textarea)[aria-invalid="true"], [data-failed] { border-color: var(--danger) !important; }
 @media (prefers-reduced-motion: no-preference) {
+  :is(.pl-menu, .sb-menu, .ap-league-menu, .team-pick-list) { transform-origin: 0 0; animation: menu-in 140ms var(--ease); }
+  .tip.first { animation: tip-in 120ms ease-out; }
   .num-pop { display: inline-block; animation: num-pop 250ms ease-out calc(var(--i) * 30ms) both; }
   .swap-out { animation: swap-out 100ms ease-in both; }
   .swap-in { animation: swap-out 100ms ease-out reverse both; }
 }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes tip-in { from { opacity: 0; } }
 @keyframes num-pop { 0% { opacity: 0; transform: translateY(0.3em); } 60% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: none; } }
 /* No blur: the first one a browser draws stalls it for about a quarter of a second. */
 @keyframes swap-out { to { opacity: 0; transform: translateY(0.15em); } }
@@ -1381,4 +1386,9 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
   html:root table.wv-table.stack.wv-claims tbody tr { column-gap: 2px; }
   html:root table.wv-table.stack.wv-claims tbody td[data-l] { font-size: 12px; }
   html:root table.wv-table.stack.wv-claims tbody td[data-l]::before { font-size: 11px; letter-spacing: -0.03em; }
+}
+@media (pointer: coarse) {
+  :is(.sb-logo, .sb-sort, .sb-mgr, .sb-byline button) { position: relative; }
+  :is(.sb-logo, .sb-sort, .sb-mgr, .sb-byline button)::after { content: ""; position: absolute; inset: -8px 0; }
+  .sb-logo::after { inset: -6px -12px; }
 }

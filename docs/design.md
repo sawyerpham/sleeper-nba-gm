@@ -43,3 +43,18 @@ bold, and the hover highlight is a pill as wide as the icon and its label.
 Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` names a box that holds a list or table, `Label`
 names a single number (`SubLabel` is the same look for a part inside a box). Their look is `.box-title` and `.box-label` in
 `styles.css`.
+
+## Motion and touch
+
+Motion is short (under 300ms), eases out, and is off with the system's reduced motion setting. The timings are under "Motion" in
+`styles.css`.
+
+- Menus grow from the button that opened them. A menu too wide for the screen shifts left and still grows from its button
+  (`keepOnScreen` in `lockin/TagBar.jsx`). On a phone, Research's filter menus rise from the bottom.
+- The first tooltip fades in. The next one appears at once if it follows within 0.4 seconds (`core/Terms.jsx`).
+- Photos stay hidden until they have loaded, then fade in (`core/Headshot.jsx`).
+- Watch switches as soon as it is pressed and switches back if saving fails (`core/watch.js`).
+- Hover colors only apply where there is a mouse, so a tapped button doesn't stay grey on a phone. The build does this:
+  `hoverOnlyWithMouse` in `frontend/vite.config.js` wraps each `:hover` rule that only changes looks. Rules that reveal something
+  on hover are left alone.
+- On touch screens, Courtside's small text buttons take taps from 8px above and below them.

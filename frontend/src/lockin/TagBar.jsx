@@ -3,8 +3,11 @@ import Icon from "../core/Icon.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 
 const keepOnScreen = (menu) => {
-  const over = menu ? menu.getBoundingClientRect().right - (document.documentElement.clientWidth - 16) : 0;
-  if (over > 0) menu.style.marginLeft = `${-over}px`;
+  if (!menu || getComputedStyle(menu).position === "fixed") return;
+  const over = menu.getBoundingClientRect().left + menu.offsetWidth - (document.documentElement.clientWidth - 16);
+  if (over <= 0) return;
+  menu.style.marginLeft = `${-over}px`;
+  menu.style.transformOrigin = `${over}px 0`;
 };
 
 /** A dropdown of tag choices that stays open while you tick them (a native select closes on every pick); a ticked row has

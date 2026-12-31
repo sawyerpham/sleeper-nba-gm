@@ -21,6 +21,27 @@ const pxToRem = {
   },
 };
 
+const HOVER_LOOK = /^(--|background|border|color|text-decoration|text-underline|filter|box-shadow|transform|outline)/;
+
+const hoverOnlyWithMouse = {
+  postcssPlugin: "hover-only-with-mouse",
+  Once(root, { AtRule }) {
+    const rules = [];
+    root.walkRules(/:hover/, (rule) => { rules.push(rule); });
+    rules.forEach((rule) => {
+      if (!rule.nodes.every((d) => d.type === "comment" || (d.type === "decl" && HOVER_LOOK.test(d.prop)))) return;
+      const isHover = (s) => s.includes(":hover") && !s.includes(":focus") && !s.includes(".on, :hover");
+      const hover = rule.selectors.filter(isHover), rest = rule.selectors.filter((s) => !isHover(s));
+      if (!hover.length) return;
+      const media = new AtRule({ name: "media", params: "(hover: hover)", nodes: [] });
+      media.append(rule.clone({ selectors: hover }));
+      rule.after(media);
+      if (rest.length) rule.selectors = rest;
+      else rule.remove();
+    });
+  },
+};
+
 const SWATCH = ["page", "panel-2", "muted", "text", "you", "board", "board-you"];
 
 const colorsCss = () => {
@@ -51,7 +72,7 @@ const colorsCss = () => {
 };
 
 export default defineConfig({
-  css: { postcss: { plugins: [pxToRem] } },
+  css: { postcss: { plugins: [pxToRem, hoverOnlyWithMouse] } },
   plugins: [react(), colorsCss()],
   server: {
     port: 5173,
