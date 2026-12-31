@@ -11,9 +11,9 @@ import { CONF_OF, DIV, DIVISIONS, divOf, inDiv } from "../core/divisions.js";
 import TagBar, { useTags } from "./TagBar.jsx";
 import NbaDrafts from "./NbaDrafts.jsx";
 
-const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["to", "TO"]];
+export const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["to", "TO"]];
 const POS = ["PG", "SG", "SF", "PF", "C"];
-const VIEWS = [["players", "Players"], ["teams", "Teams"], ["drafts", "NBA Drafts"]];
+export const VIEWS = [["players", "Players"], ["teams", "Teams"], ["drafts", "NBA Drafts"]];
 const KINDS = ["name", "pos", "conf", "div", "owner"];   // tag groups, shown in this order
 const FREE = "free", TAKEN = "taken";
 const TEAM_NAME = Object.fromEntries(TEAMS.map((t) => [t.abbr, t.name]));
@@ -27,7 +27,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
   const setView = (v) => { setViewState(v); try { localStorage.setItem("da.playersView", v); } catch { /* storage blocked */ } };
   const filter = useTags(KINDS), { q, of } = filter;
   const ps = useSort(), ts = useSort();
-  if (!res) return <div className="panel waivers"><Skeleton kind="waivers" label="Loading players" /></div>;
+  if (!res) return <Skeleton kind="players" label="Loading players" />;
   if (res.error) return <div className="panel waivers warn-text">{res.error}</div>;
 
   const teamOf = Object.fromEntries(data.teams.map((t) => [t.roster_id, t]));

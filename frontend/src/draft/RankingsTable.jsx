@@ -5,12 +5,12 @@ import { AbbrTag } from "../core/TeamLink.jsx";
 
 const INJ = { healthy: "", day_to_day: "DTD", out_short_term: "OUT", out_long_term: "OUT-LT", out_season: "SEASON" };
 
-const COLS = [
+export const COLS = [
   ["rank", "rank", "num"], ["full_name", "Player"], ["team_abbr", "Tm", "col-narrow-hide"], ["pos", "pos_rank"],
   ["avg_fpts", "fpg", "num"], ["owned_pct", "rost", "num col-narrow-hide"], ["availability", "avail", "num"],
   ["min", "min", "num col-narrow-hide"], ["fit", "fit", "num"], ["worth", "worth", "num"], ["max", "max", "num"],
 ];
-const HEAD = { rank: "#", pos_rank: "Pos" };
+export const HEAD = { rank: "#", pos_rank: "Pos" };
 
 const valueWhy = (r) => [
   r.confidence !== 1 && `× ${r.confidence} games confidence`,
@@ -32,7 +32,7 @@ export default function RankingsTable({ rows, selectedId, onSelect, onBlock, liv
   const arrow = (key) => <span className="sort-arrow">{sort && sort.key === key ? (sort.dir === "asc" ? "↑" : "↓") : ""}</span>;
   const byRank = !sort || sort.key === "rank";
   return (
-    <table data-testid="rankings-table">
+    <table className="rankings-table" data-testid="rankings-table">
       <thead>
         <tr>
           {COLS.map(([key, term, cls]) => {

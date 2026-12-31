@@ -334,10 +334,10 @@ th.sorted { color: var(--primary); }
 .sort-arrow { display: inline-block; width: 1em; text-align: center; }
 .sort-arrow:empty { display: none; }
 [data-testid="toggle-sales"] { margin-top: 10px; }
-[data-testid="rankings-table"] th:first-child, [data-testid="rankings-table"] td:first-child { width: 84px; min-width: 84px; max-width: 84px; }
+.rankings-table th:first-child, .rankings-table td:first-child { width: 84px; min-width: 84px; max-width: 84px; }
 .rank-cell, .pos-cell { white-space: nowrap; }
 .rank-num { display: inline-block; min-width: 2.2em; text-align: right; font-size: var(--fs-xs); }
-[data-testid="rankings-table"] th, [data-testid="rankings-table"] td { padding: 7px 6px; }
+.rankings-table th, .rankings-table td { padding: 7px 6px; }
 .tier-cell { font-size: var(--fs-xs); font-weight: 700; border-radius: 4px; padding: 1px 7px; }
 .tier-cell, .tier-tag { color: hsl(var(--h, 230) var(--tier-text)); background: hsl(var(--h, 230) var(--tier-bg)); }
 .tier-cell.last, .tier-tag.last { box-shadow: 0 0 0 1.5px currentColor; }
@@ -512,15 +512,15 @@ th.sorted { color: var(--primary); }
 .room-slot-sub .fact { display: inline; margin-left: 3px; padding: 0 3px; }
 .sub-team { display: none; }
 @media (max-width: 1700px) {
-  [data-testid="rankings-table"] .col-narrow-hide { display: none; }
+  .rankings-table .col-narrow-hide { display: none; }
   .sub-team { display: inline; }
-  [data-testid="rankings-table"] .player-sub { white-space: normal; }
-  [data-testid="rankings-table"] th { white-space: normal; }
+  .rankings-table .player-sub { white-space: normal; }
+  .rankings-table th { white-space: normal; }
 }
 .room-money { display: flex; align-items: baseline; font-size: var(--fs-xs); gap: 10px; flex-wrap: wrap; row-gap: 0; white-space: normal; }
 .room-money > span { white-space: nowrap; }
 @media (max-width: 1199px) {
-  [data-testid="rankings-table"] th, [data-testid="rankings-table"] td { padding: 7px 4px; }
+  .rankings-table th, .rankings-table td { padding: 7px 4px; }
   [data-testid="spending-guide"] table.small th, [data-testid="spending-guide"] table.small td { padding: 5px 3px; font-size: var(--fs-2xs); white-space: normal; }
   [data-testid="spending-guide"] .verdict { padding: 2px 6px; font-size: var(--fs-3xs); }
 }
@@ -1130,9 +1130,6 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
   :root[data-theme="scorebook"] .settings-account button.danger { margin-left: -12px; }
   .home-import { padding-inline: 12px; }
   .home-import input { min-width: 0; flex: 1 1 0; }
-  .skel .mu-head > .sk, .skel .mu-head .sk-row > .sk:nth-child(3):not(.pic), .skel .mu-head .sk-row.end > .sk:first-child, .skel .sk-table td:nth-child(n+4) { display: none; }
-  .skel .mu-head > .sk-row { flex: 1 1 0; min-width: 0; }
-  .skel > .sk-row:first-child { flex-wrap: wrap; }
   /* Settings lists (editable, so they can't be restacked) keep a sideways swipe inside their own box as a last resort. */
   :is(.settings-modal, .sb-settings) table:not(.keeper-hist) { display: block; max-width: 100%; overflow: auto hidden; }
   :is(.settings-modal, .sb-settings) label.inline { max-width: 100%; flex-wrap: wrap; }
@@ -1172,19 +1169,13 @@ header.top .icon-btn:hover:not(:disabled), header.top .icon-btn.active { color: 
 /* Phone: a team's record (10-13) stays on one line in the card's game box. */
 @media (max-width: 699px) { .sp-next .gp-record { white-space: nowrap; font-size: var(--fs-lg); } }
 
-/* Skeleton loaders (core/Skeleton.jsx). `display: contents` lets each shape sit in the page's own layout. */
-.skel { display: contents; } .skel-inline { display: inline-block; vertical-align: middle; }
-.sk { display: inline-block; flex: none; max-width: 100%; border-radius: 4px; animation: skel 1.4s ease-in-out infinite; background: color-mix(in srgb, var(--text) 13%, transparent); color: transparent; }
-.sk-row { display: flex; align-items: center; gap: 10px; min-width: 0; } .sk-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
-.sk-row.between { justify-content: space-between; } .sk-row.end { justify-content: flex-end; } .sk-col.center { align-items: center; justify-content: center; } .sk-col.end { align-items: flex-end; }
-.sk-col > .sk-row.between, .panel.sk-col > .sk-row { align-self: stretch; }
-.skel .mu-head { display: flex; justify-content: space-between; }
-.sk-box { background: var(--panel-2); border-radius: var(--radius); padding: 8px 10px; }
-.sk-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 7px; width: 100%; }
-.sk-table { width: 100%; border-collapse: collapse; } .sk-table td { padding: 8px; }
-.sk-tabs { display: flex; justify-content: space-around; padding: 12px; }
+.skel, .sk-group { display: contents; }
+.sk { display: inline-block; max-width: 100%; overflow: clip; border-radius: 3px; background: var(--sk); color: transparent; font-style: normal; line-height: 0.8; white-space: nowrap; animation: skel 1.4s ease-in-out infinite; }
+html:root[data-theme][data-theme] .skel img.sk-pic.sk-pic { border-radius: 50%; background: var(--sk); animation: skel 1.4s ease-in-out infinite; }
+:root[data-theme] .sk-bar { background: var(--sk); }
+:root { --sk: color-mix(in srgb, var(--text) 13%, transparent); }
 @keyframes skel { 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sk, .sk-pic { animation: none; } }
 
 .crash { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 24px; }
 
@@ -1382,7 +1373,6 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
   :root .tp-game { grid-template-columns: 67px 14px 24px minmax(0, 1fr) 12px max-content; gap: 4px; font-size: 13px; }
   .tp-game .pic { width: 24px; height: 24px; }
   .tp-game .team-link { overflow-wrap: anywhere; }
-  .skel .sk-table td:nth-child(n+3) { display: none; }
   html:root table.wv-table.stack.wv-claims tbody tr { column-gap: 2px; }
   html:root table.wv-table.stack.wv-claims tbody td[data-l] { font-size: 12px; }
   html:root table.wv-table.stack.wv-claims tbody td[data-l]::before { font-size: 11px; letter-spacing: -0.03em; }

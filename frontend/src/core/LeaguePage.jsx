@@ -221,7 +221,7 @@ function LeagueBody({ league, onDeleted }) {
       setError(e.message);
     }
   };
-  if (!doc) return error ? <p className="error">{error}</p> : <Skeleton />;
+  if (!doc) return error ? <p className="error">{error}</p> : <Skeleton kind="leagueSettings" />;
   return (
     <>
       <SleeperSync leagueId={leagueId} sleeperLeagueId={doc.league.sleeper_league_id} onSynced={loadDoc} />

@@ -16,7 +16,7 @@ const codeNow = (abbr, name) => TEAMS.find((t) => t.name === name || t.abbr === 
 
 /** Logo and short code of a team, or only the code of one that is gone, with its name on hover. */
 const Tag = ({ abbr, name }) => { const code = codeNow(abbr, name); return code ? <TeamTag abbr={code} /> : <span data-tip={name}>{abbr}</span>; };
-const STATS = [["gp", "GP"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
+export const STATS = [["gp", "GP"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
 // The classes whose college numbers are missing or cut short: ESPN's college seasons start at 2001-02.
 const collegeNote = (year) => (year < 2002 ? "No college stats this far back. Conferences are the colleges' 2001-02 ones." : year < 2005 ? "College stats start with the 2001-02 season." : "");
 
@@ -93,7 +93,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
         <Picker single title={years.length ? `${year || years[0]} draft` : "Draft"} values={years.map(String)} label={(y) => `${y} draft`} has={(y) => y === String(year || years[0])} toggle={setYear} testid="draft-year" />
       </TagBar>
       {years.length > 0 && note && <div className="log-head small muted">{note}</div>}
-      {!d ? <Skeleton kind="log" label="Loading the draft" /> : d.error ? <div className="warn-text">{d.error}</div> : (
+      {!d ? <Skeleton kind="nbaDraft" label="Loading the draft" /> : d.error ? <div className="warn-text">{d.error}</div> : (
         <div className="players-scroll">
           <StatTable className="wv-table nd-table">
             <thead><tr>{th("pick", "#", "Pick")}{th("name", "Player")}{th("team", "Drafted by")}{th("from", "From")}{th("owner", "Fantasy owner", "The fantasy team that has him")}

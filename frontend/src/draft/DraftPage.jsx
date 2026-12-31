@@ -231,7 +231,7 @@ export function useDraftRoom(leagueId, leagueName) {
 export default function DraftPage({ leagueId, leagueName }) {
   const room = useDraftRoom(leagueId, leagueName);
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
-  if (!room.view) return <div className={`panel ${room.error ? "error" : ""}`}>{room.error || <Skeleton kind="draft" />}</div>;
+  if (!room.view) return room.error ? <div className="panel error">{room.error}</div> : <Skeleton kind="draft" label="Loading the draft" />;
   const { view, settings, rankings, showAll, setShowAll, limit, setLimit, filter, setFilter, posFilter, setPosFilter, sort, onSort, visible, selected, setSelected,
     pick, setPick, setDismissed, editPick, setEditPick, startOpen, setStartOpen, showOrder, setOrderOpen, view2, setView2, error, notice, refreshKey,
     sync, setSync, syncInfo, liveLot, toasts, goToManager, colsRef, loadView, loadRankings, setView, live, bump, act, putOnBlock, onPicked, exportLeague,

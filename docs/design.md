@@ -44,6 +44,18 @@ Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` nam
 names a single number (`SubLabel` is the same look for a part inside a box). Their look is `.box-title` and `.box-label` in
 `styles.css`.
 
+## Loading placeholders
+
+While something loads, the page shows its own layout with gray bars where the unknown words and numbers will be. Headings, column
+names and tabs that are always the same are shown right away, so nothing moves when the data arrives.
+
+- Pages and cards: `courtside/Skeletons.jsx` and `scorebook/Skeletons.jsx`, one per theme.
+- Parts both themes share (game log, career, depth chart, draft rankings, settings): `core/SharedSkeletons.jsx`.
+- The bars, photo circles and text lines they are built from: `core/skel.jsx`.
+
+Each one uses the real page's tags and class names, so style changes carry over. If you add, remove or reorder something on a
+page, change its placeholder too. `--sk` in `styles.css` sets the gray.
+
 ## Motion and touch
 
 Motion is short (under 300ms), eases out, and is off with the system's reduced motion setting. The timings are under "Motion" in

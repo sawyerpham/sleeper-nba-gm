@@ -1,6 +1,7 @@
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
+import { T } from "../core/skel.jsx";
 import { GamePanel, TeamPanel, bestLineup, untilText } from "./SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { timeOf } from "./tz.js";
@@ -30,9 +31,9 @@ export function WeekNav({ s }) {
   const { data, week, setWeek } = s;
   return (
     <span className="week-nav">
-      <button className="small" disabled={data.week <= 1} onClick={() => setWeek(data.week - 1)} aria-label="Previous week"><Icon name="chevron-left" /></button>
-      <strong className={`week-nav-name ${week ? "clickable" : ""}`} onClick={week ? () => setWeek(null) : undefined} title={week ? "Back to this week" : undefined}>WEEK {data.week}</strong>
-      <button className="small" disabled={data.week >= Math.max(...data.weeks)} onClick={() => setWeek(data.week + 1)} aria-label="Next week"><Icon name="chevron-right" /></button>
+      <button className="small" disabled={!data || data.week <= 1} onClick={() => setWeek(data.week - 1)} aria-label="Previous week"><Icon name="chevron-left" /></button>
+      <strong className={`week-nav-name ${week ? "clickable" : ""}`} onClick={week ? () => setWeek(null) : undefined} title={week ? "Back to this week" : undefined}>WEEK {data ? data.week : <T>00</T>}</strong>
+      <button className="small" disabled={!data || data.week >= Math.max(...data.weeks)} onClick={() => setWeek(data.week + 1)} aria-label="Next week"><Icon name="chevron-right" /></button>
     </span>
   );
 }

@@ -5,7 +5,7 @@ import { untilText } from "../lockin/SeasonPage.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
 import { Section, Who, signed, useOrder } from "./parts.jsx";
 
-const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];
+export const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];
 const OWN = ["owned", "started", "games_left", "games_next"];
 const share = (x) => (x != null ? `${x.toFixed(1)}%` : "-");
 const day = (r) => fmt(r, { weekday: "short" });

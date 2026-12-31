@@ -185,6 +185,7 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-side h2 { overflow: hidden; font-size: 20px; font-weight: 500; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
   & .sb-side p { margin: 2px 0 0; color: var(--board-muted); font-size: 14px; }
   & .sb-side p span + span::before { content: ", "; }
+  & .sb-board { --sk: color-mix(in srgb, var(--board-text) 18%, transparent); }
   & .sb-board .sb-poss { background: var(--board-you); }
   & .sb-score { font-family: var(--font-num); font-size: clamp(48px, 5.6vw, 84px); font-weight: 500; line-height: 1; letter-spacing: -0.06em; }
   & .sb-side dl { display: flex; gap: 32px; margin: 0; }
@@ -652,9 +653,6 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-home .home-import input { flex: 1; min-width: 0; }
   & .sb-home .home-import .home-paste { margin-inline: 0; padding-inline: 0; text-align: left; }
   & .sb-home .home-import .error { text-align: left; }
-  & .sk-tabs { justify-content: flex-start; padding: 12px 0; border: 0; background: none; box-shadow: none; }
-  & .skel > .sk-row:first-child { margin-bottom: 16px; }
-  & .skel :is(.sk-box, .panel, .lm-card, .ap-widget) { padding-inline: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   & .sb-signin { display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); align-items: center; gap: 64px; max-width: 1360px; margin: 0 auto; padding: 48px; }
   & .sb-signin form { display: grid; gap: 12px; }
   & .sb-signin form > .sb-logo { margin-bottom: 24px; }

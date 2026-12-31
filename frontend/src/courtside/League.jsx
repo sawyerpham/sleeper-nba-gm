@@ -4,6 +4,7 @@ import GameStatus from "../core/GameStatus.jsx";
 import { hang } from "../core/hang.js";
 import { Num } from "../core/motion.jsx";
 import Skeleton from "../core/Skeleton.jsx";
+import { usePremium } from "../core/skel.jsx";
 import useGet from "../core/useGet.js";
 import { dayName, fp, pct, reportWeek } from "../lockin/SeasonPage.jsx";
 import { Manager, Section, Who, recordOf, signed, useOrder } from "./parts.jsx";
@@ -24,8 +25,9 @@ export default function League({ leagueId, s }) {
 }
 
 function Brief({ leagueId }) {
-  const b = useGet(`/leagues/${leagueId}/season/brief`);
-  if (!b?.team && !b?.nba) return null;
+  const b = useGet(`/leagues/${leagueId}/season/brief`, { fallback: {} }), premium = usePremium();
+  if (!b) return premium && <Skeleton kind="brief" label="Loading the daily report" />;
+  if (!b.team && !b.nba) return null;
   return (
     <Section title="Daily report" className="sb-brief" data-testid="ai-brief">
       {b.team && <article><h3>Your team</h3><p className={hang(b.team)}>{b.team}</p></article>}
@@ -135,7 +137,8 @@ function BestGames({ leagueId, week, openPid, openGame }) {
 }
 
 function Report({ data, leagueId, onPick }) {
-  const week = reportWeek(data), rep = useGet(week >= 1 ? `/leagues/${leagueId}/season/report` + qs({ week }) : null)?.report;
+  const week = reportWeek(data), r = useGet(week >= 1 ? `/leagues/${leagueId}/season/report` + qs({ week }) : null, { fallback: {} }), rep = r?.report;
+  if (week >= 1 && !r) return <Skeleton kind="report" label="Loading the weekly report" />;
   if (!rep) return null;
   const most = rep.teams[0], least = rep.teams.at(-1), whole = (t) => `${Math.round(t.share * 100)}%`;
   const reach = Math.max(...rep.teams.map((t) => t.perfect), 1);

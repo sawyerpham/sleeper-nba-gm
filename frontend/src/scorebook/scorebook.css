@@ -78,7 +78,7 @@ html:root[data-theme][data-theme="scorebook"] {
   & :is(.ap-pair, .ap-widgets, .ap-admin-top, .ap-admin-charts) { gap: 32px 40px; }
   & .ap-pair > .panel { padding: 14px 0 0; }
   & .ap-group :is(h2, h3) { margin: 0 0 8px; }
-  & :is(.ap-scroll > .panel, .ap-scroll > * > .panel) { margin-bottom: 32px; }
+  & :is(.ap-scroll > .panel, .ap-scroll > * > .panel, .ap-scroll > .skel > * > .panel) { margin-bottom: 32px; }
   & :is(.ap-admin, .news-wrap) { gap: 32px 40px; }
   & .news-col { gap: 16px; }
   & .panel.news-filters { padding: 0 0 4px; border: 0; background: var(--page); }
@@ -88,7 +88,7 @@ html:root[data-theme][data-theme="scorebook"] {
   & .team-pick > summary::after { content: ""; right: 10px; top: calc(50% - 2px); width: 10px; height: 5px; background: var(--muted); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 
   & :is(.bid-cell.primary, .room-slot.filled, .gp-leaders > div, .ap-matchups > div) { border: 0; border-radius: 0; background: none; box-shadow: none; }
-  & :is(.sec, .sp-game, .sp-stat, .mu-card, .lm-card, .best-game, .best-gamecard, .bid-cell, .nom-ideas, .sync-result, .team-card, .live-card, .bid-history, .my-team, .fit-card, .guide-now, .wr-tile, .fw-card, .ap-st-row, .team-ranks-side, .dg-scroll, .gp-section, .room-slot, .sk-box, .block-bar) { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  & :is(.sec, .sp-game, .sp-stat, .mu-card, .lm-card, .best-game, .best-gamecard, .bid-cell, .nom-ideas, .sync-result, .team-card, .live-card, .bid-history, .my-team, .fit-card, .guide-now, .wr-tile, .fw-card, .ap-st-row, .team-ranks-side, .dg-scroll, .gp-section, .room-slot, .block-bar) { border: 0; border-radius: 0; background: none; box-shadow: none; }
   & .ap :is(.ap-game, .ap-lock) { border: 0; border-bottom: var(--hair); border-radius: 0; background: none; }
   & .matchup .mu-team { border: 0; border-bottom: var(--rule); border-radius: 0; background: none; box-shadow: none; padding: 0 0 10px; }
   & :is(.lm-card, .best-game, .ap-st-row, .mu-card, .wr-tile, .fw-card) { border-bottom: var(--hair); }

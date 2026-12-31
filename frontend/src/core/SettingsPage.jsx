@@ -51,7 +51,7 @@ export default function SettingsPage({ leagueId }) {
   useSaveShortcut(save, !!s);
 
   if (!leagueId) return <p className="muted">Pick a league first.</p>;
-  if (!s) return error ? <p>{error}</p> : <Skeleton />;
+  if (!s) return error ? <p>{error}</p> : <Skeleton kind="settings" />;
 
   const set = (patch) => setS({ ...s, ...patch });
   const setDeep = (key, patch) => setS({ ...s, [key]: { ...s[key], ...patch } });

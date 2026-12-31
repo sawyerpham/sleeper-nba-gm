@@ -1,11 +1,13 @@
 import { loadUiPrefs } from "./uiPrefs.js";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
 import { Consent } from "./Policies.jsx";
 import { Err, Swap } from "./motion.jsx";
 
 /** Sign-in gate: uses a ?login=<token> from the emailed link, then shows the app for a signed-in user or the email form. */
+export const UserContext = createContext(null);
+
 export default function AuthGate({ children, SignIn = Login }) {
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState("");
@@ -21,7 +23,7 @@ export default function AuthGate({ children, SignIn = Login }) {
   }, []);
   if (user === undefined) return null;
   if (!user) return <SignIn error={error} />;
-  return children(user);
+  return <UserContext value={user}>{children(user)}</UserContext>;
 }
 
 /** Sign out: ends the session, forgets the chosen league and recent searches (they belong to this account) and goes back to the sign-in form. */

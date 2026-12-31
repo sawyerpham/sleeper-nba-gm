@@ -19,6 +19,7 @@ import { liveWords } from "../scorebook/App.jsx";
 import { More, Section, ShotClock, initialed, recordOf, signed } from "./parts.jsx";
 
 const LOCKS = 6;
+export const LEGEND = <span className="sb-legend"><span><i className="ring" />Locked</span><span><i className="due" />Plays next</span><span><i className="gone" />Can't be locked</span><span>Grey: estimated FP</span><span><b className="sb-good">▲</b> <b className="sb-bad">▼</b> Live vs projection</span></span>;
 
 export default function Today({ leagueId, s, shown, rid, onPick }) {
   const { data, plan } = s;
@@ -268,7 +269,7 @@ function Book({ data, plan, mine, focus, s }) {
   const name = (rid) => <>{rid === mine && <i className="sb-poss" aria-hidden="true" />}{teamOf(rid)?.name}</>;
   return (
     <Section title="Lineup" className="sb-book-sec" data-testid="my-week"
-      note={<span className="sb-legend"><span><i className="ring" />Locked</span><span><i className="due" />Plays next</span><span><i className="gone" />Can't be locked</span><span>Grey: estimated FP</span><span><b className="sb-good">▲</b> <b className="sb-bad">▼</b> Live vs projection</span></span>}
+      note={LEGEND}
       tools={single && o && <span className="sb-seg">{[["left", plan.roster_id], ["right", o.roster_id]].map(([id, rid]) => <button key={id} type="button" aria-pressed={page === id} onClick={() => setPage(id)}>{teamOf(rid)?.name}</button>)}</span>}>
       <div className={`sb-book ${pages.length > 1 ? "two" : ""}`} ref={box} style={columns}>
         {pages.map(([id, rid, rows]) => (

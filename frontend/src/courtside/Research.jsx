@@ -9,14 +9,14 @@ import useGet from "../core/useGet.js";
 import NbaDrafts from "../lockin/NbaDrafts.jsx";
 import { Manager, More, Tabs, Who, signed, useOrder } from "./parts.jsx";
 
-const VIEWS = [["players", "Players"], ["teams", "NBA teams"], ["drafts", "NBA drafts"]];
-const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["to", "TO"]];
-const TEAM_STATS = [["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
+export const VIEWS = [["players", "Players"], ["teams", "NBA teams"], ["drafts", "NBA drafts"]];
+export const STATS = [["fp", "FP/G"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["to", "TO"]];
+export const TEAM_STATS = [["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["to", "TO"]];
 const POS = ["PG", "SG", "SF", "PF", "C"], PAGE = 100;
 const NAME = Object.fromEntries(TEAMS.map((t) => [t.abbr, t.name]));
 const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 const fold = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const saved = () => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } };
+export const saved = () => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } };
 
 export default function Research({ leagueId, data, openPid }) {
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
@@ -24,7 +24,7 @@ export default function Research({ leagueId, data, openPid }) {
   const [q, setQ] = useState(""), [pos, setPos] = useState([]), [area, setArea] = useState([]), [owner, setOwner] = useState([]);
   const [open, setOpen] = useState(false);
   const pick = (v) => { setView(v); setOpen(false); try { localStorage.setItem("da.playersView", v); } catch { return; } };
-  if (!res) return <Skeleton kind="waivers" label="Loading players" />;
+  if (!res) return <Skeleton kind="players" label="Loading players" />;
   if (res.error) return <div className="sb-empty"><h1>Players didn't load</h1><p>{res.error}</p></div>;
   const teamOf = Object.fromEntries(data.teams.map((t) => [t.roster_id, t]));
   const words = fold(q.trim());

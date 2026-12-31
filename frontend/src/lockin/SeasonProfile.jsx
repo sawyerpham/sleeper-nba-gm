@@ -124,7 +124,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
   );
 }
 
-const LOG_COLS = [["FPTS", (r) => f2(r.fp), "fp"], ["MIN", (r) => r.min, "min"], ["PTS", (r) => r.pts, "pts"], ["REB", (r) => r.reb, "reb"],
+export const LOG_COLS = [["FPTS", (r) => f2(r.fp), "fp"], ["MIN", (r) => r.min, "min"], ["PTS", (r) => r.pts, "pts"], ["REB", (r) => r.reb, "reb"],
   ["AST", (r) => r.ast, "ast"], ["STL", (r) => r.stl, "stl"], ["BLK", (r) => r.blk, "blk"],
   ["3PM", (r) => r.tpm, "tpm"], ["TO", (r) => r.to, "to"], ["PF", (r) => r.pf, "pf"],
   ["+/-", (r) => (r.pm > 0 ? `+${r.pm}` : r.pm), "pm"]];
@@ -168,7 +168,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
       {rows && <span className="log-teams" data-testid="log-teams"><Teams list={teams} /></span>}
       </div>
       {rows && averages && <div className="sec log-averages"><Averages a={averages} /></div>}
-      {!rows ? past?.error ? <div className="small muted loading">{past.error}</div> : <Skeleton kind="log" /> : (
+      {!rows ? past?.error ? <div className="small muted loading">{past.error}</div> : <Skeleton kind="pastLog" label="Loading the game log" /> : (
         <StatTable className="sp-log" data-testid="season-log">
           <thead><tr><th>WK</th><th>OPP</th><th>DATE</th>{LOG_COLS.map(([h]) => <th key={h} className="log-cell">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (
@@ -201,7 +201,7 @@ function PastDepth({ leagueId, playerId, season, team, Grid, onSelectPlayer }) {
     api.get(`/leagues/${leagueId}/season/player/${playerId}/depth` + qs({ season, team })).then((d) => setGrid(d.grid)).catch((e) => setError(e.message));
   }, [leagueId, playerId, season, team]);
   if (error) return <div className="small muted">{error}</div>;
-  if (!grid) return <Skeleton kind="log" />;
+  if (!grid) return <Skeleton kind="depth" label="Loading the depth chart" />;
   return Object.keys(grid).length ? <Grid grid={grid} onSelectPlayer={onSelectPlayer} /> : <div className="small muted">No depth chart for this season.</div>;
 }
 
@@ -236,7 +236,7 @@ export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpen
           ))}
         </details>
       ))}
-      {error ? <div className="small muted">{error}</div> : !past && <Skeleton kind="career" n={Math.max(1, (sea.seasons?.length || 5) - seasons.length)} />}
+      {error ? <div className="small muted">{error}</div> : !past && <Skeleton kind="careerRows" n={Math.max(1, (sea.seasons?.length || 5) - seasons.length)} />}
     </div>
   );
 }

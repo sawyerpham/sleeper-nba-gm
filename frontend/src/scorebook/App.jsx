@@ -17,7 +17,7 @@ import { mascot } from "../core/PlayerSearch.jsx";
 import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
-import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
+import TeamLink, { NBA_LOGO, TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
 import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
 import { SkipLink } from "../core/Policies.jsx";
 import { signOut } from "../core/Auth.jsx";
@@ -231,11 +231,12 @@ function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onSettin
   if (s.error && !s.data) return <div className="ap-empty"><h1>This week didn't load</h1><p>{s.error}</p></div>;
   if (!s.data || !s.plan) return (
     <div className={`ap-page ap-view-${view}`}>
-      <div className="ap-top"><h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1></div>
-      {view === "week" && <Skeleton kind="week" label="Loading your week" />}
-      {view === "news" && <div className="ap-fill"><Skeleton kind="news" /></div>}
-      {view === "league" && <div className="ap-scroll"><Skeleton kind="league" /></div>}
-      {(view === "waivers" || view === "players") && <div className="ap-scroll"><div className="panel waivers"><Skeleton kind="waivers" /></div></div>}
+      <div className="ap-top">
+        <h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1>
+        {(view === "week" || view === "league") && <WeekNav s={s} />}
+        <SeasonTools s={s} leagueId={leagueId} />
+      </div>
+      {view === "week" ? <Skeleton kind="week" label="Loading your week" /> : <div className={view === "news" ? "ap-fill" : "ap-scroll"}><Skeleton kind={view} /></div>}
     </div>
   );
   const { data, plan } = s;
@@ -330,7 +331,7 @@ function Widgets({ data, plan, shown, open }) {
           <circle cx="40" cy="40" r={R} className="trk" />
           <circle cx="40" cy="40" r={R} className="val" strokeDasharray={`${wait ? 0 : C * p.win_chance} ${C}`} transform="rotate(-90 40 40)" />
         </svg>
-        <strong className="ap-num">{wait ? <Skeleton kind="inline" /> : <Num key={p.roster_id}>{pct(p.win_chance)}</Num>}</strong>
+        <strong className="ap-num">{wait ? <Skeleton kind="pct" label="Working out the win chance" /> : <Num key={p.roster_id}>{pct(p.win_chance)}</Num>}</strong>
         </div>
       </div>
       <div className="ap-widget" data-testid="check-ins">
@@ -344,7 +345,7 @@ function Widgets({ data, plan, shown, open }) {
       </div>
       <div className="ap-widget ap-lock-widget" data-testid="lockable">
         <Title>Lockable games{!wait && decided(p) && <span className="small muted">Week is decided, sorted by points gained</span>}</Title>
-        {wait ? <Skeleton kind="inline" /> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
+        {wait ? <Skeleton kind="locks" label="Loading lockable games" /> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
           <Swap as="div" className="ap-locks" id={decided(p)}>
             {lockable.slice(0, 6).map((r) => {
               const e = lockEdge(r), best = r.lock_at?.[0], fpOnly = decided(p), g = lockFp(r);
@@ -389,7 +390,7 @@ function Calls({ data, plan }) {
   return (
     <section className="panel ap-group" data-testid="calls">
       <Title>Calls</Title>
-      {!plan && <div className="ap-row"><Skeleton kind="inline" /></div>}
+      {!plan && <Skeleton kind="calls" label="Loading calls" />}
       {plan && !calls.length && <div className="ap-row ap-empty ap-mascot-row"><pre className="ap-mascot" role="img" aria-label="Nothing to do right now">{MASCOT}</pre></div>}
       {calls.map((c) => (
         <div key={c.key} className="ap-row" data-testid="watch-line">
@@ -450,7 +451,7 @@ function Slate({ data, s }) {
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
   const shut = mobile && !open;
-  const head = <><img className="ap-nba" src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/nba.png&h=88&w=88" alt="" />NBA games{date > data.today && <span className="small muted"> {dayName(date)}</span>}</>;
+  const head = <><img className="ap-nba" src={NBA_LOGO} alt="" />NBA games{date > data.today && <span className="small muted"> {dayName(date)}</span>}</>;
   return (
     <section className="panel ap-group" data-testid="slate">
       <Title>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</Title>

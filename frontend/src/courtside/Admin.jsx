@@ -14,10 +14,10 @@ export default function Admin({ onPoolChanged }) {
   const [view, setView] = useState("overview");
   return (
     <div data-testid="admin">
-      <PageHead title="Admin" note={st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : "Loading"} />
+      <PageHead title="Admin" note={st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : <Skeleton kind="inline" />} />
       <Err>{error}</Err>
       <Tabs prefix="admin-view-" label="Admin" value={view} onPick={setView} items={VIEWS.map(([k, l]) => [k, l, k === "users" ? st?.users : undefined])} />
-      {view === "deepseek" ? <DeepSeek /> : !st && view !== "data" ? <Skeleton kind="form" /> : view === "overview" ? <Activity st={st} />
+      {view === "deepseek" ? <DeepSeek /> : !st && view !== "data" ? <Skeleton kind={{ users: "adminUsers", messages: "adminMessages" }[view] || "adminActivity"} /> : view === "overview" ? <Activity st={st} />
         : view === "users" ? <Users st={st} a={a} />
         : view === "messages" ? <div className="sb-old sb-two"><div><SendTelegram total={st.telegram_recipients} /><SiteBannerForm total={st.users} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} /></div><div><SentMessages refresh={st.sent_7d} /><BotSettings /></div></div>
         : <div className="sb-old"><DataPage onPoolChanged={onPoolChanged} /></div>}
@@ -59,7 +59,7 @@ function Activity({ st }) {
 
 function DeepSeek() {
   const { ds, error } = useDeepSeek();
-  if (!ds) return error ? <Err>{error}</Err> : <Skeleton kind="form" />;
+  if (!ds) return error ? <Err>{error}</Err> : <Skeleton kind="adminAi" />;
   const { usage, balance } = ds, days = usage.by_day, peak = Math.max(1, ...days.map((d) => d.n));
   return (
     <div className="sb-ai" data-testid="admin-deepseek">

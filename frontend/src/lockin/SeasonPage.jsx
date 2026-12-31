@@ -5,6 +5,7 @@ import { GLIDE_END, gliding } from "../core/glide.js";
 import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
+import { usePremium } from "../core/skel.jsx";
 import { createPortal } from "react-dom";
 import { api, getKeep, peek, qs } from "../api.js";
 import useGet from "../core/useGet.js";
@@ -34,7 +35,7 @@ export const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-U
 const md = (d) => d.slice(5).replace("-", "/");
 export const fp = (x) => (x == null ? "" : x.toFixed(2));
 const SPACER = 16;
-const NARROW = "(max-width: 1279px)";
+export const NARROW = "(max-width: 1279px)";
 export const useMedia = (q) => useSyncExternalStore(
   (cb) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
   () => window.matchMedia(q).matches);
@@ -690,7 +691,7 @@ function BestGames({ leagueId, week, openPid, openGame }) {
   return (
     <div className="panel" data-testid="best-games">
       <Title>Best games</Title>
-      {!games ? <Skeleton kind="best" /> : !games.length ? <div className="muted small">No games played yet.</div> : (
+      {!games ? <Skeleton kind="best" label="Loading the best games" /> : !games.length ? <div className="muted small">No games played yet.</div> : (
         <div className="best-games">{games.map((b, i) => {
           const g = b.game, sides = [[b.team, g.score], [g.opp, g.opp_score]], [away, home] = g.home ? [sides[1], sides[0]] : sides;
           return (
@@ -725,8 +726,9 @@ export const reportWeek = (data) => (data.dates?.length > 0 && data.today > data
  *  manager's efficiency (points locked out of their best possible lineup). */
 function WeekReport({ data, leagueId, onPick }) {
   const week = reportWeek(data);
-  const r = useGet(week >= 1 ? `/leagues/${leagueId}/season/report` + qs({ week }) : null);
+  const r = useGet(week >= 1 ? `/leagues/${leagueId}/season/report` + qs({ week }) : null, { fallback: {} });
   const rep = r?.report;
+  if (week >= 1 && !r) return <Skeleton kind="report" label="Loading the weekly report" />;
   if (!rep) return null;
   const percent = (t) => `${Math.round(t.share * 100)}%`;
   const ofMax = (t) => `${fp(t.points)} of ${fp(t.perfect)} FP`;
@@ -768,8 +770,9 @@ function WeekReport({ data, leagueId, onPick }) {
 
 /** A premium account's daily AI sections: Your team (things only research would turn up) and Around the NBA. */
 function AiBrief({ leagueId }) {
-  const b = useGet(`/leagues/${leagueId}/season/brief`);
-  if (!b?.team && !b?.nba) return null;
+  const b = useGet(`/leagues/${leagueId}/season/brief`, { fallback: {} }), premium = usePremium();
+  if (!b) return premium && <Skeleton kind="brief" label="Loading the daily report" />;
+  if (!b.team && !b.nba) return null;
   return (
     <div className="panel" data-testid="ai-brief">
       <Title>Daily report</Title>
@@ -861,7 +864,7 @@ function FreeToWatch({ players, weakest, onSelect }) {
 export function WaiversView({ leagueId, onSelect }) {
   const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Free agents didn't load. Try again in a minute." } });
   const [sort, setSort] = useState(null);
-  if (!w) return <div className="panel waivers"><Skeleton kind="waivers" label="Loading free agents" /></div>;
+  if (!w) return <Skeleton kind="waivers" label="Loading free agents" />;
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
   const faab = w.type === "FAAB";
   const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];

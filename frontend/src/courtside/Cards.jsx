@@ -72,7 +72,7 @@ function Player({ pid, s, leagueId }) {
   const [sea] = useCard(`/leagues/${leagueId}/season/player/${pid}`, beat);
   const [watched, toggle] = useWatch(leagueId);
   const nicks = useUiPref("nicknames");
-  if (!data) return error ? <p className="sb-quiet">{error}</p> : <Skeleton kind="player" />;
+  if (!data) return error ? <p className="sb-quiet">{error}</p> : <Skeleton kind="player" tab={tab} />;
   const rec = data.record, bio = rec.bio, id = rec.player_id, ready = sea?.player_id === id, role = data.team?.role, nick = nicks && s.data?.players?.[rec.sleeper_id]?.nick, on = watched.includes(id);
   const status = [STATUS[rec.sleeper_status], (rec.unsigned_per_sleeper || rec.sleeper_status === "FA") && "unsigned", !rec.has_stats && "no stats"].filter(Boolean);
   const facts = [["Position rank", ready && sea.pos_rank], ["Overall", ready && sea.overall_rank && `#${sea.overall_rank}`], ["Rostered", ready && sea.owned != null && `${Math.round(sea.owned)}%`], ["Started", ready && sea.started != null && `${Math.round(sea.started)}%`],
@@ -91,7 +91,7 @@ function Player({ pid, s, leagueId }) {
       </header>
       <dl className="sb-facts" data-testid="profile-bio">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "-"}</dd></div>)}</dl>
       <Tabs prefix="profile-" label="Player" value={tab} onPick={(t) => s.setView({ tab: t })} items={TABS.map(([k, l]) => [k, l === "Game Log" ? "Game log" : l])} />
-      {!ready ? <Skeleton kind={tab === "log" ? "log" : "summary"} />
+      {!ready ? <Skeleton kind="tab" tab={tab} />
         : tab === "summary" ? <Summary sea={sea} s={s} />
         : tab === "log" ? <div className="sb-old"><SeasonLog sea={sea} leagueId={leagueId} onOpenGame={s.openGame} view={view} onView={s.setView} /></div>
         : tab === "team" ? (data.team ? <TeamDepth t={data.team} ranks={sea.team_ranks} s={s} /> : <p className="sb-quiet">No NBA team.</p>)
@@ -119,7 +119,7 @@ function Form({ sea, s }) {
   );
 }
 
-const BOX = [["FP", (g) => fp(g.fp), (a) => a.fp.toFixed(2)], ["MIN", (g) => g.min, (a) => one(a.min)], ["PTS", (g) => g.pts, (a) => one(a.pts)], ["REB", (g) => g.reb, (a) => one(a.reb)], ["AST", (g) => g.ast, (a) => one(a.ast)], ["STL", (g) => g.stl, (a) => one(a.stl)], ["BLK", (g) => g.blk, (a) => one(a.blk)],
+export const BOX = [["FP", (g) => fp(g.fp), (a) => a.fp.toFixed(2)], ["MIN", (g) => g.min, (a) => one(a.min)], ["PTS", (g) => g.pts, (a) => one(a.pts)], ["REB", (g) => g.reb, (a) => one(a.reb)], ["AST", (g) => g.ast, (a) => one(a.ast)], ["STL", (g) => g.stl, (a) => one(a.stl)], ["BLK", (g) => g.blk, (a) => one(a.blk)],
   ["TO", (g) => g.to, (a) => one(a.to)], ["FG", (g) => `${g.fgm}-${g.fga}`, (a) => percent(a.fg_pct)], ["3PM", (g) => g.tpm, (a) => one(a.tpm)], ["3P%", (g) => (g.tpa ? percent(Math.round((100 * g.tpm) / g.tpa)) : "-"), (a) => percent(a.tp_pct)], ["FT", (g) => `${g.ftm}-${g.fta}`, (a) => percent(a.ft_pct)], ["PF", (g) => g.pf, (a) => one(a.pf)], ["+/-", (g) => (g.pm > 0 ? `+${g.pm}` : g.pm), () => ""]];
 
 function Summary({ sea, s }) {

@@ -7,6 +7,7 @@ import PlayerSearch from "../core/PlayerSearch.jsx";
 import { SkipLink } from "../core/Policies.jsx";
 import { SEASON_VIEWS, useAppState } from "../core/Shell.jsx";
 import Skeleton from "../core/Skeleton.jsx";
+import { T } from "../core/skel.jsx";
 import { TeamLinkContext } from "../core/TeamLink.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import { useTimeZone } from "../core/TimeZone.jsx";
@@ -28,6 +29,7 @@ import Settings from "./Settings.jsx";
 import Today from "./Today.jsx";
 import Waivers from "./Waivers.jsx";
 
+const WEEKLY = ["week", "league"];
 const TITLES = { league: "League", news: "News", waivers: "Waivers", players: "Research" };
 
 function LeagueSwitch({ app }) {
@@ -128,8 +130,8 @@ function WeekPick({ s }) {
   return (
     <span className="sb-week">
       <span className="sb-arrows">
-      <button type="button" className="sb-icon-btn" disabled={data.week <= 1} onClick={() => setWeek(data.week - 1)} aria-label="Previous week"><Icon name="chevron-left" /></button>
-      <button type="button" className="sb-icon-btn" disabled={data.week >= Math.max(...data.weeks)} onClick={() => setWeek(data.week + 1)} aria-label="Next week"><Icon name="chevron-right" /></button>
+      <button type="button" className="sb-icon-btn" disabled={!data || data.week <= 1} onClick={() => setWeek(data.week - 1)} aria-label="Previous week"><Icon name="chevron-left" /></button>
+      <button type="button" className="sb-icon-btn" disabled={!data || data.week >= Math.max(...data.weeks)} onClick={() => setWeek(data.week + 1)} aria-label="Next week"><Icon name="chevron-right" /></button>
       </span>
       {week && <button type="button" className="sb-text-btn" onClick={() => setWeek(null)}>Back to this week</button>}
     </span>
@@ -153,8 +155,14 @@ function Season({ leagueId, leagueName, view, onWeek, onSettings, ready }) {
   const { data, plan } = s;
   if (!leagueId && ready) return <div className="sb-empty" data-testid="no-league"><h1>No league chosen</h1><p>Pick a Sleeper league to see your week.</p><button type="button" className="primary" onClick={onSettings}>Open settings</button></div>;
   if (s.error && !data) return <div className="sb-empty"><h1>This week didn't load</h1><p>{s.error}</p></div>;
-  if (!data || !plan) return <><PageHead title={TITLES[view] || "Today"} note={leagueName} /><Skeleton kind={{ week: "week", news: "news", league: "league" }[view] || "waivers"} label="Loading" /></>;
-  const weekly = view === "week" || view === "league";
+  if (!data || !plan) return (
+    <>
+      <Search s={s} leagueId={leagueId} />
+      {WEEKLY.includes(view) ? <PageHead title={<>Week <T>00</T></>} note={<T w={7.5} />}><WeekPick s={s} /></PageHead> : <PageHead title={TITLES[view]} note={leagueName} />}
+      <Skeleton kind={view} />
+    </>
+  );
+  const weekly = WEEKLY.includes(view);
   return (
     <TeamLinkContext.Provider value={s.openTeam}>
       <Search s={s} leagueId={leagueId} />

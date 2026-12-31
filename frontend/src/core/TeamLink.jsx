@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 export const TeamLinkContext = createContext(null);
 
+export const NBA_LOGO = "https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/nba.png&h=88&w=88";
 export const teamLogo = (abbr) => `https://sleepercdn.com/images/team_logos/nba/${abbr.toLowerCase()}.png`;
 
 /** A team's short code as a small tag, for beside a player's name ("FA" without a team). `link`: it opens the team card; leave it off inside a button or a search result. */

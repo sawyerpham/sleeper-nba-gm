@@ -311,7 +311,7 @@ export function useAdmin() {
 }
 
 export const AI_KIND = { news: "Player news", team: "Your team report", around: "Around the NBA", waivers: "Waiver reasons", other: "Other" };
-const SPANS = [["today", "Today"], ["week", "7 days"], ["month", "30 days"], ["all", "All time"]];
+export const SPANS = [["today", "Today"], ["week", "7 days"], ["month", "30 days"], ["all", "All time"]];
 export const money = (n, currency = "USD") => {
   const digits = n > 0 && n < 0.01 ? 4 : 2;
   return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
@@ -364,7 +364,7 @@ export const sinceText = (usage) => (usage.since ? `Counted since ${when(usage.s
 
 function DeepSeekPanel() {
   const { ds, error } = useDeepSeek();
-  if (!ds) return <section className="panel"><Title>DeepSeek</Title>{error ? <p className="small error">{error}</p> : <Skeleton kind="inline" />}</section>;
+  if (!ds) return <section className="panel ap-admin-ai"><Title>DeepSeek</Title>{error ? <p className="small error">{error}</p> : <Skeleton kind="adminAi" />}</section>;
   const { usage, balance } = ds;
   return (
     <section className="panel ap-admin-ai" data-testid="admin-deepseek">
@@ -387,6 +387,7 @@ export default function AdminPage({ onPoolChanged }) {
       <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>
       <Err className="panel error">{error}</Err>
       <div className="ap-scroll ap-admin">
+        {!st && !error && <Skeleton kind="admin" />}
         {st && (
           <div className="ap-admin-top">
             <section className="panel ap-admin-rings">

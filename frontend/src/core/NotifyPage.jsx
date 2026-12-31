@@ -4,8 +4,7 @@ import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import { Err, Swap } from "./motion.jsx";
 
-// [setting, label, text before the minutes box, lead setting, text after it]; no lead setting = the text alone.
-const KINDS = [
+export const KINDS = [
   ["lock", "Lock calls", "", "lock_lead", "min before the tip that closes a lock window"],
   ["swap", "Keep / swap calls", "", "swap_lead", "min before a later bench player's tip (the call is final 15 min before)"],
   ["out", "Player ruled OUT", "a starter ruled out before his tip, and any player on your roster newly listed Out"],
@@ -92,7 +91,7 @@ export default function NotifyPage() {
               onChange={(e) => set({ lock_min_wpa: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })} data-testid="notify-lock-wpa" aria-label="Minimum win chance added" />
             points of win chance <span className="muted">(0 = every lock call; the card's WPA)</span></label>
         </div>
-      ) : st?.error ? <div className="small muted loading">{st.error}</div> : <Skeleton kind="form" />}
+      ) : st?.error ? <div className="small muted loading">{st.error}</div> : <Skeleton kind="notify" />}
       {msg === "Saved" ? <div className="small muted" data-testid="notify-msg">{msg}</div> : <Err className="small warn-text" data-testid="notify-msg">{msg}</Err>}
     </div>
   );
