@@ -38,7 +38,7 @@ def test_news_is_read_once_and_changes_only_your_players_next_game(tmp_path, mon
     v = view()
     answer = {"items": [{"id": None, "status": "questionable", "minutes_limit": 20, "game_date": "2026-12-02", "takeaway": "Limited to 20 minutes."}]}
 
-    def ask(messages, max_tokens=0):
+    def ask(messages, max_tokens=0, kind=None):
         """DeepSeek stub: the same facts for every story asked about."""
         items = json.loads(messages[1]["content"])["items"]
         calls.append(items)

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BotSettings, KIND, SentMessages, SendTelegram, SiteBannerForm, shortDay, useAdmin, when } from "../core/AdminPage.jsx";
+import { BotSettings, KIND, KindTable, RecentTable, UsageTable, balanceNote, balanceText, money, sinceText, tokens, useDeepSeek, SentMessages, SendTelegram, SiteBannerForm, shortDay, useAdmin, when } from "../core/AdminPage.jsx";
 import Copy from "../core/Copy.jsx";
 import DataPage from "../core/DataPage.jsx";
 import Icon from "../core/Icon.jsx";
@@ -7,7 +7,7 @@ import Skeleton from "../core/Skeleton.jsx";
 import { Err, Num } from "../core/motion.jsx";
 import { PageHead, Section, Tabs } from "./parts.jsx";
 
-const VIEWS = [["overview", "Activity"], ["users", "Users"], ["messages", "Messages"], ["data", "Player data"]];
+const VIEWS = [["overview", "Activity"], ["users", "Users"], ["messages", "Messages"], ["deepseek", "DeepSeek"], ["data", "Player data"]];
 
 export default function Admin({ onPoolChanged }) {
   const a = useAdmin(), { st, setSt, error } = a;
@@ -17,7 +17,7 @@ export default function Admin({ onPoolChanged }) {
       <PageHead title="Admin" note={st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : "Loading"} />
       <Err>{error}</Err>
       <Tabs prefix="admin-view-" label="Admin" value={view} onPick={setView} items={VIEWS.map(([k, l]) => [k, l, k === "users" ? st?.users : undefined])} />
-      {!st && view !== "data" ? <Skeleton kind="form" /> : view === "overview" ? <Activity st={st} />
+      {view === "deepseek" ? <DeepSeek /> : !st && view !== "data" ? <Skeleton kind="form" /> : view === "overview" ? <Activity st={st} />
         : view === "users" ? <Users st={st} a={a} />
         : view === "messages" ? <div className="sb-old sb-two"><div><SendTelegram total={st.telegram_recipients} /><SiteBannerForm total={st.users} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} /></div><div><SentMessages refresh={st.sent_7d} /><BotSettings /></div></div>
         : <div className="sb-old"><DataPage onPoolChanged={onPoolChanged} /></div>}
@@ -54,6 +54,33 @@ function Activity({ st }) {
         </Section>
       </div>
     </>
+  );
+}
+
+function DeepSeek() {
+  const { ds, error } = useDeepSeek();
+  if (!ds) return error ? <Err>{error}</Err> : <Skeleton kind="form" />;
+  const { usage, balance } = ds, days = usage.by_day, peak = Math.max(1, ...days.map((d) => d.n));
+  return (
+    <div className="sb-ai" data-testid="admin-deepseek">
+      <Err>{error}</Err>
+      <dl className="sb-stats">
+        <div className="lead"><dt>Balance left</dt><dd data-testid="ai-balance">{balanceText(balance)}</dd><small className={balance?.available === false ? "sb-bad" : ""}>{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</small></div>
+        <div><dt>Requests today</dt><dd><Num>{usage.today.requests}</Num></dd><small>{usage.today.failed} failed</small></div>
+        <div><dt>Tokens, 30 days</dt><dd>{tokens(usage.month.cached + usage.month.fresh + usage.month.output)}</dd><small>{ds.model || "No model"}</small></div>
+        <div><dt>Est. cost, 30 days</dt><dd>{money(usage.month.cost)}</dd><small>{money(usage.today.cost)} today</small></div>
+      </dl>
+      <div className="sb-activity">
+        <Section title="Requests, last 14 days" note={sinceText(usage)}>
+          <div className="sb-columns" role="img" aria-label={days.map((d) => `${shortDay(d.day)}: ${d.n}`).join(", ")}>
+            {days.map((d, i) => <span key={d.day} data-tip={`${shortDay(d.day)}: ${d.n} requests, ${money(d.cost)}`}><small>{d.n || ""}</small><i className={i === days.length - 1 ? "now" : ""} style={{ height: `${(100 * d.n) / peak}%` }} /><em>{i % 2 ? "" : shortDay(d.day).replace(/^\D+/, (m) => (i === 0 ? m : ""))}</em></span>)}
+          </div>
+        </Section>
+        <Section title="By use" note="Last 30 days">{usage.by_kind.length ? <KindTable usage={usage} className="sb-table" /> : <p className="sb-quiet">Nothing yet.</p>}</Section>
+      </div>
+      <Section title="Usage" note="Cost is estimated from DeepSeek's prices"><div className="sb-scroll"><UsageTable usage={usage} className="sb-table" /></div></Section>
+      {usage.recent.length > 0 && <Section title="Latest requests"><div className="sb-scroll"><RecentTable usage={usage} className="sb-table" /></div></Section>}
+    </div>
   );
 }
 

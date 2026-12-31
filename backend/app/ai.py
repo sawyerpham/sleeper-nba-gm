@@ -37,6 +37,13 @@ import requests
 log = logging.getLogger(__name__)
 
 URL = "https://api.deepseek.com/chat/completions"
+BALANCE_URL = "https://api.deepseek.com/user/balance"
+BALANCE_TTL = 60
+PRICES = {
+    "deepseek-flash": (0.003, 0.15, 0.6),
+    "deepseek-v4-flash": (0.003, 0.15, 0.6),
+    "deepseek-v4-pro": (0.022, 0.66, 1.98),
+}
 NEWS_FILE = "ai_news.json"      # story key -> checked facts (shared: a story is read once whoever rosters him)
 POLL_S = 600
 NEWS_HOURS = 36
@@ -44,6 +51,8 @@ MAX_STORIES = 20                # per DeepSeek call
 BRIEF_HOUR = 9
 STATUSES = ("out", "questionable", "probable", "available")
 lock = threading.Lock()
+recorder = None
+_balance: tuple[float, dict] | None = None
 
 
 def configured() -> bool:
@@ -51,16 +60,70 @@ def configured() -> bool:
     return bool(os.environ.get("DEEPSEEK_API_KEY"))
 
 
-def ask(messages: list[dict], max_tokens: int = 8000) -> str:
+def model_name() -> str:
+    return os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
+
+
+def is_peak(at: datetime) -> bool:
+    at = at.astimezone(timezone.utc)
+    return at.weekday() < 5 and (1 <= at.hour < 4 or 6 <= at.hour < 10)
+
+
+def cost_of(model: str, cached: int, fresh: int, output: int, at: datetime) -> float | None:
+    price = PRICES.get(model)
+    if price is None:
+        return None
+    return sum(n * p for n, p in zip((cached, fresh, output), price)) / 1e6 * (2 if is_peak(at) else 1)
+
+
+def _record(kind: str, model: str, ok: bool, usage: dict, at: datetime) -> None:
+    if recorder is None:
+        return
+    cached = int(usage.get("prompt_cache_hit_tokens") or 0)
+    fresh = int(usage.get("prompt_cache_miss_tokens") or max(0, int(usage.get("prompt_tokens") or 0) - cached))
+    output = int(usage.get("completion_tokens") or 0)
+    try:
+        recorder(kind, model, ok, cached, fresh, output, cost_of(model, cached, fresh, output, at))
+    except Exception as exc:
+        log.warning("ai: request not logged: %s", exc)
+
+
+def ask(messages: list[dict], max_tokens: int = 8000, kind: str = "other") -> str:
     """DeepSeek's answer to a chat (raises on an HTTP error or an empty answer). The model may think first, and its
     thinking counts toward max_tokens, so there is room for both."""
-    r = requests.post(URL, timeout=180, headers={"Authorization": f"Bearer {os.environ['DEEPSEEK_API_KEY']}"},
-                      json={"model": os.environ.get("DEEPSEEK_MODEL", "deepseek-flash"), "messages": messages, "max_tokens": max_tokens})
-    r.raise_for_status()
-    text = ((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-    if not text.strip():
-        raise RuntimeError("DeepSeek returned no answer")
-    return text.strip()
+    model, at, usage, ok = model_name(), datetime.now(timezone.utc), {}, False
+    try:
+        r = requests.post(URL, timeout=180, headers={"Authorization": f"Bearer {os.environ['DEEPSEEK_API_KEY']}"},
+                          json={"model": model, "messages": messages, "max_tokens": max_tokens})
+        r.raise_for_status()
+        body = r.json()
+        usage = body.get("usage") or {}
+        text = (((body.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        if not text:
+            raise RuntimeError("DeepSeek returned no answer")
+        ok = True
+        return text
+    finally:
+        _record(kind, model, ok, usage, at)
+
+
+def balance() -> dict:
+    global _balance
+    now = time.monotonic()
+    if _balance and now - _balance[0] < BALANCE_TTL:
+        return _balance[1]
+    try:
+        r = requests.get(BALANCE_URL, timeout=10, headers={"Authorization": f"Bearer {os.environ['DEEPSEEK_API_KEY']}"})
+        r.raise_for_status()
+        body = r.json()
+        got = {"available": bool(body.get("is_available")), "error": None,
+               "amounts": [{"currency": b["currency"], "total": float(b["total_balance"]), "granted": float(b["granted_balance"]),
+                            "topped_up": float(b["topped_up_balance"])} for b in body.get("balance_infos") or []]}
+    except (requests.RequestException, KeyError, TypeError, ValueError) as exc:
+        log.warning("ai: balance unavailable: %s", exc)
+        return {"available": None, "error": "DeepSeek didn't answer the balance check", "amounts": []}
+    _balance = (now, got)
+    return got
 
 
 def story_key(sid: str, n: dict) -> str:
@@ -120,7 +183,7 @@ def read_news(store, fetch, view: dict, sids: list[str], now: datetime | None = 
     if not todo:
         return 0
     answer = _json(ask([{"role": "system", "content": NEWS_PROMPT},
-                        {"role": "user", "content": json.dumps({"today": view["today"], "items": [t[3] for t in todo]})}]))
+                        {"role": "user", "content": json.dumps({"today": view["today"], "items": [t[3] for t in todo]})}], kind="news"))
     got = {str(i.get("id")): i for i in answer.get("items") or [] if isinstance(i, dict)}
     with lock:
         seen = store.read_json(NEWS_FILE) if store.exists(NEWS_FILE) else {}
@@ -324,7 +387,7 @@ def _prompt_id(prompt: str) -> str:
 
 def write_brief(store, key: str, day: str, prompt: str, data: dict) -> str:
     """Write and save one daily section."""
-    text = ask([{"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(data)}], 6000)
+    text = ask([{"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(data)}], 6000, kind="around" if key == "nba" else "team")
     text = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines() if ln.strip())[:1500]
     with lock:
         all_ = store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}
@@ -431,7 +494,7 @@ def why_due(store, day: str, players: list[dict]) -> list[dict]:
 def write_why(store, day: str, data: dict) -> None:
     """Ask for these players' reasons and save them. A player the answer skips is saved empty, so he isn't asked again
     until tomorrow."""
-    answer = _json(ask([{"role": "system", "content": WHY_PROMPT}, {"role": "user", "content": json.dumps(data)}]))
+    answer = _json(ask([{"role": "system", "content": WHY_PROMPT}, {"role": "user", "content": json.dumps(data)}], kind="waivers"))
     got = {str(i.get("id")): i.get("why") for i in answer.get("items") or [] if isinstance(i, dict)}
     with lock:
         notes = store.read_json(WHY_FILE) if store.exists(WHY_FILE) else {}
@@ -494,4 +557,6 @@ def start(state) -> None:
             if configured():
                 ai_once(state)
             time.sleep(POLL_S)
+    global recorder
+    recorder = state.accounts.log_ai_call
     threading.Thread(target=loop, daemon=True, name="ai").start()

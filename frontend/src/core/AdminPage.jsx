@@ -310,6 +310,77 @@ export function useAdmin() {
   return { st, setSt, error, setRole, setYou, removeLeague };
 }
 
+export const AI_KIND = { news: "Player news", team: "Your team report", around: "Around the NBA", waivers: "Waiver reasons", other: "Other" };
+const SPANS = [["today", "Today"], ["week", "7 days"], ["month", "30 days"], ["all", "All time"]];
+export const money = (n, currency = "USD") => {
+  const digits = n > 0 && n < 0.01 ? 4 : 2;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+};
+export const tokens = (n) => new Intl.NumberFormat("en-US", { notation: n >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(n);
+export const balanceText = (b) => (b?.amounts.length ? b.amounts.map((a) => money(a.total, a.currency)).join(" + ") : "-");
+export const balanceNote = (b) => b?.error || (b?.available === false ? "Too low: requests are being refused" : "Whole DeepSeek account");
+
+export function useDeepSeek() {
+  const [ds, setDs] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const load = () => api.get("/admin/deepseek").then((r) => { setDs(r); setError(""); }).catch((e) => setError(e.message));
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, []);
+  return { ds, error };
+}
+
+export function UsageTable({ usage, className }) {
+  return (
+    <table className={className} data-testid="ai-usage">
+      <thead><tr><th>Period</th><th className="num">Requests</th><th className="num">Failed</th><th className="num">Tokens in</th><th className="num">Cached</th><th className="num">Tokens out</th><th className="num">Est. cost</th></tr></thead>
+      <tbody>{SPANS.map(([k, label]) => { const u = usage[k]; return (
+        <tr key={k}><td>{label}</td><td className="num">{u.requests}</td><td className="num">{u.failed}</td><td className="num">{tokens(u.cached + u.fresh)}</td><td className="num">{tokens(u.cached)}</td><td className="num">{tokens(u.output)}</td><td className="num">{money(u.cost)}</td></tr>
+      ); })}</tbody>
+    </table>
+  );
+}
+
+export function KindTable({ usage, className }) {
+  return (
+    <table className={className} data-testid="ai-kinds">
+      <thead><tr><th>Used for</th><th className="num">Requests</th><th className="num">Est. cost</th></tr></thead>
+      <tbody>{usage.by_kind.map((k) => <tr key={k.kind}><td>{AI_KIND[k.kind] || k.kind}</td><td className="num">{k.requests}</td><td className="num">{money(k.cost)}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
+export function RecentTable({ usage, className }) {
+  return (
+    <table className={className} data-testid="ai-recent">
+      <thead><tr><th>Time</th><th>Used for</th><th>Result</th><th className="num">Tokens in</th><th className="num">Tokens out</th><th className="num">Est. cost</th></tr></thead>
+      <tbody>{usage.recent.map((r) => <tr key={r.at}><td>{when(r.at)}</td><td>{AI_KIND[r.kind] || r.kind}</td><td>{r.ok ? "Answered" : <span className="error">Failed</span>}</td><td className="num">{tokens(r.cached + r.fresh)}</td><td className="num">{tokens(r.output)}</td><td className="num">{r.cost == null ? "-" : money(r.cost)}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
+export const sinceText = (usage) => (usage.since ? `Counted since ${when(usage.since)}` : "No requests counted yet");
+
+function DeepSeekPanel() {
+  const { ds, error } = useDeepSeek();
+  if (!ds) return <section className="panel"><Title>DeepSeek</Title>{error ? <p className="small error">{error}</p> : <Skeleton kind="inline" />}</section>;
+  const { usage, balance } = ds;
+  return (
+    <section className="panel ap-admin-ai" data-testid="admin-deepseek">
+      <Title>DeepSeek <span className="small muted">{ds.configured ? ds.model : "No key set"}</span></Title>
+      <div className="ap-admin-ai-top">
+        <div><Label>Balance left</Label><strong className="ap-num sm" data-testid="ai-balance">{balanceText(balance)}</strong><span className="ap-foot">{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</span></div>
+        <DayChart title="Requests" days={usage.by_day} foot={sinceText(usage).replace(/^./, (c) => c.toLowerCase())} />
+      </div>
+      <UsageTable usage={usage} className="ap-admin-users" />
+      {usage.by_kind.length > 0 && <><Title>By use <span className="small muted">last 30 days</span></Title><KindTable usage={usage} className="ap-admin-users" /></>}
+      {usage.recent.length > 0 && <><Title>Latest requests</Title><RecentTable usage={usage} className="ap-admin-users" /></>}
+    </section>
+  );
+}
+
 export default function AdminPage({ onPoolChanged }) {
   const { st, setSt, error, setRole, setYou, removeLeague } = useAdmin();
   return (
@@ -358,6 +429,7 @@ export default function AdminPage({ onPoolChanged }) {
             </table>
           </section>
         )}
+        <DeepSeekPanel />
         {st && <SentMessages refresh={st.sent_7d} />}
         {st && <SendTelegram total={st.telegram_recipients} />}
         {st && <SiteBannerForm total={st.users} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} />}

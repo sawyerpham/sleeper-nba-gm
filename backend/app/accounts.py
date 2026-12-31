@@ -48,9 +48,12 @@ CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT 
 CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, email TEXT, user_id INTEGER, expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS leagues (league_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (at REAL NOT NULL, kind TEXT NOT NULL, user_id INTEGER, email TEXT, ip TEXT, text TEXT);
+CREATE TABLE IF NOT EXISTS ai_calls (at REAL NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL,
+  cached INTEGER NOT NULL, fresh INTEGER NOT NULL, output INTEGER NOT NULL, cost REAL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS banners (id INTEGER PRIMARY KEY, at REAL NOT NULL, text TEXT NOT NULL, user_id INTEGER);
 CREATE INDEX IF NOT EXISTS events_kind_at ON events (kind, at);
+CREATE INDEX IF NOT EXISTS ai_calls_at ON ai_calls (at);
 CREATE INDEX IF NOT EXISTS leagues_user ON leagues (user_id);
 """
 
@@ -371,6 +374,38 @@ class Accounts:
     def set_setting(self, key: str, value: str) -> None:
         """Save a server setting."""
         self._q("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", key, value)
+
+    # --- DeepSeek usage ---
+
+    def log_ai_call(self, kind: str, model: str, ok: bool, cached: int, fresh: int, output: int, cost: float | None) -> None:
+        self._q("INSERT INTO ai_calls (at, kind, model, ok, cached, fresh, output, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                time.time(), kind, model, int(ok), cached, fresh, output, cost)
+
+    def ai_usage(self) -> dict:
+        eastern = ZoneInfo("America/New_York")
+        today = datetime.now(eastern).replace(hour=0, minute=0, second=0, microsecond=0)
+        sums = """COUNT(*) requests, COALESCE(SUM(NOT ok), 0) failed, COALESCE(SUM(cached), 0) cached, COALESCE(SUM(fresh), 0) fresh,
+                  COALESCE(SUM(output), 0) output, COALESCE(SUM(cost), 0) cost"""
+
+        def since(days_back: int | None) -> dict:
+            start = 0.0 if days_back is None else (today - timedelta(days=days_back)).timestamp()
+            return dict(self._q(f"SELECT {sums} FROM ai_calls WHERE at >= ?", start)[0])
+
+        days = [(today - timedelta(days=k)).date().isoformat() for k in range(13, -1, -1)]
+        by_day = {d: {"day": d, "n": 0, "cost": 0.0} for d in days}
+        for r in self._q("SELECT at, cost FROM ai_calls WHERE at >= ?", (today - timedelta(days=13)).timestamp()):
+            row = by_day.get(datetime.fromtimestamp(r["at"], eastern).date().isoformat())
+            if row:
+                row["n"] += 1
+                row["cost"] += r["cost"] or 0
+        return {
+            "since": self._one("SELECT MIN(at) FROM ai_calls"),
+            "today": since(0), "week": since(6), "month": since(29), "all": since(None),
+            "by_day": list(by_day.values()),
+            "by_kind": [dict(r) for r in self._q(f"SELECT kind, {sums} FROM ai_calls WHERE at >= ? GROUP BY kind ORDER BY cost DESC, requests DESC",
+                                                 (today - timedelta(days=29)).timestamp())],
+            "recent": [dict(r) for r in self._q("SELECT at, kind, model, ok, cached, fresh, output, cost FROM ai_calls ORDER BY at DESC LIMIT 20")],
+        }
 
     # --- admin stats ---
 

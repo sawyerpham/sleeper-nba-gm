@@ -340,7 +340,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-admin-send textarea { width: 100%; resize: vertical; font: inherit; }
 .ap-admin-send button { align-self: flex-start; }
 @media (max-width: 699px) {
-  .ap-admin-users { display: block; overflow-x: auto; }
+  .ap-admin-users { display: block; position: relative; overflow-x: auto; }
   /* Emails, Sleeper ids and dates stay on one line; the table swipes sideways instead. */
   .ap-admin-users :is(th, td) { white-space: nowrap; }
   .ap-admin-users td:first-child { overflow-wrap: normal; }
@@ -369,3 +369,5 @@ html[data-scrolled] body::after { position: fixed; inset: 0 0 auto; z-index: 20;
 @media (max-width: 699px) {
   html[data-scrolled] body::after { --bar: calc(56px + env(safe-area-inset-top)); height: calc(var(--bar) + 34px); background: linear-gradient(var(--page) var(--bar), transparent); mask-image: linear-gradient(var(--black) calc(var(--bar) + 8px), transparent); -webkit-mask-image: linear-gradient(var(--black) calc(var(--bar) + 8px), transparent); }
 }
+.ap-admin-ai-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; margin: 12px 0 20px; } .ap-admin-ai-top > div { display: flex; flex-direction: column; gap: 4px; } .ap-admin-ai-top .ap-num { font-size: var(--fs-4xl); } .ap-admin-ai :is(th, td).num { text-align: right; } .ap-admin-ai h3:not(:first-child) { margin-top: 24px; }
+@media (max-width: 699px) { .ap-admin-ai-top { grid-template-columns: minmax(0, 1fr); } }

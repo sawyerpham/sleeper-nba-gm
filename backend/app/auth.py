@@ -307,6 +307,15 @@ def admin_set_telegram(body: BotTokenIn, request: Request) -> dict:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
+@admin_router.get("/deepseek")
+def admin_deepseek(request: Request) -> dict:
+    from . import ai
+
+    configured = ai.configured()
+    return {"configured": configured, "model": ai.model_name() if configured else None, "balance": ai.balance() if configured else None,
+            "usage": get_state(request).accounts.ai_usage()}
+
+
 class RoleIn(BaseModel):
     """PUT /admin/users/{id}/role body."""
     role: Literal["user", "premium", "admin"]

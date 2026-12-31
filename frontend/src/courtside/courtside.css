@@ -548,6 +548,8 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-stats small { color: var(--muted); }
   & .ap-online { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 999px; background: var(--ok); box-shadow: none; }
   & .sb-stats .ap-online { margin: 0; }
+  & .sb-ai > .sb-sec { margin-top: 48px; }
+  & .sb-ai .sb-table :is(th, td) { white-space: nowrap; }
   & .sb-activity { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 64px; }
   & .sb-seriespick { display: flex; gap: 32px; border-bottom: var(--hair); }
   & .sb-seriespick button { display: grid; padding: 4px 0 10px; border: 0; border-radius: 0; background: none; color: var(--muted); font-weight: 400; text-align: left; }

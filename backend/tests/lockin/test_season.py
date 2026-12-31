@@ -712,6 +712,7 @@ def test_live_reads_are_shared_survive_a_hiccup_and_note_changes(monkeypatch):
     age = lambda s: service._cache.update({url: (time.monotonic() - s, service._cache[url][1])})
     monkeypatch.setattr(service, "_cache", {})
     monkeypatch.setattr(service, "_changed", {})
+    monkeypatch.setattr(service.LIMITER, "_load", lambda: 0.0)
     fetch, url = service.http_fetch(SimpleNamespace(session=SimpleNamespace(get=get))), service.SLEEPER + "/stats/x"
     with ThreadPoolExecutor(10) as pool:
         assert list(pool.map(lambda _: fetch(url, service.LIVE_TTL), range(10))) == [[1]] * 10
