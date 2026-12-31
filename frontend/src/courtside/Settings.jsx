@@ -4,6 +4,7 @@ import Dialog from "../core/Dialog.jsx";
 import Icon from "../core/Icon.jsx";
 import LeaguePage from "../core/LeaguePage.jsx";
 import NotifyPage from "../core/NotifyPage.jsx";
+import { About } from "../core/Policies.jsx";
 import { deleteAccount } from "../core/Shell.jsx";
 import ThemePicker from "../core/ThemePicker.jsx";
 import TimeZonePicker from "../core/TimeZone.jsx";
@@ -27,7 +28,7 @@ export default function Settings({ app, user }) {
     !user.demo && app.leagueId && ["widget", "Phone widget", <WidgetLink leagueId={app.leagueId} />],
     ["account", "Account", <><p>{user.demo ? "You're in the demo." : <>Signed in as <strong>{user.email}</strong></>}</p>
       <button type="button" onClick={signOut} data-testid="sign-out">{user.demo ? "Exit demo" : "Sign out"}</button>
-      {user.kind !== "owner" && !user.demo && <div className="sb-danger"><p>Deleting your account removes your leagues, marked locks and sign-in history for good.</p><button type="button" className="danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></div>}</>],
+      {user.kind !== "owner" && !user.demo && <div className="sb-danger"><p>Deleting your account removes your leagues, settings and sign-in history for good. Backups are gone 14 days later.</p><button type="button" className="danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></div>}<About /></>],
   ].filter(Boolean);
   const [id, title, body] = parts.find(([k]) => k === at) || parts[0];
   return (

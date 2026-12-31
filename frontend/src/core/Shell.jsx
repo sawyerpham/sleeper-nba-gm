@@ -7,6 +7,7 @@ import LeaguePage from "./LeaguePage.jsx";
 import NotifyPage from "./NotifyPage.jsx";
 import WidgetLink from "./WidgetLink.jsx";
 import Icon from "./Icon.jsx";
+import { About } from "./Policies.jsx";
 import { signOut } from "./Auth.jsx";
 import ThemePicker from "./ThemePicker.jsx";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
@@ -120,8 +121,9 @@ export function SettingsModal({ app, user }) {
       <div className="panel section-card" data-testid="section-account"><Title>Account</Title>
         <p className="settings-account">{user.demo ? "You're in the demo" : <>Signed in as <strong>{user.email}</strong></>}
           <button className="small" onClick={signOut} data-testid="sign-out"><Icon name="log-out" /> {user.demo ? "Exit demo" : "Sign out"}</button></p>
-        {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, marked locks and sign-in history for good.
+        {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, settings and sign-in history for good. Backups are gone 14 days later.
           <button className="small danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></p>}
+        <About />
       </div>
       <div className="panel section-card" data-testid="section-appearance"><Title>Appearance</Title>
         <ThemePicker />

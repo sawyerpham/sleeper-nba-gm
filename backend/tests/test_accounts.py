@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import notify
-from app.accounts import UI_DEFAULTS, Accounts, RateLimited
+from app.accounts import TERMS_VERSION, UI_DEFAULTS, Accounts, RateLimited
 from app.auth import get_ui
 from app.core.services.app_state import AppState
 from app.main import create_app
@@ -45,8 +45,8 @@ def test_login_token_is_single_use_and_logout_ends_the_session(app):
 def test_login_route_validates_and_rate_limits(app):
     """Bad emails are 400; the fourth link for one email inside 15 minutes is 429."""
     c = TestClient(app)
-    assert c.post("/api/auth/login", json={"email": "not-an-email"}).status_code == 400
-    assert [c.post("/api/auth/login", json={"email": "a@b.co"}).status_code for _ in range(4)] == [200, 200, 200, 429]
+    assert c.post("/api/auth/login", json={"email": "not-an-email", "agreed": True}).status_code == 400
+    assert [c.post("/api/auth/login", json={"email": "a@b.co", "agreed": True}).status_code for _ in range(4)] == [200, 200, 200, 429]
 
 
 def test_users_only_see_their_own_leagues(app):
@@ -301,7 +301,7 @@ def test_bot_token_format_is_checked_before_any_call(monkeypatch):
 ])
 def test_emails_that_try_to_inject_are_refused(app, bad):
     """Line breaks (extra headers), commas (extra recipients), markup and quotes never get through the email check."""
-    assert TestClient(app).post("/api/auth/login", json={"email": bad}).status_code == 400
+    assert TestClient(app).post("/api/auth/login", json={"email": bad, "agreed": True}).status_code == 400
 
 
 def test_owner_promotes_and_demotes_and_nobody_else_can(app):
@@ -411,7 +411,6 @@ def test_syncing_with_sleeper_is_limited_per_account(app, monkeypatch):
 
 
 def test_old_usage_events_and_their_ips_are_pruned():
-    """Events past EVENT_KEEP_DAYS go (IPs with them); recent ones stay for the stats and rate limits."""
     import time
 
     acc = Accounts(":memory:")
@@ -420,6 +419,70 @@ def test_old_usage_events_and_their_ips_are_pruned():
     acc.log("login", ip="5.6.7.8")
     assert acc.prune() == 1
     assert [r["ip"] for r in acc._q("SELECT ip FROM events")] == ["5.6.7.8"]
+    acc._q("UPDATE events SET at = ?, email = 'a@b.co'", time.time() - 2 * 86400)
+    assert acc.prune() == 0
+    assert [(r["ip"], r["email"]) for r in acc._q("SELECT ip, email FROM events")] == [(None, None)]
+
+
+def test_a_sign_in_link_needs_the_age_and_terms_box(app):
+    c = TestClient(app)
+    accounts = app.state.app_state.accounts
+    assert c.post("/api/auth/login", json={"email": "a@b.co"}).status_code == 400
+    assert not accounts._q("SELECT 1 FROM events") and not accounts._q("SELECT 1 FROM tokens")
+    assert c.post("/api/auth/login", json={"email": "a@b.co", "agreed": True}).status_code == 200
+
+
+def test_signing_in_records_which_terms_were_agreed_and_no_ip():
+    acc = Accounts(":memory:")
+    user = acc.verify_login(acc.request_login("a@b.co", "1.2.3.4"))[1]
+    assert user["terms_version"] == TERMS_VERSION and user["terms_at"] == pytest.approx(user["created_at"], abs=5)
+    assert [r["kind"] for r in acc._q("SELECT kind FROM events WHERE ip IS NOT NULL")] == ["login_email"]
+
+
+def test_backups_have_no_ips_or_typed_emails(tmp_path):
+    import sqlite3
+    import tarfile
+
+    from app.backup import backup
+
+    Accounts(tmp_path / "app.db").request_login("a@b.co", "1.2.3.4")
+    with tarfile.open(backup(tmp_path)) as tar:
+        tar.extract("app.db", tmp_path / "out", filter="data")
+    assert sqlite3.connect(tmp_path / "out" / "app.db").execute("SELECT ip, email FROM events").fetchall() == [(None, None)]
+
+
+def test_the_access_log_has_no_addresses():
+    import logging
+
+    from app.main import HideAddresses
+
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.2.3.4:5", "GET", "/", "1.1", 200), None)
+    assert HideAddresses().filter(record) and record.getMessage() == '- - "GET / HTTP/1.1" 200'
+
+
+def test_removing_a_league_drops_sleeper_files_nobody_else_uses(app):
+    from app.core.api.leagues import remove_league
+    from app.core.services.sleeper_changelog import changelog_rel
+    from app.core.services.sleeper_league import details_rel
+
+    state, c = app.state.app_state, TestClient(app)
+    sign_in(c, "fan@test.local")
+    for lid, shared in (("mine", "111111111111"), ("other", "111111111111")):
+        assert c.post("/api/leagues", json={"league_id": lid, "name": lid}).status_code == 201
+        doc = state.leagues.load(lid)
+        doc.league.sleeper_league_id = shared
+        doc.league.sleeper_history_league_ids = ["222222222222"] if lid == "mine" else []
+        state.leagues.save(doc)
+    for sid in ("111111111111", "222222222222"):
+        state.store.write_json(details_rel(sid), {"seasons": []})
+        state.store.write_json(changelog_rel(sid), {"entries": []})
+    state.store.write_json("ai_brief.json", {"mine": {"text": "x"}, "nba": {"text": "y"}})
+    remove_league(state, "mine")
+    assert state.store.exists(details_rel("111111111111")) and not state.store.exists(details_rel("222222222222"))
+    assert not state.store.exists(changelog_rel("222222222222"))
+    assert list(state.store.read_json("ai_brief.json")) == ["nba"]
+    remove_league(state, "other")
+    assert not state.store.exists(details_rel("111111111111"))
 
 
 def test_a_user_deletes_their_account_and_its_data(app):
@@ -521,7 +584,7 @@ def test_tab_addresses_load_the_app_and_unknown_api_paths_stay_404(tmp_path, fix
     (tmp_path / "dist" / "assets" / "a.js").write_text("js")
     monkeypatch.setattr(main, "STATIC_DIR", tmp_path / "dist")
     c = TestClient(create_app(AppState(JsonStore(tmp_path / "data"), FixtureStatsProvider(fixtures_dir), FixturePlatformProvider(fixtures_dir))))
-    for path in ("/", "/today", "/league", "/waivers/"):
+    for path in ("/", "/today", "/league", "/waivers/", "/privacy", "/terms"):
         r = c.get(path)
         assert r.status_code == 200 and "app" in r.text, path
     assert c.get("/assets/a.js").text == "js"

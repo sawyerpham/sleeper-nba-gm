@@ -3,6 +3,7 @@ import ScorebookApp from "./scorebook/App.jsx";
 import CourtsideApp from "./courtside/App.jsx";
 import { SignIn } from "./courtside/Entry.jsx";
 import AuthGate, { Login } from "./core/Auth.jsx";
+import Legal, { legalPage } from "./core/Legal.jsx";
 import "virtual:colors.css";   // colors.js as CSS (vite.config.js)
 import "./scorebook/layout.css";
 import "./scorebook/scorebook.css";
@@ -16,7 +17,8 @@ import { savedLook, useUiPref } from "./core/uiPrefs.js";
 // Today's lineup is asked for while the sign-in check is still on its way, when this page opens on a season tab (a refusal just
 // means the check fails too, and the sign-in form shows).
 const league = localStorage.getItem("da.league");
-if (league && SEASON_VIEWS[startingTab()]) ["week", "plan"].forEach((p) => startEarly(`/leagues/${league}/season/${p}`));
+const legal = legalPage(window.location.pathname);
+if (!legal && league && SEASON_VIEWS[startingTab()]) ["week", "plan"].forEach((p) => startEarly(`/leagues/${league}/season/${p}`));
 
 document.addEventListener("focusin", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === "number") e.target.select();
@@ -41,6 +43,7 @@ savedLook();
 
 function Root() {
   const courtside = useUiPref("theme") === "courtside", Site = courtside ? CourtsideApp : ScorebookApp;
+  if (legal) return <Legal page={legal} />;
   return <AuthGate SignIn={courtside ? SignIn : Login}>{(user) => <Site user={user} />}</AuthGate>;
 }
 

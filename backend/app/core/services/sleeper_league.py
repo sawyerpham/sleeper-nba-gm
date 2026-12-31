@@ -230,6 +230,16 @@ def draft_habits(all_details: list[dict]) -> dict[str, dict]:
 PROFILES_REL = "manager_profiles.json"
 
 
+def forget_sleeper_leagues(store: JsonStore, sleeper_ids: set[str]) -> None:
+    from .sleeper_changelog import changelog_rel
+
+    for sid in sleeper_ids:
+        for rel in (details_rel(sid), changelog_rel(sid), f"cache/sleeper_league_{sid}.json"):
+            store.path(rel).unlink(missing_ok=True)
+    if sleeper_ids and store.exists(PROFILES_REL):
+        write_profiles(store)
+
+
 def write_profiles(store: JsonStore) -> dict:
     """data/manager_profiles.json: one entry per Sleeper username with their traits from every cached Sleeper
     league (auctions and snake drafts). Rebuilt on every pull; the 'notes' field is yours and is kept."""

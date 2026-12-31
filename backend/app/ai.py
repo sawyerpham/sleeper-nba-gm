@@ -374,6 +374,13 @@ def brief(store, key: str) -> dict | None:
     return (store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}).get(key)
 
 
+def forget_brief(store, key: str) -> None:
+    with lock:
+        saved = store.read_json(BRIEF_FILE) if store.exists(BRIEF_FILE) else {}
+        if saved.pop(key, None) is not None:
+            store.write_json(BRIEF_FILE, saved)
+
+
 def brief_due(store, key: str, day: str, prompt: str) -> bool:
     """Whether a daily section still has to be written today, or was written with an older prompt."""
     b = brief(store, key) or {}

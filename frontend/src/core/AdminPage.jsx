@@ -334,7 +334,7 @@ export function useDeepSeek() {
 
 export function UsageTable({ usage, className }) {
   return (
-    <table className={className} data-testid="ai-usage">
+    <table className={className} tabIndex={0} aria-label="DeepSeek usage" data-testid="ai-usage">
       <thead><tr><th>Period</th><th className="num">Requests</th><th className="num">Failed</th><th className="num">Tokens in</th><th className="num">Cached</th><th className="num">Tokens out</th><th className="num">Est. cost</th></tr></thead>
       <tbody>{SPANS.map(([k, label]) => { const u = usage[k]; return (
         <tr key={k}><td>{label}</td><td className="num">{u.requests}</td><td className="num">{u.failed}</td><td className="num">{tokens(u.cached + u.fresh)}</td><td className="num">{tokens(u.cached)}</td><td className="num">{tokens(u.output)}</td><td className="num">{money(u.cost)}</td></tr>

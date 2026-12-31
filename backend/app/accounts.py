@@ -40,7 +40,9 @@ LIMITS = {
 }
 UI_DEFAULTS = {"nicknames": True, "theme": "scorebook", "scorebook_color": "blue", "courtside_color": "cobalt",
                "side_collapsed": False, "timezone": ""}   # display settings, per account (Settings > Appearance, Time zone); timezone "": the device's
-EVENT_KEEP_DAYS = 90   # usage events (with their IPs) older than this are deleted by prune(), run with the daily backup
+EVENT_KEEP_DAYS = 90
+CONTACT_KEEP_S = 24 * 3600
+TERMS_VERSION = "2026-12-31"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, created_at REAL NOT NULL,
@@ -100,7 +102,7 @@ class Accounts:
             self._db.executescript(SCHEMA)
             cols = {r[1] for r in self._db.execute("PRAGMA table_info(users)")}
             for col, ddl in (("role", "TEXT NOT NULL DEFAULT 'user'"), ("ui", "TEXT"),
-                             ("banner_seen", "INTEGER NOT NULL DEFAULT 0")):
+                             ("banner_seen", "INTEGER NOT NULL DEFAULT 0"), ("terms_version", "TEXT"), ("terms_at", "REAL")):
                 if col not in cols:
                     self._db.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
             if "text" not in {r[1] for r in self._db.execute("PRAGMA table_info(events)")}:
@@ -134,8 +136,8 @@ class Accounts:
                 raise RateLimited(f"Too many requests, try again in {window // 60} minutes")
 
     def prune(self, keep_days: int = EVENT_KEEP_DAYS) -> int:
-        """Delete usage events older than keep_days (their IPs go with them) and expired tokens; returns events deleted."""
         n = len(self._q("DELETE FROM events WHERE at < ? RETURNING at", time.time() - keep_days * 86400))
+        self._q("UPDATE events SET ip = NULL, email = NULL WHERE at < ? AND (ip IS NOT NULL OR email IS NOT NULL)", time.time() - CONTACT_KEEP_S)
         self._q("DELETE FROM tokens WHERE expires < ?", time.time())
         return n
 
@@ -164,7 +166,7 @@ class Accounts:
         self.log("login_email", email=email, ip=ip)
         return token
 
-    def verify_login(self, token: str, ip: str | None = None) -> tuple[str, dict] | None:
+    def verify_login(self, token: str) -> tuple[str, dict] | None:
         """Use a login token: (session token, user), creating the user on first sign-in; None when unknown, used or expired."""
         h = _hash(token or "")
         rows = self._q("DELETE FROM tokens WHERE hash = ? AND kind = 'login' RETURNING email, expires", h)
@@ -175,10 +177,11 @@ class Accounts:
         new = self._one("SELECT id FROM users WHERE email = ?", email) is None
         if new:
             self._q("INSERT INTO users (email, created_at, last_seen, ui) VALUES (?, ?, ?, ?)", email, now, now, json.dumps(UI_DEFAULTS))
+        self._q("UPDATE users SET terms_version = ?, terms_at = ? WHERE email = ?", TERMS_VERSION, now, email)
         user = self.user_by_email(email)
         session = secrets.token_urlsafe(32)
         self._q("INSERT INTO tokens (hash, kind, user_id, expires) VALUES (?, 'session', ?, ?)", _hash(session), user["id"], now + SESSION_TTL)
-        self.log("signup" if new else "login", user_id=user["id"], ip=ip)
+        self.log("signup" if new else "login", user_id=user["id"])
         self._q("DELETE FROM tokens WHERE expires < ?", now)
         return session, user
 

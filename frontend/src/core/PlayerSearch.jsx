@@ -78,24 +78,33 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   const row = (r, extra) => r.roster_id != null ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-manager-${r.roster_id}`}>
       <Headshot src={managers?.find((m) => m.roster_id === r.roster_id)?.avatar} name={r.user || r.name} size="sm" />
-      <span className="search-name">{r.user || r.name} {r.user && r.name !== r.user && <span className="muted">{r.name}</span>}</span>{extra}
+      <span className="search-name" data-press>{r.user || r.name} {r.user && r.name !== r.user && <span className="muted">{r.name}</span>}</span>{extra}
     </div>
   ) : r.abbr ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-team-${r.abbr}`}>
       <img className="pic sm search-logo" src={teamLogo(r.abbr)} alt="" />
-      <span className="search-name">{r.name} <span className="abbr-tag">{r.abbr}</span></span>{extra}
+      <span className="search-name" data-press>{r.name} <span className="abbr-tag">{r.abbr}</span></span>{extra}
     </div>
   ) : (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
       <Headshot sleeperId={r.sleeper_id} name={r.full_name} size="sm" />
-      <span className="search-name">{r.full_name} <span className="muted"><AbbrTag abbr={r.team_abbr} /> {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
+      <span className="search-name" data-press>{r.full_name} <span className="muted"><AbbrTag abbr={r.team_abbr} /> {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
       {r.drafted_by && <span className="badge">drafted: {r.drafted_by}</span>}
       {!recent && !r.has_stats && <span className="badge warn">no stats</span>}{extra}
     </div>
   );
 
+  const move = (e) => {
+    if (e.key === "Escape") { input.current?.focus(); setOpen(false); }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const stops = [input.current, ...e.currentTarget.querySelectorAll(".search-name")];
+    const next = stops[stops.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1)];
+    e.preventDefault();
+    next?.focus();
+  };
+
   return (
-    <div className="search-wrap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="search-wrap" onKeyDown={move} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <Icon name="search" className="search-glass" />
       <input
         ref={input}
@@ -110,7 +119,6 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
         onClick={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && rows.length) choose(rows[0]);
-          if (e.key === "Escape") setOpen(false);
         }}
       />
       {open && (showPast || rows.length > 0) && (

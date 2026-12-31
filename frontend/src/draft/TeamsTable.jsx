@@ -26,7 +26,7 @@ export default function TeamsTable({ leagueId, refreshKey, onOpenRoom }) {
         <tr>
           <th className="num"><span data-tip="Rank by win score.">#</span></th>
           {COLS.map(([key, label, cls]) => (
-            <th key={key} className={`${cls || ""} sortable ${sort.key === key ? "sorted" : ""}`} onClick={() => onSort(key)}>
+            <th key={key} className={`${cls || ""} sortable ${sort.key === key ? "sorted" : ""}`} aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined} onClick={() => onSort(key)}>
               {key === "name" ? label : <Term k={label} />}<span className="sort-arrow">{sort.key === key ? (sort.dir === "asc" ? "↑" : "↓") : ""}</span>
             </th>
           ))}

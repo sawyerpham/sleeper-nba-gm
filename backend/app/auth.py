@@ -45,9 +45,11 @@ def send_login_email(email: str, link: str) -> None:
     if not key:
         log.warning("RESEND_API_KEY not set; sign-in link for %s: %s", email, link)
         return
-    text = f"Sign in to NBA Fantasy:\n\n{link}\n\nThe link works once and expires in 15 minutes. If you didn't ask for it, ignore this email."
+    text = (f"Sign in to NBA Fantasy:\n\n{link}\n\nThe link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.\n\n"
+            f"We only email you when someone asks for a sign-in link. Privacy policy: {app_url()}/privacy")
     html = (f'<p>Sign in to NBA Fantasy:</p><p><a href="{link}">Sign in</a></p>'
-            "<p>The link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.</p>")
+            "<p>The link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.</p>"
+            f'<p>We only email you when someone asks for a sign-in link. <a href="{app_url()}/privacy">Privacy policy</a></p>')
     r = requests.post(RESEND, headers={"Authorization": f"Bearer {key}"}, timeout=10,
                       json={"from": os.environ.get("MAIL_FROM", "NBA Fantasy <onboarding@resend.dev>"), "to": [email],
                             "subject": "Your NBA Fantasy sign-in link", "text": text, "html": html})
@@ -113,6 +115,7 @@ def require_admin(user: dict = Depends(current_user)) -> dict:
 class LoginIn(BaseModel):
     """POST /auth/login body."""
     email: str
+    agreed: bool = False
 
 
 class VerifyIn(BaseModel):
@@ -124,6 +127,8 @@ class VerifyIn(BaseModel):
 def login(body: LoginIn, request: Request) -> dict:
     """Email a sign-in link. The answer is the same whether or not the email has an account."""
     accounts = get_state(request).accounts
+    if not body.agreed:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Confirm your age and agree to the terms first")
     try:
         token = accounts.request_login(body.email, client_ip(request))
     except ValueError as exc:
@@ -143,14 +148,14 @@ def verify(body: VerifyIn, request: Request, response: Response) -> dict:
     """Trade a sign-in token for a session cookie. An owner's sign-in also takes over the leagues that have no owner (the
     data from before accounts)."""
     state = get_state(request)
-    got = state.accounts.verify_login(body.token, client_ip(request))
+    got = state.accounts.verify_login(body.token)
     if got is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That sign-in link is used or expired. Ask for a new one.")
     session, user = got
     if user["kind"] == "owner":
         claimed = state.accounts.claim_unowned(state.leagues.list_ids(), user["id"])
         if claimed:
-            log.info("admin %s took over %s", user["email"], claimed)
+            log.info("admin %s took over %s", user["id"], claimed)
     response.set_cookie(COOKIE, session, max_age=SESSION_TTL, httponly=True, samesite="lax",
                         secure=app_url().startswith("https://"), path="/")
     return me_of(user)
@@ -331,7 +336,7 @@ def admin_set_role(user_id: int, body: RoleIn, request: Request) -> dict:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such user") from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    log.info("%s set %s to %s", request.state.user["email"], user["email"], body.role)
+    log.info("%s set %s to %s", request.state.user["id"], user["id"], body.role)
     return {"id": user["id"], "email": user["email"], "role": user["kind"]}
 
 
@@ -350,8 +355,8 @@ def admin_stats(request: Request) -> dict:
             "telegram_recipients": len(state.accounts.telegram_recipients())}
 
 
-def _users_league(request: Request, target: str) -> str:
-    """The email of the user a league belongs to, for an admin about to change it. 404 for a league nobody has, 400 for
+def _users_league(request: Request, target: str) -> int:
+    """The id of the user a league belongs to, for an admin about to change it. 404 for a league nobody has, 400 for
     an owner's (ADMIN_EMAILS) unless it's the owner asking. The routes call it `target`: current_user refuses a
     `league_id` that isn't the admin's own."""
     accounts = get_state(request).accounts
@@ -360,7 +365,7 @@ def _users_league(request: Request, target: str) -> str:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No user has this league")
     if user["kind"] == "owner" and user["id"] != request.state.user["id"]:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "An owner's leagues can't be changed here")
-    return user["email"]
+    return user["id"]
 
 
 class YouIn(BaseModel):
@@ -374,9 +379,9 @@ def admin_set_you(target: str, body: YouIn, request: Request) -> dict:
     from .core.api.leagues import patch_manager
     from .core.api.schemas import ManagerPatch
 
-    email = _users_league(request, target)
+    user_id = _users_league(request, target)
     name = patch_manager(target, body.manager_id, ManagerPatch(is_user=True), get_state(request)).name
-    log.info("%s made %s %s in %s", request.state.user["email"], email, name, target)
+    log.info("%s made %s %s in %s", request.state.user["id"], user_id, body.manager_id, target)
     return {"username": name}
 
 
@@ -386,9 +391,9 @@ def admin_remove_league(target: str, request: Request) -> dict:
     Sleeper or for the league's other users, and they can add it again."""
     from .core.api.leagues import remove_league
 
-    email = _users_league(request, target)
+    user_id = _users_league(request, target)
     remove_league(get_state(request), target)
-    log.info("%s removed %s from %s", request.state.user["email"], email, target)
+    log.info("%s removed %s from %s", request.state.user["id"], target, user_id)
     return {"removed": True}
 
 
@@ -410,7 +415,7 @@ def admin_post_banner(body: BannerIn, request: Request) -> dict:
     if any(not 0 < uid < 2**62 or accounts.user(uid) is None for uid in to or []):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such user")
     ids = accounts.add_banners(text, to)
-    log.info("%s posted banners %s to %s", request.state.user["email"], ids, body.user_ids or "everyone")
+    log.info("%s posted banners %s to %s", request.state.user["id"], ids, body.user_ids or "everyone")
     return {"ids": ids, "banners": accounts.banners()}
 
 
@@ -455,5 +460,5 @@ def admin_send_telegram(body: TelegramMessageIn, request: Request) -> dict:
     if ids is not None and len(to) < len(ids):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Someone chosen has no linked Telegram")
     sent = sum(notify.send(text, u["tg_chat_id"], accounts) for u in to)
-    log.info("%s sent a Telegram message to %s of %s", request.state.user["email"], sent, len(to))
+    log.info("%s sent a Telegram message to %s of %s", request.state.user["id"], sent, len(to))
     return {"sent": sent, "of": len(to)}

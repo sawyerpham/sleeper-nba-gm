@@ -152,14 +152,28 @@ def get_league(league_id: str, state: AppState = Depends(get_state)) -> dict:
     return _session(state, league_id).to_export().model_dump(mode="json")
 
 
+def _only_used_by(state: AppState, league_id: str) -> set[str]:
+    used: dict[bool, set[str]] = {True: set(), False: set()}
+    for lid in state.leagues.list_ids():
+        try:
+            league = state.leagues.load(lid).league
+        except Exception:
+            return set()
+        used[lid == league_id] |= {league.sleeper_league_id, *league.sleeper_history_league_ids} - {None, ""}
+    return used[True] - used[False]
+
+
 def remove_league(state: AppState, league_id: str) -> None:
     """Delete everything kept for a league: its file, export copies, lock answers, watched players and owner."""
     from ...lockin.service import forget_league
+    from ..services.sleeper_league import forget_sleeper_leagues
 
+    unused = _only_used_by(state, league_id)
     state.delete_league(league_id)
     for f in state.store.path("exports").glob(f"{league_id}_*.json"):
         f.unlink()
     forget_league(state.store, league_id)
+    forget_sleeper_leagues(state.store, unused)
     state.accounts.disown(league_id)
 
 

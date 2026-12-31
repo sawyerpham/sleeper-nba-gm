@@ -92,10 +92,13 @@ export function TipLayer() {
     const hideSide = () => setTip((t) => (t?.side ? null : t));
     // Phones get no hover tips: a tap would pop one up and leave it stuck over the page.
     if (window.matchMedia("(max-width: 699px), (hover: none)").matches) return undefined;
+    const focused = (e) => { if (e.target.matches?.(":focus-visible")) over(e); };
     document.addEventListener("mouseover", over);
+    document.addEventListener("focusin", focused);
+    document.addEventListener("focusout", hide);
     document.addEventListener("scroll", hide, true);
     document.addEventListener("click", hideSide);
-    return () => { document.removeEventListener("mouseover", over); document.removeEventListener("click", hideSide); document.removeEventListener("scroll", hide, true); };
+    return () => { document.removeEventListener("mouseover", over); document.removeEventListener("focusin", focused); document.removeEventListener("focusout", hide); document.removeEventListener("click", hideSide); document.removeEventListener("scroll", hide, true); };
   }, []);
   if (!tip) return null;
   if (tip.side) return <div className="tip side" style={{ left: tip.x, top: tip.y }} role="tooltip">{tip.text}</div>;

@@ -124,6 +124,9 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-who.click { cursor: pointer; }
   & .sb-who.click:hover b { text-decoration: underline; text-underline-offset: 3px; }
   & .sb-who .pic { flex: none; }
+  & .sb-who-name b[data-press] { padding-top: 7px; margin-top: -7px; }
+  & .sb-who-sub .team-link { padding: 0 3px 8px; margin: 0 -3px -8px; }
+  & .sb-game .team-link { padding: 2px; margin: -2px; }
   & .sb-who-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
   & .sb-who-name { display: flex; align-items: center; gap: 6px; }
   & .sb-who-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -296,7 +299,6 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-cell.locked b + small { margin-top: 6px; }
   & .sb-cell.dead b { color: var(--muted); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; }
   & .sb-cell:is(.out, .sits) b { color: var(--muted); font-weight: 400; }
-  & .sb-cell:is(.out, .sits) { opacity: 0.75; }
   & .ap-flash { animation: none; background: var(--you-soft); }
 
   & .sb-brief { margin-bottom: 40px; columns: 2; column-gap: 48px; }
@@ -545,7 +547,8 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-stats dt { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
   & .sb-stats dd { font-size: 24px; font-weight: 500; line-height: 1.4; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   & .sb-stats .lead dd { font-family: var(--font-num); font-size: 48px; line-height: 1.1; }
-  & .sb-stats small { color: var(--muted); }
+  & .sb-stats .sb-stat-note, & .sb-stats .lead .sb-stat-note { color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: 0; }
+  & .sb-stats .sb-stat-note.sb-bad { color: var(--danger); }
   & .ap-online { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 999px; background: var(--ok); box-shadow: none; }
   & .sb-stats .ap-online { margin: 0; }
   & .sb-ai > .sb-sec { margin-top: 48px; }
@@ -612,6 +615,8 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-signin label { font-size: 14px; }
   & .sb-signin form input { min-height: 40px; font-size: 16px; }
   & .sb-signin form button { min-height: 40px; }
+  & .sb-signin form .consent { margin: 4px 0 8px; }
+  & .sb-signin form .consent input { min-height: 0; }
   & .sb-sample { margin: 0; }
   & .sb-sample .sb-board { display: grid; grid-template-columns: auto; justify-content: center; margin: 0; padding: 32px; border-radius: 16px 16px 0 0; }
   & .sb-sample table { background: var(--panel-solid); border: var(--hair); border-top: 0; border-radius: 0 0 16px 16px; font-size: 14px; font-variant-numeric: tabular-nums; }

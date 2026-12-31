@@ -1,13 +1,14 @@
 const NATIVE = "button, a[href], input, select, textarea, summary";
+const PRESS = ".clickable, .sortable, [data-press]";
 
-/** Makes everything marked `.clickable` that isn't a real button (a div, a table row ...) work from the keyboard: Tab reaches
- *  it and Enter or Space presses it. A screen reader calls it a button, except a table row or cell (they keep their table role)
- *  and a box with other clickable things inside (its children must stay reachable). Runs once, for the whole app. */
 export default function keyboardClicks() {
-  const fix = () => document.querySelectorAll(".clickable:not([tabindex])").forEach((el) => {
+  const fix = () => document.querySelectorAll(PRESS).forEach((el) => {
     if (el.matches(NATIVE)) return;
-    el.tabIndex = 0;
-    if (!/^(TR|TD|TH)$/.test(el.tagName) && !el.querySelector(`.clickable, ${NATIVE}`)) el.setAttribute("role", "button");
+    if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
+    if (/^(TR|TD|TH)$/.test(el.tagName)) return;
+    const holdsControls = el.querySelector(`${PRESS}, ${NATIVE}, [tabindex]`);
+    if (!el.hasAttribute("role") && !holdsControls) el.setAttribute("role", "button");
+    else if (el.getAttribute("role") === "button" && holdsControls) el.removeAttribute("role");
   });
   let queued = false;
   new MutationObserver(() => {
@@ -17,7 +18,7 @@ export default function keyboardClicks() {
   }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("keydown", (e) => {
     const el = e.target;
-    if ((e.key === "Enter" || e.key === " ") && el.matches?.(".clickable") && !el.matches(NATIVE)) { e.preventDefault(); el.click(); }
+    if ((e.key === "Enter" || e.key === " ") && el.matches?.(PRESS) && !el.matches(NATIVE)) { e.preventDefault(); el.click(); }
   });
   fix();
 }

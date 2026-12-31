@@ -263,7 +263,7 @@ function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day
         const { played, live, dead, upcoming, out, sits, exp, tip, pace } = gameFacts(g, i, { games, today, lockDate, lockable, benched, stuck, hurt, day, team, full: graph });
         const at = timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a");
         return (
-          <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
+          <span key={g.date} data-press={onOpen && g.event ? "" : undefined} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={lane?.xs ? { left: lane.left(lane.xs.get(tipMs(g)) ?? 0), ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
             className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? "locked" : ""} ${day ? (out || sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
@@ -566,7 +566,7 @@ function NewsNote({ n, open, owner }) {
       </div>
       <div className={`news-title ${hang(n.headline)}`}>{title}</div>
       {n.story && <div className={`small news-story ${hang(n.story)}`}>{n.story}</div>}
-      {n.ai && <div className="small news-ai" data-testid="news-ai"><b>Takeaway</b> {n.ai}</div>}
+      {n.ai && <div className="small news-ai" data-testid="news-ai"><b>AI takeaway</b> {n.ai}</div>}
     </div>
   );
 }
@@ -852,7 +852,7 @@ function FreeToWatch({ players, weakest, onSelect }) {
             {p.rising && <span className="fact">On the rise</span>}
           </span>
           <span className="fw-stats">{change("MIN", p.was?.min, p.min)}{change("FP/G", p.was?.fp?.toFixed(1), p.fp?.toFixed(1))}</span>
-          {p.why && <span className="fw-why">{p.why}</span>}
+          {p.why && <span className="fw-why"><b>AI note</b> {p.why}</span>}
         </button>))}</div>
       {weakest?.length > 0 && <div className="small muted wv-weak">Your lowest in the last 7 days: {weakest.map((c) => `${c.name} ${c.fp.toFixed(1)}`).join(", ")}</div>}
     </div>
@@ -872,7 +872,7 @@ export function WaiversView({ leagueId, onSelect }) {
     return x == null || y == null ? (x == null) - (y == null) : sort.dir * (x - y);
   });
   const th = (k, label, tip, cls = "num") => (
-    <th className={`${cls} clickable`} data-tip={tip} onClick={() => setSort(sort?.k !== k ? { k, dir: 1 } : sort.dir === 1 ? { k, dir: -1 } : null)} data-testid={`sort-${k}`}>
+    <th className={`${cls} clickable`} data-tip={tip} aria-sort={sort?.k === k ? (sort.dir === 1 ? "descending" : "ascending") : undefined} onClick={() => setSort(sort?.k !== k ? { k, dir: 1 } : sort.dir === 1 ? { k, dir: -1 } : null)} data-testid={`sort-${k}`}>
       {label}{sort?.k === k && (sort.dir === 1 ? " ▲" : " ▼")}</th>);
   const until = untilText(Math.max(0, Math.round((Date.parse(w.next_run) - Date.now()) / 60000)));
   const runDay = fmt(w.next_run, { weekday: "short" });

@@ -114,16 +114,15 @@ function LockOrWait({ data, plan, open }) {
             const gain = byPoints ? lockFp(r) : lockEdge(r) * 100, even = Math.abs(gain) < (byPoints ? 0.5 : 1.5);
             const say = (x) => (byPoints ? fp(x) : pct(x));
             return (
-              <button key={r.sid} type="button" className="sb-lock" onClick={() => open(r.sid)}
-                aria-label={`${r.name}: ${fp(r.x)} FP${lock != null ? `, ${say(lock)} if you lock, ${say(wait)} if you wait` : ""}`}>
+              <button key={r.sid} type="button" className="sb-lock" onClick={() => open(r.sid)}>
                 <span className="sb-lock-who"><Headshot sleeperId={r.sid} name={r.name} /><span><b>{r.name}</b><small>{fp(r.x)} FP{r.lock_at?.[0] && <> at <PosTag text={r.lock_at[0].slot} /></>}</small></span></span>
                 {lock != null && wait != null ? (
                   <span className="sb-track">
                     <i className="line" />
                     <i className={`gap ${gain > 0 ? "up" : "down"}`} style={{ left: at(Math.min(lock, wait)), right: `calc(100% - ${at(Math.max(lock, wait))})` }} />
                     <i className="wait" style={{ left: at(wait) }} /><i className="lock" style={{ left: at(lock) }} />
-                    <small style={{ left: at(lock) }} className={lock < wait ? "before" : "after"}><Num>{say(lock)}</Num></small>
-                    <small style={{ left: at(wait) }} className={lock < wait ? "after" : "before"}><Num>{say(wait)}</Num></small>
+                    <small style={{ left: at(lock) }} className={lock < wait ? "before" : "after"}><Num>{say(lock)}</Num><span className="sr-only"> if you lock, </span></small>
+                    <small style={{ left: at(wait) }} className={lock < wait ? "after" : "before"}><Num>{say(wait)}</Num><span className="sr-only"> if you wait, </span></small>
                   </span>
                 ) : <span />}
                 <span className={`sb-gain ${even ? "" : gain > 0 ? "sb-good" : "sb-bad"}`}><Num>{byPoints ? `${signed(gain)} FP` : `${signed(gain)}%`}</Num></span>
@@ -191,10 +190,10 @@ function Slate({ data, s }) {
         <div key={group.key} className="sb-tip">
           <h3>{group.key}</h3>
           {group.games.map((g) => (
-            <div key={g.event} role="button" tabIndex={0} className={`sb-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
+            <div key={g.event} role="group" aria-label={`Open ${g.away} at ${g.home}`} data-press className={`sb-game ${g.state}`} onClick={() => s.openGame(g.sel)}>
               {side(g.away, g.awayScore, g.homeScore, g.awayRecord, g)}{side(g.home, g.homeScore, g.awayScore, g.homeRecord, g)}
               {g.state === "in" && <GameStatus state="in" detail={g.detail} />}
-              {g.state !== "post" && <a href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${g.away} at ${g.home}`} data-tip="Watch" onClick={(e) => e.stopPropagation()}><Icon name="external" /></a>}
+              {g.state !== "post" && <a href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${g.away} at ${g.home} (opens another site)`} data-tip="Watch" onClick={(e) => e.stopPropagation()}><Icon name="external" /></a>}
             </div>
           ))}
         </div>

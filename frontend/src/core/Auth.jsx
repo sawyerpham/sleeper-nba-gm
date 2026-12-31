@@ -2,6 +2,7 @@ import { loadUiPrefs } from "./uiPrefs.js";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
+import { Consent } from "./Policies.jsx";
 import { Err, Swap } from "./motion.jsx";
 
 /** Sign-in gate: uses a ?login=<token> from the emailed link, then shows the app for a signed-in user or the email form. */
@@ -33,6 +34,7 @@ export async function signOut() {
 
 export function useSignIn(initial) {
   const [email, setEmail] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initial);
@@ -41,7 +43,7 @@ export function useSignIn(initial) {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      await api.post("/auth/login", { email: email.trim() });
+      await api.post("/auth/login", { email: email.trim(), agreed });
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -61,13 +63,13 @@ export function useSignIn(initial) {
       setBusy(false);
     }
   };
-  return { email, setEmail, sent, busy, error, field, submit, demo };
+  return { email, setEmail, agreed, setAgreed, sent, busy, error, field, submit, demo };
 }
 
 export function Login({ error: initial }) {
-  const { email, setEmail, sent, busy, error, field, submit, demo } = useSignIn(initial);
+  const { email, setEmail, agreed, setAgreed, sent, busy, error, field, submit, demo } = useSignIn(initial);
   return (
-    <div className="ap-login">
+    <main className="ap-login">
       <form className="panel ap-login-card" onSubmit={submit} data-testid="login">
         <span className="ap-brand-icon"><Icon name="ball" /></span>
         <h1>NBA Fantasy</h1>
@@ -78,12 +80,13 @@ export function Login({ error: initial }) {
             <p className="muted">Sign in with your email. We'll send you a link, no password needed.</p>
             <label htmlFor="login-email" className="small">Email</label>
             <input ref={field} id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
+            <Consent checked={agreed} onChange={setAgreed} />
             <button type="submit" className="primary" disabled={busy || !email.trim()} data-testid="login-submit"><Swap>{busy ? "Sending…" : "Email me a link"}</Swap></button>
             <button type="button" onClick={demo} disabled={busy} data-testid="login-demo">Try the demo</button>
           </>
         )}
         <Err as="p" className="warn-text small" field={field}>{error}</Err>
       </form>
-    </div>
+    </main>
   );
 }

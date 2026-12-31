@@ -19,6 +19,7 @@ import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
 import TeamLink, { TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
 import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
+import { SkipLink } from "../core/Policies.jsx";
 import { signOut } from "../core/Auth.jsx";
 import { watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
@@ -131,15 +132,16 @@ function Frame({ app, side, children }) {
   const verb = collapsed ? "Expand" : "Collapse";
   return (
     <div className={`ap ${mini ? "mini" : ""}`} ref={box} onTransitionEnd={settle}>
+      <SkipLink />
       <aside className="ap-side">
         <div className="ap-brand">
           <button className="ap-brand-icon" onClick={() => app.setTab("home")} aria-label="Home" title="Home" data-testid="home" aria-current={app.tab === "home" || undefined}><Icon name="ball" filled={app.tab === "home"} /></button>
           <LeagueSwitch app={app} mini={mini} />
         </div>
-        <nav className="ap-nav">{side.map(([id, icon, label]) => item(id, icon, label, app.tab === id, () => app.setTab(id)))}</nav>
+        <nav className="ap-nav" aria-label="Pages">{side.map(([id, icon, label]) => item(id, icon, label, app.tab === id, () => app.setTab(id)))}</nav>
         <span className="ap-gap" />
         {app.health && !app.health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> Can't connect</span>}
-        <nav className="ap-nav ap-side-foot">
+        <nav className="ap-nav ap-side-foot" aria-label="Sidebar and settings">
           {!small && (
             <button className="ap-side-toggle" onClick={toggle} aria-expanded={!collapsed} aria-label={`${verb} sidebar`} data-testid="side-toggle" {...sideTip(true, verb)}><Icon name="sidebar" /></button>
           )}
@@ -171,7 +173,7 @@ export default function App({ user }) {
   useEffect(() => { document.title = [label, app.leagueName].filter(Boolean).join(" · ") || "NBA Fantasy Tool"; }, [label, app.leagueName]);
   return (
     <Frame app={app} side={side}>
-      <main className="ap-main">
+      <main id="main" tabIndex={-1} className="ap-main">
         {user.demo ? (
           <div className="ap-banner" role="status" data-testid="demo-banner">
             <Icon name="alert" /><span>You're in the demo. Sign in to see your own league.</span>
@@ -453,7 +455,7 @@ function Slate({ data, s }) {
       <Title>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</Title>
       {!shut && <div className="ap-games">
       {list.map((g) => (
-        <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
+        <div key={g.event} role="group" aria-label={`Open ${g.away} at ${g.home}`} data-press className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
               <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img className="pic" src={teamLogo(t)} alt="" /></TeamLink><strong>{mascot(t)}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && sc != null && <b><Num>{sc}</Num></b>}{g.state === "post" && +sc > +opp && <i className="ap-win" aria-hidden="true" />}</span>
@@ -461,7 +463,7 @@ function Slate({ data, s }) {
           </span>
           <span className="ap-meta">
             <GameStatus className="ap-game-status" state={g.state} detail={g.detail}>{timeOf(g.tip)}</GameStatus>
-            {g.state !== "post" && <a className={`gp-watch ${g.state === "in" ? "live" : ""}`} href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Watch<Icon name="external" /></a>}
+            {g.state !== "post" && <a className={`gp-watch ${g.state === "in" ? "live" : ""}`} href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`Watch ${g.away} at ${g.home} (opens another site)`}>Watch<Icon name="external" /></a>}
           </span>
         </div>
       ))}

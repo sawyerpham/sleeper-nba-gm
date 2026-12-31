@@ -29,12 +29,12 @@ export default function Waivers({ leagueId, onSelect }) {
         <div className="sb-watch" data-testid="free-to-watch">
           {best.length > 0 && <Section title="Best free agent by position" note="FP/G last week">
             <ol className="sb-bypos">{best.map((p) => (
-              <li key={p.sleeper_id}><PosTag text={p.best} /><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} /><b>{p.week_fp?.toFixed(1)}</b>{p.why && <p>{p.why}</p>}</li>
+              <li key={p.sleeper_id}><PosTag text={p.best} /><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} /><b>{p.week_fp?.toFixed(1)}</b>{p.why && <p><b>AI note</b> {p.why}</p>}</li>
             ))}</ol></Section>}
           {rising.length > 0 && <Section title="On the rise" note="Last 7 days against the 3 weeks before">
             <table className="sb-table sb-rise"><thead><tr><th>Player</th><th className="num">Minutes</th><th className="num">FP/G</th><th className="num">Change</th></tr></thead>
               <tbody>{rising.map((p) => (
-                <tr key={p.sleeper_id}><td><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} />{p.why && <p>{p.why}</p>}</td>
+                <tr key={p.sleeper_id}><td><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} />{p.why && <p><b>AI note</b> {p.why}</p>}</td>
                   <td className="num"><small>{p.was?.min}</small>{p.min}</td><td className="num"><small>{p.was?.fp?.toFixed(1)}</small>{p.fp?.toFixed(1)}</td>
                   <td className="num sb-good">{p.was?.fp != null && p.fp != null && signed(p.fp - p.was.fp)}</td></tr>
               ))}</tbody></table></Section>}

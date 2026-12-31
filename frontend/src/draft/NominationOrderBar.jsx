@@ -43,7 +43,7 @@ export default function NominationOrderBar({ managers, order, nextNominator, liv
             title={full ? "roster full" : live ? "click to make this manager nominate next" : ""}
           >
             <button className="small arrow neon-arrow" onClick={() => move(i, i - 1)} disabled={busy || i === 0} title="move left" aria-label="Move left" data-testid={`order-left-${id}`}><NeonArrow dir="left" /></button>
-            <span className="chip-name" onClick={() => live && !full && id !== nextNominator && onMakeNext(id)} data-testid={`order-next-${id}`}>
+            <span className="chip-name" data-press={live && !full && id !== nextNominator ? "" : undefined} onClick={() => live && !full && id !== nextNominator && onMakeNext(id)} data-testid={`order-next-${id}`}>
               <span className="muted small">{i + 1}. </span>{m ? m.name : id}{id === nextNominator ? " ●" : ""}
             </span>
             <button className="small arrow neon-arrow" onClick={() => move(i, i + 1)} disabled={busy || i === items.length - 1} title="move right" aria-label="Move right" data-testid={`order-right-${id}`}><NeonArrow dir="right" /></button>

@@ -107,7 +107,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 
 .ap-pair { flex: none; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
 .ap-pair > .panel { min-height: 0; overflow: visible; padding: 14px 6px 6px; }
-.ap-group h3 { margin: 0 0 6px 14px; }
+.ap-group :is(h2, h3) { margin: 0 0 6px 14px; }
 .ap-nba { height: 28px; width: 14px; margin-right: 8px; object-fit: cover; vertical-align: -8px; } .ap-fold .ap-nba { margin-right: 0; }
 .ap .ap-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 14px; border: 0; border-radius: 0; background: transparent; text-align: left; position: relative; }
 .ap :is(button.ap-row, div.ap-game) { cursor: pointer; }
@@ -284,10 +284,10 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-admin-ring .ap-ring { display: block; width: 112px; height: 112px; } .ap-admin-ring .ap-ring circle { stroke-width: 8; } .ap-admin-ring .ap-num { position: absolute; font-size: var(--fs-4xl); }
 .ap-admin-ring.now .trk { stroke: color-mix(in srgb, var(--ok) 18%, transparent); } .ap-admin-ring.now .val { stroke: var(--ok); }
 .ap-admin-types { display: flex; align-items: center; justify-content: center; gap: 28px; } .ap-admin-types .ap-admin-ring { flex: none; } .ap-admin-types .ap-admin-ring > div { margin: 0; }
-.ap-admin-legend { flex: 0 1 170px; min-width: 0; } .ap-admin-legend h3 { margin: 0 0 8px; } .ap-admin-legend ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
+.ap-admin-legend { flex: 0 1 170px; min-width: 0; } .ap-admin-legend :is(h2, h3) { margin: 0 0 8px; } .ap-admin-legend ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
 .ap-admin-legend li { display: flex; align-items: center; gap: 8px; } .ap-admin-legend i { width: 10px; height: 10px; border-radius: 3px; } .ap-admin-legend strong { margin-left: auto; font-variant-numeric: tabular-nums; }
 .ap-admin-charts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.ap-admin-chart { display: flex; flex-direction: column; min-width: 0; } .ap-admin-chart h3 { margin: 0; }
+.ap-admin-chart { display: flex; flex-direction: column; min-width: 0; } .ap-admin-chart :is(h2, h3) { margin: 0; }
 .ap-admin-total { display: flex; align-items: baseline; gap: 8px; } .ap-admin-total .ap-num { font-size: var(--fs-4xl); }
 .ap-admin-bars { display: flex; height: 110px; padding-top: 18px; margin-top: 8px; border-bottom: 1px solid var(--border); }
 .ap-admin-bars span { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 1px; cursor: default; }

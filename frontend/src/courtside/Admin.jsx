@@ -36,10 +36,10 @@ function Activity({ st }) {
   return (
     <>
       <dl className="sb-stats">
-        <div className="lead"><dt>{st.online > 0 && <i className="ap-online" />}On the site now</dt><dd><Num>{st.online}</Num></dd><small>{of(st.online)}</small></div>
-        <div><dt>Active today</dt><dd><Num>{st.active_24h}</Num></dd><small>{of(st.active_24h)}</small></div>
-        <div><dt>Active this week</dt><dd><Num>{st.active_7d}</Num></dd><small>{of(st.active_7d)}</small></div>
-        <div><dt>Telegram linked</dt><dd><Num>{st.telegram_linked}</Num></dd><small>{of(st.telegram_linked)}</small></div>
+        <div className="lead"><dt>{st.online > 0 && <i className="ap-online" />}On the site now</dt><dd><Num>{st.online}</Num></dd><dd className="sb-stat-note">{of(st.online)}</dd></div>
+        <div><dt>Active today</dt><dd><Num>{st.active_24h}</Num></dd><dd className="sb-stat-note">{of(st.active_24h)}</dd></div>
+        <div><dt>Active this week</dt><dd><Num>{st.active_7d}</Num></dd><dd className="sb-stat-note">{of(st.active_7d)}</dd></div>
+        <div><dt>Telegram linked</dt><dd><Num>{st.telegram_linked}</Num></dd><dd className="sb-stat-note">{of(st.telegram_linked)}</dd></div>
       </dl>
       <div className="sb-activity">
         <Section title="Last 14 days" note={[`${days.at(-1).n} today`, extra].filter(Boolean).join(", ")}>
@@ -65,10 +65,10 @@ function DeepSeek() {
     <div className="sb-ai" data-testid="admin-deepseek">
       <Err>{error}</Err>
       <dl className="sb-stats">
-        <div className="lead"><dt>Balance left</dt><dd data-testid="ai-balance">{balanceText(balance)}</dd><small className={balance?.available === false ? "sb-bad" : ""}>{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</small></div>
-        <div><dt>Requests today</dt><dd><Num>{usage.today.requests}</Num></dd><small>{usage.today.failed} failed</small></div>
-        <div><dt>Tokens, 30 days</dt><dd>{tokens(usage.month.cached + usage.month.fresh + usage.month.output)}</dd><small>{ds.model || "No model"}</small></div>
-        <div><dt>Est. cost, 30 days</dt><dd>{money(usage.month.cost)}</dd><small>{money(usage.today.cost)} today</small></div>
+        <div className="lead"><dt>Balance left</dt><dd data-testid="ai-balance">{balanceText(balance)}</dd><dd className={`sb-stat-note ${balance?.available === false ? "sb-bad" : ""}`}>{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</dd></div>
+        <div><dt>Requests today</dt><dd><Num>{usage.today.requests}</Num></dd><dd className="sb-stat-note">{usage.today.failed} failed</dd></div>
+        <div><dt>Tokens, 30 days</dt><dd>{tokens(usage.month.cached + usage.month.fresh + usage.month.output)}</dd><dd className="sb-stat-note">{ds.model || "No model"}</dd></div>
+        <div><dt>Est. cost, 30 days</dt><dd>{money(usage.month.cost)}</dd><dd className="sb-stat-note">{money(usage.today.cost)} today</dd></div>
       </dl>
       <div className="sb-activity">
         <Section title="Requests, last 14 days" note={sinceText(usage)}>

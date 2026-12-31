@@ -4,6 +4,7 @@ import { api, getKeep } from "../api.js";
 import ErrorBoundary from "../core/ErrorBoundary.jsx";
 import Icon from "../core/Icon.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
+import { SkipLink } from "../core/Policies.jsx";
 import { SEASON_VIEWS, useAppState } from "../core/Shell.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import { TeamLinkContext } from "../core/TeamLink.jsx";
@@ -68,7 +69,7 @@ function LeagueSwitch({ app }) {
 function Bar({ app, side }) {
   return (
     <header className="sb-bar">
-      <button type="button" className="sb-logo" onClick={() => app.setTab("home")} aria-label="Home" aria-current={app.tab === "home" || undefined} data-testid="home"><Icon name="ball" size={20} /><span>NBA Fantasy</span></button>
+      <button type="button" className="sb-logo" onClick={() => app.setTab("home")} aria-label="NBA Fantasy, home" aria-current={app.tab === "home" || undefined} data-testid="home"><Icon name="ball" size={20} /><span>NBA Fantasy</span></button>
       <LeagueSwitch app={app} />
       <nav className="sb-nav" aria-label="Pages">
         {side.map(([id, icon, label]) => (
@@ -100,6 +101,7 @@ export default function CourtsideApp({ user }) {
   useEffect(() => { window.scrollTo(0, 0); }, [tab]);
   return (
     <div className="sb">
+      <SkipLink />
       <Bar app={app} side={side} />
       {user.demo ? (
         <div className="ap-banner" role="status" data-testid="demo-banner">
@@ -107,7 +109,7 @@ export default function CourtsideApp({ user }) {
           <button type="button" className="small" onClick={signOut} data-testid="demo-exit">Exit demo</button>
         </div>
       ) : <SiteBanner />}
-      <main className={`sb-main is-${tab}`}>
+      <main id="main" tabIndex={-1} className={`sb-main is-${tab}`}>
         <ErrorBoundary at={tab}>
           {tab === "home" && <Home app={app} />}
           {tab === "draft" && <Draft leagueId={leagueId} leagueName={app.leagueName} />}

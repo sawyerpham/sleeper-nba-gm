@@ -58,12 +58,12 @@ export function Who({ sid, src, name, team, pos, tag, note, sub, size = "", onCl
     <>
       <Headshot sleeperId={sid} src={src} name={name} size={size} />
       <span className="sb-who-text">
-        <span className="sb-who-name"><b>{name}</b><InjuryTag tag={tag} note={note} />{children}</span>
+        <span className="sb-who-name"><b data-press={onClick ? "" : undefined}>{name}</b><InjuryTag tag={tag} note={note} />{children}</span>
         <span className="sb-who-sub">{team !== undefined && <span>{team ? <TeamLink abbr={team} /> : "FA"}</span>}{pos?.length > 0 && <span><PosList list={pos} /></span>}{sub}</span>
       </span>
     </>
   );
-  return onClick ? <span className="sb-who click" role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onClick(e); }}>{inner}</span> : <span className="sb-who">{inner}</span>;
+  return onClick ? <span className="sb-who click" onClick={onClick}>{inner}</span> : <span className="sb-who">{inner}</span>;
 }
 
 export function Manager({ t, mine, size = "sm", record = false, onClick }) {

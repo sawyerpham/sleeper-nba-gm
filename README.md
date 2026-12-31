@@ -139,7 +139,7 @@ The full results and how to rerun them are in [docs/engine.md](docs/engine.md#me
 
 ## Testing and CI
 
-- 455 backend tests run offline against captured API responses.
+- 460 backend tests run offline against captured API responses.
 - Script checks replay every lineup swap the app can suggest to confirm each step is legal, and fail if a color is
   defined outside `colors.js` or text is too faint to read.
 - A Playwright script runs a full mock auction draft in the browser (`npm run e2e`, run by hand).
@@ -149,8 +149,13 @@ The full results and how to rerun them are in [docs/engine.md](docs/engine.md#me
 
 - **Accounts:** email sign-in with one-time links and 30-day sessions, a set of leagues per account, account tiers, and
   an admin dashboard with activity, users and the DeepSeek balance, requests and cost. People can delete their own account.
+- **Privacy:** [privacy policy](https://fantasy.sawyerpham.dev/privacy) and [terms](https://fantasy.sawyerpham.dev/terms), an age and
+  terms box at sign-in (the version agreed to is saved), one sign-in cookie, and no ads, analytics or tracking. When the policy or
+  terms change, edit `frontend/src/core/Legal.jsx` and update `TERMS_DATE` in `core/site.js` and `TERMS_VERSION` in `backend/app/accounts.py`.
+- **Accessibility:** keyboard use throughout, a skip link, labeled controls and text contrast of at least 4.5 to 1 for body text.
 - **Security:** Origin checks on top of SameSite cookies, a strict Content-Security-Policy, parameterized queries, and
-  rate limits per account. Usage data with IP addresses is deleted after 90 days.
+  rate limits per account. Usage data is deleted after 90 days and IP addresses within 2 days; the access log and the
+  backups hold no IP addresses.
 - **Delivery:** one Docker container behind Caddy on an ARM server. The deploy key can only run the deploy script, and
   each deploy ends by checking that the site answers. Data is backed up daily.
 

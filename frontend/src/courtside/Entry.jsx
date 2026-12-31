@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import Icon from "../core/Icon.jsx";
 import { LeagueImport } from "../core/HomePage.jsx";
 import { useSignIn } from "../core/Auth.jsx";
+import { Consent } from "../core/Policies.jsx";
 import { Err, Swap } from "../core/motion.jsx";
 import { ShotClock } from "./parts.jsx";
 
@@ -43,9 +44,9 @@ function Sample() {
 }
 
 export function SignIn({ error: initial }) {
-  const { email, setEmail, sent, busy, error, field, submit, demo } = useSignIn(initial);
+  const { email, setEmail, agreed, setAgreed, sent, busy, error, field, submit, demo } = useSignIn(initial);
   return (
-    <div className="sb sb-signin">
+    <main className="sb sb-signin">
       <form onSubmit={submit} data-testid="login">
         <span className="sb-logo"><Icon name="ball" size={20} /><span>NBA Fantasy</span></span>
         <h1>Know which game to lock, before the next one tips</h1>
@@ -54,6 +55,7 @@ export function SignIn({ error: initial }) {
             <p>For Sleeper lock-in leagues. We email you a link, so there is no password.</p>
             <label htmlFor="login-email">Email</label>
             <input ref={field} id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
+            <Consent checked={agreed} onChange={setAgreed} />
             <button type="submit" className="primary" disabled={busy || !email.trim()} data-testid="login-submit"><Swap>{busy ? "Sending…" : "Email me a link"}</Swap></button>
             <button type="button" onClick={demo} disabled={busy} data-testid="login-demo">Try the demo</button>
           </>
@@ -61,6 +63,6 @@ export function SignIn({ error: initial }) {
         <Err as="p" className="sb-bad" field={field}>{error}</Err>
       </form>
       <Sample />
-    </div>
+    </main>
   );
 }

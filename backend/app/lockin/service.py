@@ -782,12 +782,15 @@ WATCH_FILE = "season_watched.json"
 
 def forget_league(store, league_id: str) -> None:
     """Drop a deleted league's watched players from the shared file, and what is left of the lock marks once kept here."""
+    from ..ai import forget_brief
+
     with _file_lock:
         for rel in ("season_locks.json", "season_widget_answers.json", WATCH_FILE):
             if store.exists(rel):
                 data = store.read_json(rel)
                 if data.pop(league_id, None) is not None:
                     store.write_json(rel, data)
+    forget_brief(store, league_id)
 
 
 def read_watch(store, league_id: str) -> list[int]:

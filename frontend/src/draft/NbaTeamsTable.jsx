@@ -28,7 +28,7 @@ export default function NbaTeamsTable({ leagueId, refreshKey, onSelectPlayer }) 
         <tr>
           <th className="num">#</th>
           {COLS.map(([key, label, title, cls]) => (
-            <th key={key} className={`${cls} sortable ${sort.key === key ? "sorted" : ""}`} data-tip={title} onClick={() => onSort(key)}>
+            <th key={key} className={`${cls} sortable ${sort.key === key ? "sorted" : ""}`} data-tip={title} aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined} onClick={() => onSort(key)}>
               {label}<span className="sort-arrow">{sort.key === key ? (sort.dir === "asc" ? "↑" : "↓") : ""}</span>
             </th>
           ))}

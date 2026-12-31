@@ -39,18 +39,25 @@ log = logging.getLogger(__name__)
 API_VERSION = "0.1.0"
 DEFAULT_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://127.0.0.1:3000"]
 # Scripts only from this site (no inline or injected script can run even if some text slipped through unescaped), no
-# framing (clickjacking), no Referer (the sign-in link carries its token in the URL). Images, fonts and stream lookups
-# come from other sites (Sleeper / ESPN / CDNs, Google Fonts), so those stay open to https.
+# framing (clickjacking), no Referer (the sign-in link carries its token in the URL). Images come
+# from other sites (Sleeper / ESPN / NBA CDNs), so those stay open to https.
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                               "font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https:; "
-                               "media-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+                               "font-src 'self' data:; img-src 'self' data: https:; connect-src 'self'; "
+                               "media-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 STATIC_DIR = Path(os.environ.get("STATIC_DIR", config.BACKEND_ROOT.parent / "frontend" / "dist"))
+
+
+class HideAddresses(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            record.args = ("-", *record.args[1:])
+        return True
 
 
 def build_default_state(data_dir=None) -> AppState:
@@ -62,7 +69,7 @@ def build_default_state(data_dir=None) -> AppState:
     return AppState(store, stats, platform)
 
 
-TAB_PATHS = {"home", "today", "league", "news", "waivers", "draft", "research", "admin"}   # frontend core/Shell.jsx PATHS
+TAB_PATHS = {"home", "today", "league", "news", "waivers", "draft", "research", "admin", "privacy", "terms"}   # frontend core/Shell.jsx PATHS
 
 
 class AppFiles(StaticFiles):
@@ -146,6 +153,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
     app.include_router(widget.public, prefix="/api")
     app.include_router(calculations.router, prefix="/api")
     logging.getLogger("uvicorn.access").addFilter(widget.HideLinks())
+    logging.getLogger("uvicorn.access").addFilter(HideAddresses())
 
     @app.get("/api/health")
     def health() -> dict:
