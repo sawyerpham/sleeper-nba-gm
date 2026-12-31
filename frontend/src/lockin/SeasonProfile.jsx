@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { Title } from "../core/Title.jsx";
+import GameStatus from "../core/GameStatus.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import { api, getKeep, peek, qs } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
@@ -9,14 +11,13 @@ import InjuryTag from "../core/InjuryTag.jsx";
 import StatTable from "../core/StatTable.jsx";
 import { hang } from "../core/hang.js";
 import { teamName } from "../core/PlayerSearch.jsx";
-import { Num, Swap } from "../core/motion.jsx";
+import { Num } from "../core/motion.jsx";
 
 
 const f1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
 const f2 = (x) => (x == null ? "—" : Number(x).toFixed(2));
 const mmdd = (d) => d.slice(5).replace("-", "/");
 const longDate = (ms) => fmt(ms, { month: "short", day: "numeric", year: "numeric" }).replace(",", "");
-const quarters = (d) => (d || "").replace(/^(.+) - (\d)(?:st|nd|rd|th)$/, "Q$2 $1").replace(/^(.+) - (\d?OT)$/, "$2 $1").replace(/\b(\d)(?:st|nd|rd|th)\b/g, "Q$1");
 
 /** One team of a game header, as the game popup draws it: logo and abbreviation with a big line under it (record or score). */
 function TeamSide({ abbr, line, cls, right }) {
@@ -59,7 +60,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
               <React.Fragment key={abbr}>
                 {i === 1 && (
                   <div className="gp-status">
-                    <Swap as="span" id={live} className={live ? "gp-live" : ""}>{live ? quarters(g.detail) : "Final"}</Swap>
+                    <GameStatus state={live ? "in" : "post"} detail={g.detail} />
                     <span className="small muted">{fmt(`${g.date}T12:00:00Z`, { weekday: "short", month: "short", day: "numeric" })}</span>
                   </div>
                 )}
@@ -99,7 +100,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
       <div className="sec sp-meta">
         <div className={`sp-grid sp-grid-${sea.owner ? 3 : 2}`}>
           <div className="sp-stat"><span>Owner</span>{sea.owner
-            ? <strong className={`${sea.owner.is_user ? "sp-good" : ""} ${onOpenMatchup ? "clickable" : ""}`} data-testid="owner"
+            ? <strong className={`${sea.owner.is_user ? "sp-yours" : ""} ${onOpenMatchup ? "clickable" : ""}`} data-testid="owner"
               {...(onOpenMatchup && { role: "button", tabIndex: 0, "data-tip": "Show this week's matchup",
                 onClick: () => onOpenMatchup(sea.owner.roster_id, sea.sleeper_id), onKeyDown: (e) => e.key === "Enter" && onOpenMatchup(sea.owner.roster_id, sea.sleeper_id) })}>
               {sea.owner.is_user ? "You" : sea.owner.name}</strong>
@@ -111,7 +112,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
       </div>
       {sea.news.length > 0 && (
         <DragScroll className="sec news-scroll">
-          <div className="bid-label sp-head">Latest news</div>
+          <Title className="sp-head">Latest news</Title>
           {sea.news.map((n, i) => (
             <div key={i} className="news-item small">
               <div className="news-top"><strong>{n.headline}</strong><span className="news-date">{n.published ? fmt(n.published, { month: "short", day: "numeric" }) : ""}</span></div>

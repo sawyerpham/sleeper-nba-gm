@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Title } from "./Title.jsx";
 import { api } from "../api.js";
 import Facts from "./Facts.jsx";
 import { Err } from "./motion.jsx";
@@ -79,7 +80,7 @@ export default function DataPage({ onPoolChanged }) {
 
   return (
     <div>
-      <h2>Update player data</h2>
+      <Title>Update player data</Title>
       <div className="panel">
         <div className="row">
           <label className="inline"><input type="checkbox" checked={sources.nba_api} onChange={(e) => setSources({ ...sources, nba_api: e.target.checked })} /> NBA.com: players, stats and game logs</label>
@@ -107,14 +108,14 @@ export default function DataPage({ onPoolChanged }) {
         )}
       </div>
 
-      <h2>How old the data is</h2>
+      <Title>How old the data is</Title>
       <div className="panel small">
         <Facts rows={[["Players", status?.players ?? 0], ["Season", status?.roster_season], ["Last season's stats", status?.stats_season]]} />
         <div className="bid-label" style={{ margin: "12px 0 6px" }}>Hours since the last update</div>
         <Facts cols={2} rows={[["NBA.com players", caches.nba_player_pool_hours], ["Game logs", caches.game_logs_hours], ["Sleeper players", caches.sleeper_players_hours], ["Matching", caches.reconcile_hours]]} />
       </div>
 
-      <h2>Players matched between NBA.com and Sleeper</h2>
+      <Title>Players matched between NBA.com and Sleeper</Title>
       <div className="panel">
         {!rep && <p className="muted">No update yet.</p>}
         {rep && (

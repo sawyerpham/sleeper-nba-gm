@@ -85,16 +85,20 @@ export function TipLayer() {
       }
       if (!text) return setTip(null);
       const r = el.getBoundingClientRect();
+      if (el.dataset.tipSide) return setTip({ text, side: true, x: r.right + 10, y: r.top + r.height / 2 });
       setTip({ text, x: r.left + r.width / 2, below: r.bottom + 8, above: r.top - 8 });
     };
     const hide = () => setTip(null);
+    const hideSide = () => setTip((t) => (t?.side ? null : t));
     // Phones get no hover tips: a tap would pop one up and leave it stuck over the page.
     if (window.matchMedia("(max-width: 699px), (hover: none)").matches) return undefined;
     document.addEventListener("mouseover", over);
     document.addEventListener("scroll", hide, true);
-    return () => { document.removeEventListener("mouseover", over); document.removeEventListener("scroll", hide, true); };
+    document.addEventListener("click", hideSide);
+    return () => { document.removeEventListener("mouseover", over); document.removeEventListener("click", hideSide); document.removeEventListener("scroll", hide, true); };
   }, []);
   if (!tip) return null;
+  if (tip.side) return <div className="tip side" style={{ left: tip.x, top: tip.y }} role="tooltip">{tip.text}</div>;
   const up = tip.below > window.innerHeight - 160;
   const x = Math.min(Math.max(tip.x, 170), window.innerWidth - 170);
   return <div className={`tip ${up ? "up" : ""}`} style={{ left: x, top: up ? tip.above : tip.below }} role="tooltip">{tip.text}</div>;

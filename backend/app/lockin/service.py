@@ -425,7 +425,7 @@ def season_schedule(fetch: Fetch, year: str) -> list[dict]:
         if e and g.get("status") != "complete" and e["opp"] == g["away"]["team"] and e["state"] in ("in", "post"):
             home, away = int(_num(e["score"])), int(_num(e["opp_score"]))
             if home + away:
-                g = {**g, "status": "complete" if e["state"] == "post" else "in_game",
+                g = {**g, "status": "complete" if e["state"] == "post" else "in_game", "detail": e.get("detail", ""),
                      "home": {**g["home"], "points": home}, "away": {**g["away"], "points": away}}
         out.append(g)
     return out
@@ -884,24 +884,18 @@ def _team_tag(team: dict) -> dict:
     return {k: team.get(k) for k in ("roster_id", "name", "user", "avatar", "wins", "losses", "ties", "last", "rank")}
 
 
-def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict | None, judge=None) -> dict:
-    """The best lineup at every moment from now to the end of the week, for the timeline slider. The lineup changes
-    only at check-ins, CHECK_LEAD_MIN before a tip where someone moves in, so you open Sleeper as few times as
-    possible: at that check every swap available then happens at once (later players too, e.g. the 9:30 game
-    moves in at the 8:45 check for the 9:00 games). A game counts as in progress for GAME_MINUTES after its tip,
-    so a player still playing is never swapped out. Each check plans the games still to come (plan_today for the
-    next game's day) from the previous lineup, so the moves chain; locked players never move. `judge`: plan_today's."""
+CHECK_INS_SHOWN = 3
+
+
+def next_check_ins(players, counts: dict[str, int], view: dict, today_seats: dict | None, judge=None) -> list[str]:
+    """The next moments to open Sleeper, CHECK_INS_SHOWN at most (none: nothing left to change this week): CHECK_LEAD_MIN
+    before each tip where someone moves into the lineup. Each tip's lineup is planned (plan_today for the next game's day) from the one
+    before it; a game counts as in progress for GAME_MINUTES after its tip, so a player still playing is never swapped
+    out, and locked players never move. `judge`: plan_today's."""
     from .weekplan import CHECK_LEAD_MIN, plan_today
 
-    tz = ZoneInfo(view.get("tz") or "America/Chicago")
-    first = date.fromisoformat(view["dates"][0])
-    monday = first - timedelta(days=first.weekday())
-    # A zone ahead of Eastern keeps the NBA's week: its own midnights would cut off Sunday night's games.
-    start = max(datetime.combine(monday, datetime.min.time(), z) for z in (tz, ET))
-    tz = start.tzinfo
-    end = start + timedelta(days=7)
     if not view.get("day") or not view["dates"]:
-        return {"start": start.isoformat(), "end": end.isoformat(), "segments": []}
+        return []
 
     def at(iso: str) -> datetime:
         """Parse an ISO timestamp."""
@@ -919,9 +913,10 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
         return g.date if g else None
     saved = {id(g): (g.started, g.live) for p in players for g in p.games}
     slots = {p.sid: p.slot for p in players}
+    now = at(view["now"]) if view.get("now") else None
     seats = today_seats if today_seats is not None else plan_today(players, counts, next_day() or view["day"], view.get("now")).seats
-    segments = [{"date": view["day"], "seats": seats}]
     lead, length = timedelta(minutes=CHECK_LEAD_MIN), timedelta(minutes=GAME_MINUTES)
+    found: list[str] = []
     for t in tips:
         check = t - lead
         for p in players:
@@ -936,15 +931,16 @@ def week_timeline(players, counts: dict[str, int], view: dict, today_seats: dict
         nxt = plan_today(players, counts, d, check.isoformat(), judge).seats
         tipping = {p.sid for p in active for g in p.games if g.tip and at(g.tip) == t}
         if (starters(nxt) - starters(seats)) & tipping:
-            segments[-1]["to"] = check.astimezone(tz).isoformat()
+            if now is None or check > now:
+                found.append(check.isoformat())
+                if len(found) == CHECK_INS_SHOWN:
+                    break
             seats = nxt
-            segments.append({"date": d, "seats": seats})
     for p in players:
         p.slot = slots[p.sid]
         for g in p.games:
             g.started, g.live = saved[id(g)]
-    segments[-1]["to"] = end.isoformat()
-    return {"start": start.isoformat(), "end": end.isoformat(), "segments": segments}
+    return found
 
 
 def _sleeper_points(side: dict) -> float:
@@ -1052,11 +1048,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, fetch: Fetch | 
                 reminders.append({"kind": "lock", "sid": q.sid, "game_date": done, "name": q.name, "slot": q.seat, "by": nxt.tip,
                                   "alarm": _minus_minutes(nxt.tip, LOCK_REMINDER_MIN), "decision": "LOCK",
                                   "x": round(q.x, 1), "wait": round(wait, 1), "win_lock": q.win_lock, "win_wait": q.win_wait})
-    timeline = week_timeline(players, counts, view, t.seats if t else None, judge) if view["dates"] else None
-    if opp:
-        ot = plan_today(oplayers, counts, today, view.get("now")) if today in view["dates"] else None
-        opp["today"] = {"date": today, "seats": ot.seats} if ot else None
-        opp["timeline"] = week_timeline(oplayers, counts, view, ot.seats if ot else None) if view["dates"] else None
+    check_ins = next_check_ins(players, counts, view, t.seats if t else None, judge)
     out_now = ("out_short_term", "out_long_term")
     active = [q for q in players if q.slot != "IR"]
     def tag(q) -> str | None:
@@ -1110,7 +1102,7 @@ def team_plan(session, view: dict, roster_id: int | None = None, fetch: Fetch | 
             "today": {"date": today, "seats": t.seats, "moves": t.moves, "watch": worded(reminders + t.watch),
                       "odds": lineup_odds(players, counts, today)} if t else
                      ({"date": today, "seats": {}, "moves": [], "watch": worded(reminders)} if reminders else None),
-            "roster": roster_state, "timeline": timeline,
+            "roster": roster_state, "check_ins": check_ins,
             "opponent": opp}
 
 
@@ -1243,7 +1235,7 @@ def team_schedule(schedule: list[dict], abbr: str) -> list[dict]:
         us, them = g[side].get("points"), other.get("points")
         over = g.get("status") == "complete" and us is not None and them is not None
         out.append({"date": g["date"], "home": side == "home", "opp": other["team"], "status": g.get("status"),
-                    "pts": us, "opp_pts": them, "result": ("W" if us > them else "L") if over else None})
+                    "pts": us, "opp_pts": them, "result": ("W" if us > them else "L") if over else None, "detail": g.get("detail", "")})
     return out
 
 

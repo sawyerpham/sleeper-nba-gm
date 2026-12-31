@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import notify
-from app.accounts import NEW_UI, Accounts, RateLimited
+from app.accounts import UI_DEFAULTS, Accounts, RateLimited
+from app.auth import get_ui
 from app.core.services.app_state import AppState
 from app.main import create_app
 from nba_fantasy_shared.models.league import LeagueSettings
@@ -318,7 +319,7 @@ def test_owner_promotes_and_demotes_and_nobody_else_can(app):
     assert owner.put("/api/admin/users/999/role", json={"role": "admin"}).status_code == 404
     assert owner.put(f"/api/admin/users/{fan_id}/role", json={"role": "admin"}).json()["role"] == "admin"
     assert fan.get("/api/auth/me").json() == {"id": fan_id, "email": "fan@test.local", "admin": True, "telegram": True, "kind": "admin",
-                                                 "ui": NEW_UI, "demo": False}
+                                                 "ui": UI_DEFAULTS, "demo": False}
     assert fan.get("/api/admin/stats").json()["admins"] == 2
     assert fan.put(f"/api/admin/users/{owner_id}/role", json={"role": "user"}).status_code == 400   # admins can't demote the owner
     state.accounts.consume_link(state.accounts.link_token(fan_id), 9, "Fan")
@@ -444,14 +445,21 @@ def test_a_user_deletes_their_account_and_its_data(app):
 
 
 def test_display_settings_are_saved_on_the_account(app):
-    """/auth/ui keeps the Appearance checkboxes on the account: a new account starts with timeline, table view and
-    nicknames on and swap arrows off; a PUT sticks and comes back with /auth/me."""
+    """/auth/ui keeps the Appearance checkboxes on the account: a new account starts with nicknames
+    on; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    assert c.get("/api/auth/me").json()["ui"] == {"swap_arrows": False, "nicknames": True, "timeline": True, "table_view": True, "x_theme": False, "timezone": ""}
-    assert c.put("/api/auth/ui", json={"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True, "timezone": "Asia/Manila"}).json() == {"swap_arrows": True, "nicknames": True, "timeline": True, "table_view": False, "x_theme": True, "timezone": "Asia/Manila"}
-    assert c.get("/api/auth/me").json()["ui"]["swap_arrows"] is True
+    assert c.get("/api/auth/me").json()["ui"] == {"nicknames": True, "theme": "default", "gradient": True, "side_collapsed": False, "timezone": ""}
+    assert c.put("/api/auth/ui", json={"nicknames": True, "theme": "navy", "gradient": False, "side_collapsed": True, "timezone": "Asia/Manila"}).json() == {"nicknames": True, "theme": "navy", "gradient": False, "side_collapsed": True, "timezone": "Asia/Manila"}
+    assert c.get("/api/auth/me").json()["ui"]["theme"] == "navy"
     assert c.put("/api/auth/ui", json={"timezone": "Mars/Olympus"}).status_code == 422
+    assert c.put("/api/auth/ui", json={"theme": "plaid"}).status_code == 422
+
+
+def test_an_account_saved_with_the_old_x_setting_keeps_the_x_theme():
+    assert get_ui({"ui": '{"x_theme": true}'})["theme"] == "x"
+    assert get_ui({"ui": '{"x_theme": false}'})["theme"] == "default"
+    assert "x_theme" not in get_ui({"ui": '{"x_theme": true}'})
 
 
 def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):

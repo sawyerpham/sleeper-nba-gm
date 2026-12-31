@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Title } from "./Title.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import { Err, Swap } from "./motion.jsx";
@@ -74,9 +75,9 @@ export default function NotifyPage() {
   };
   return (
     <div className="panel" data-testid="notify-settings">
-      <h3>Telegram</h3>
+      <Title>Telegram</Title>
       <p><TelegramLink st={st} reload={reload} /></p>
-      <h3>What to send</h3>
+      <Title>What to send</Title>
       {st?.prefs ? (
         <div className="notify-kinds">
           {KINDS.map(([k, label, before, lead, after]) => (

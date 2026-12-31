@@ -269,25 +269,24 @@ def test_free_agents_whose_minutes_and_points_grew_are_on_the_rise(fixture_world
     assert [sid for sid, _ in got["weakest"]] == ["owned"]
 
 
-def test_timeline_hands_the_slot_to_a_later_player_at_his_check_in():
-    """Timeline hands the slot to a later player at his check in."""
-    from app.lockin.service import week_timeline
+def test_a_check_in_is_before_the_tip_of_the_player_moving_in():
+    """The check-in is 15 minutes before the later player's tip, gone once it has passed, and the players are left as they were."""
+    from app.lockin.service import next_check_ins
     from app.lockin.weekplan import Game, PlanPlayer, plan_week
 
     shai = PlanPlayer(sid="s", name="s", eligibility=["PG"], slot="PG", games=[Game("2026-10-20", 15, tip="2026-10-21T01:30:00Z")])
     reav = PlanPlayer(sid="r", name="r", eligibility=["PG"], slot="BN", games=[Game("2026-10-21", 12, tip="2026-10-22T02:00:00Z")])
     plan_week([shai, reav], {"PG": 1})
     view = {"tz": "America/Chicago", "dates": ["2026-10-20", "2026-10-21"], "day": "2026-10-20"}
-    segs = week_timeline([shai, reav], {"PG": 1}, view, None)["segments"]
-    assert [(x["seats"]["PG"], x["to"][:16]) for x in segs] == [
-        (["s"], "2026-10-21T20:45"),
-        (["r"], "2026-10-26T00:00")]
+    assert next_check_ins([shai, reav], {"PG": 1}, view, None) == ["2026-10-22T01:45:00+00:00"]
+    assert next_check_ins([shai, reav], {"PG": 1}, {**view, "now": "2026-10-22T01:50:00Z"}, None) == []
+    assert next_check_ins([shai, reav], {"PG": 1}, {**view, "day": None}, None) == []
     assert shai.slot == "PG" and not shai.games[0].started
 
 
-def test_timeline_does_a_nights_swaps_at_one_check_in_and_never_moves_a_player_mid_game():
-    """Timeline does a nights swaps at one check in and never moves a player mid game."""
-    from app.lockin.service import week_timeline
+def test_check_ins_wait_for_the_first_tip_where_a_slot_is_free():
+    """With every starter still to play or mid-game, the check-in is before the first bench player who gets a slot."""
+    from app.lockin.service import next_check_ins
     from app.lockin.weekplan import Game, PlanPlayer, plan_week
 
     def guy(sid, slot, tip):
@@ -298,10 +297,34 @@ def test_timeline_does_a_nights_swaps_at_one_check_in_and_never_moves_a_player_m
     ps = [six, six30, seven, nine, nine30]
     plan_week(ps, {"C": 3})
     view = {"tz": "America/Chicago", "dates": ["2026-10-21"], "day": "2026-10-21"}
-    segs = week_timeline(ps, {"C": 3}, view, None)["segments"]
-    assert [(sorted(x["seats"]["C"]), x["to"][:16]) for x in segs] == [
-        (["6:00", "6:30", "7:00"], "2026-10-21T20:45"),
-        (["7:00", "9:00", "9:30"], "2026-10-26T00:00")]
+    assert next_check_ins(ps, {"C": 3}, view, None) == ["2026-10-22T01:45:00+00:00"]
+
+
+def test_only_the_next_three_check_ins_are_given():
+    """One slot and a new player every night: a check-in a night, in order, three at most."""
+    from app.lockin.service import next_check_ins
+    from app.lockin.weekplan import Game, PlanPlayer, plan_week
+
+    ps = [PlanPlayer(sid=str(d), name=str(d), eligibility=["C"], slot="BN" if d > 20 else "C",
+                     games=[Game(f"2026-10-{d}", 20, tip=f"2026-10-{d + 1}T00:00:00Z")]) for d in range(20, 25)]
+    plan_week(ps, {"C": 1})
+    view = {"tz": "America/Chicago", "dates": [f"2026-10-{d}" for d in range(20, 25)], "day": "2026-10-20"}
+    assert next_check_ins(ps, {"C": 1}, view, None) == [f"2026-10-{d}T23:45:00+00:00" for d in (21, 22, 23)]
+
+
+def test_a_kept_plan_is_redone_once_its_check_in_passes():
+    """cached_plan answers from memory until the plan's next check-in, then works it out again."""
+    from app.lockin.api import cached_plan
+
+    made = []
+    def ask(who: str, due: list[str]) -> None:
+        """Ask twice for a plan whose next check-in is `due`."""
+        for _ in range(2):
+            cached_plan((who, None), {"week": 1}, lambda: made.append(who) or {"check_ins": due})
+    ask("none", [])
+    ask("ahead", ["2999-01-01T00:00:00+00:00"])
+    ask("passed", ["2020-01-01T00:00:00+00:00"])
+    assert made == ["none", "ahead", "passed", "passed"]
 
 
 def test_lead_stats_points_first_then_what_is_worth_fantasy_points(fixture_world):
@@ -484,11 +507,11 @@ def test_a_final_counts_at_once_and_a_live_game_shows_its_score(monkeypatch):
     side = lambda opp, state, us, them: {"opp": opp, "state": state, "score": us, "opp_score": them}
     monkeypatch.setattr(service, "today_ct", lambda *_: date(2026, 12, 14))
     monkeypatch.setattr(service, "espn_day_safe", lambda fetch, day, today: {
-        "DEN": side("LAL", "in", "61", "58"), "MEM": side("UTA", "post", "110", "120"), "BOS": side("NYK", "post", "0", "0")})
+        "DEN": {**side("LAL", "in", "61", "58"), "detail": "3:22 - 2nd"}, "MEM": side("UTA", "post", "110", "120"), "BOS": side("NYK", "post", "0", "0")})
     got = service.season_schedule(lambda url, ttl: sched, "2026")
     assert [g["status"] for g in got] == ["in_game", "complete", "pre_game", "pre_game"]
     den, mem = service.team_schedule(got, "DEN")[0], service.team_schedule(got, "MEM")[0]
-    assert (den["pts"], den["opp_pts"], den["result"]) == (61, 58, None) and (mem["pts"], mem["result"]) == (110, "L")
+    assert (den["pts"], den["opp_pts"], den["result"]) == (61, 58, None) and den["detail"] == "3:22 - 2nd" and (mem["pts"], mem["result"]) == (110, "L")
     assert sched[0]["status"] == "pre_game"   # the cached answer is never changed
 
 
@@ -812,9 +835,9 @@ def test_each_team_gets_its_side_of_the_point_spread():
     assert day({}) == day({"odds": [None]}) == day({"odds": [{"details": "x"}]}) == (None, None)
 
 
-def test_a_zone_ahead_of_eastern_keeps_the_nba_day_and_week(monkeypatch):
-    """At 10 AM Thursday in Manila, Wednesday's games are on: today is still Wednesday, and the timeline's week runs on
-    Eastern midnights. West of Eastern the zone's own date and midnights count."""
+def test_a_zone_ahead_of_eastern_keeps_the_nba_day(monkeypatch):
+    """At 10 AM Thursday in Manila, Wednesday's games are on: today is still Wednesday. West of Eastern the
+    zone's own date counts."""
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
 
@@ -828,9 +851,6 @@ def test_a_zone_ahead_of_eastern_keeps_the_nba_day_and_week(monkeypatch):
             return datetime(2026, 12, 24, 2, 0, tzinfo=timezone.utc).astimezone(tz)
     monkeypatch.setattr(service, "datetime", Clock)
     assert service.today_ct(ZoneInfo("Asia/Manila")) == service.today_ct(ZoneInfo("America/Los_Angeles")) == date(2026, 12, 23)
-    week = lambda tz: service.week_timeline([], {}, {"tz": tz, "dates": ["2026-12-21"], "day": None}, None)["start"]
-    assert week("Asia/Manila") == "2026-12-21T00:00:00-05:00"
-    assert week("America/Los_Angeles") == "2026-12-21T00:00:00-08:00"
 
 
 def _lock_world(fixture_world):

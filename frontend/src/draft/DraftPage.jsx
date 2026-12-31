@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Title } from "../core/Title.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import { posClass } from "../core/Pos.jsx";
 import { api, qs } from "../api.js";
@@ -339,7 +340,7 @@ export default function DraftPage({ leagueId, leagueName }) {
           )}
 
           <div className="toolbar">
-            <h3>Rankings</h3>
+            <Title>Rankings</Title>
             <span className="chips">
               <button className={`small chip ${view2 === "players" ? "on" : ""}`} onClick={() => setView2("players")} data-testid="rank-view-players">Players</button>
               <button className={`small chip ${view2 === "teams" ? "on" : ""}`} onClick={() => setView2("teams")} data-testid="rank-view-teams">Managers</button>
@@ -382,7 +383,7 @@ export default function DraftPage({ leagueId, leagueName }) {
 
       <section className="room" id="room">
         <div className="room-title">
-          <h2 style={{ margin: 0 }}>The room</h2>
+          <Title style={{ margin: 0 }}>The room</Title>
           <span className="small muted">every manager's money, cap, roster and habits. Click a player for his profile</span>
           <span className="spacer" />
           <button className="small ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>↑ Draft</button>

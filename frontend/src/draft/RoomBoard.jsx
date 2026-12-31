@@ -33,7 +33,7 @@ export default function RoomBoard({ leagueId, rosterSlots, refreshKey, onEditPic
             data-testid={`manager-card-${m.manager_id}`}>
             <div className="room-head">
               <strong>{m.name}</strong>
-              {m.is_user && <span className="badge info">YOU</span>}
+              {m.is_user && <span className="badge you">YOU</span>}
               {m.is_next_nominator && <span className="badge">nominating</span>}
               {t.style === "star chaser" && <span className="badge warn" data-testid={`tendency-${m.manager_id}`}>star chaser</span>}
               {t.style === "spreads money" && <span className="badge">spreads money</span>}

@@ -1,4 +1,5 @@
 import { fmt } from "../lockin/tz.js";
+import { Title } from "./Title.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Err, Swap } from "./motion.jsx";
@@ -39,7 +40,7 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
   return (
     <div className="panel" data-testid="sleeper-sync">
       <div className="row">
-        <h3 style={{ margin: 0 }}>Sleeper</h3>
+        <Title style={{ margin: 0 }}>Sleeper</Title>
         <span className="spacer" />
         <button ref={button} className="primary" onClick={sync} disabled={busy} data-testid="sleeper-sync-button"
           title="Get the latest managers, rules, keepers and projections">
@@ -57,7 +58,7 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
           </ul>
         </div>
       )}
-      <h3>League activity</h3>
+      <Title>League activity</Title>
       {!log.length && <p className="muted small">No moves yet.</p>}
       <div className="activity" data-testid="league-activity">
         {shown.map((e) => (

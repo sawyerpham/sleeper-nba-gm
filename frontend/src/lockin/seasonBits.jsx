@@ -1,7 +1,7 @@
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
-import { GamePanel, TeamPanel, bestLineup, shortQuarter, untilText } from "./SeasonPage.jsx";
+import { GamePanel, TeamPanel, bestLineup, untilText } from "./SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { timeOf } from "./tz.js";
 import { swapText } from "./swaps.js";
@@ -48,33 +48,30 @@ export function SeasonTools({ s, leagueId }) {
 
 export const nowOf = (data) => (data.now ? Date.parse(data.now) : Date.now());
 
-/** The next time to open Sleeper (ms; null: none): the timeline's next lineup change or the next timed call, whichever comes first. */
-export function nextCheckIn(data, plan) {
+export function nextCheckIns(data, plan) {
   const nowMs = nowOf(data);
-  const times = [...(plan.timeline?.segments || []).slice(0, -1).map((x) => x.to), ...callsOf(data, plan).map((c) => c.when)].map((t) => Date.parse(t)).filter((ms) => ms > nowMs);
-  return times.length ? Math.min(...times) : null;
+  const times = [...(plan.check_ins || []), ...callsOf(data, plan).map((c) => c.when)].map((t) => Date.parse(t)).filter((ms) => ms > nowMs);
+  return [...new Set(times)].sort((a, b) => a - b).slice(0, 3);
 }
 
-export function gamesOn(data, date, rid) {
-  const mine = new Set(data.teams.find((t) => (rid != null ? t.roster_id === rid : t.is_user))?.players || []);
+export function gamesOn(data, date) {
   const out = new Map();
   for (const [sid, p] of Object.entries(data.players)) for (const g of p.games || []) {
     if (g.date !== date || !g.event || !p.team) continue;
     const e = out.get(g.event) || {
-      event: g.event, state: g.state, detail: g.detail, tip: g.tip, mine: 0, sel: { game: g, team: p.team, sid, name: p.name },
+      event: g.event, state: g.state, detail: g.detail, tip: g.tip, sel: { game: g, team: p.team, sid, name: p.name },
       favorite: !g.spread ? null : g.spread < 0 ? p.team : g.opp, spread: g.spread ? -Math.abs(g.spread) : null,
       ...(g.home ? { home: p.team, away: g.opp, homeScore: g.score, awayScore: g.opp_score, homeRecord: g.record, awayRecord: g.opp_record } : { away: p.team, home: g.opp, awayScore: g.score, homeScore: g.opp_score, awayRecord: g.record, homeRecord: g.opp_record }),
     };
-    if (mine.has(sid)) { e.mine += 1; (e.mineSids ||= []).push(sid); }
     out.set(g.event, e);
   }
   const rank = { in: 0, pre: 1, post: 2 };
   return [...out.values()].sort((a, b) => (rank[a.state] ?? 1) - (rank[b.state] ?? 1) || Date.parse(a.tip) - Date.parse(b.tip));
 }
 
-export function slate(data, rid) {
-  const date = slateDate(data.dates, data.today, (d) => gamesOn(data, d, rid));
-  return date ? { date, list: gamesOn(data, date, rid) } : { date: data.today, list: [] };
+export function slate(data) {
+  const date = slateDate(data.dates, data.today, (d) => gamesOn(data, d));
+  return date ? { date, list: gamesOn(data, date) } : { date: data.today, list: [] };
 }
 
 export function callsOf(data, plan) {
@@ -82,7 +79,7 @@ export function callsOf(data, plan) {
   const games = Object.fromEntries(Object.entries(data.players).map(([sid, p]) => [sid, p.games]));
   const name = (sid) => data.players[sid]?.name || sid;
   // A SWAP call the lineup already makes is one line, due now, with its win chances: the plain "Swap A for B" is dropped.
-  const { pairs, rows } = bestLineup(plan, nowMs, data.roster_positions, false, games);
+  const { pairs, rows } = bestLineup(plan, nowMs, data.roster_positions, games);
   const made = (w) => w.kind === "swap" && w.decision === "SWAP" && pairs.some((p) => p.in === w.backup_sid || p.out === w.backup_sid);
   const same = (p, w) => made(w) && [w.sid, w.backup_sid].every((x) => x === p.in || x === p.out);
   const swaps = pairs.filter((p) => !(plan.today?.watch || []).some((w) => same(p, w))).map((p) => ({
@@ -99,7 +96,7 @@ export function callsOf(data, plan) {
   };
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
-      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: due(w), clock: clock(w) ? shortQuarter(clock(w).detail) : undefined, until: until(w), sid: w.sid, sid2: w.backup_sid,
+      key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: due(w), game: clock(w) || undefined, until: until(w), sid: w.sid, sid2: w.backup_sid,
       tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
     }));
   const r = plan.roster;

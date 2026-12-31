@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Title, SubLabel } from "./Title.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { PosList, PosTag, posClass, tierHue } from "./Pos.jsx";
 import { api, getKeep, peek, qs } from "../api.js";
@@ -200,7 +201,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
 
       {!season && rec && (
         <div className="sec" data-testid="recommendation">
-          <h3>Bid guide <span className="badge info">for {userName || "you"}</span>{onBlock && <span className="badge">on the block</span>}</h3>
+          <Title>Bid guide <span className="badge info">for {userName || "you"}</span>{onBlock && <span className="badge">on the block</span>}</Title>
           <div className="bid-grid">
             <div className="bid-cell primary">
               <div className="bid-label"><Term k="worth" /></div>
@@ -237,7 +238,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
 
       {teamCard}
 
-      <h3>Fantasy points</h3>
+      <Title>Fantasy points</Title>
       {row && (
         <div className="small sec" data-testid="fp-this-season">
           This season: <strong>{row.avg_fpts.toFixed(1)} <Term k="fpg">FP/G</Term></strong>{" "}
@@ -327,11 +328,11 @@ export function TeamRanks({ r }) {
 /** The Team card's Roster status: this NBA team's Questionable and Out players, from the team endpoint's `injuries`. */
 export function RosterStatus({ injuries, onOpenPid }) {
   return (
-    <div className="sec" data-testid="team-injuries"><div className="bid-label sp-head">Roster status</div>{[["q", "help", "Questionable"], ["out", "minuscircle", "Out"]].map(([g, icon, title]) => {
+    <div className="sec" data-testid="team-injuries"><Title className="sp-head">Roster status</Title>{[["q", "help", "Questionable"], ["out", "minuscircle", "Out"]].map(([g, icon, title]) => {
       const list = injuries.filter((h) => h.group === g);
       return (
         <section key={g} className={`tp-inj health-box-${g}`}>
-          <h4 className={`health-${g}`}><Icon name={icon} /> {title}</h4>
+          <SubLabel className={`health-${g}`}><Icon name={icon} /> {title}</SubLabel>
           {list.map((h) => (
             <div key={h.sid} className={`tp-inj-row ${h.player_id ? "clickable" : ""}`} onClick={() => h.player_id && onOpenPid?.(h.player_id)}>
               <Headshot sleeperId={h.sid} name={h.name} size={28} />

@@ -20,8 +20,7 @@ export default {
   red: ["#ff3b30", "#ff453a"], // The app's red: the live dot, and the red tints and text below
   green: ["#34c759", "#30d158"], // The app's green: the green tints and text below
   yellow: ["#ff9500", "#ffd60a"], // The app's yellow (orange in light mode, where yellow can't be read): the "maybe" tints below
-  orange: ["#ff9500", "#ff9f0a"], // The League tab's square
-  purple: ["#af52de", "#bf5af2"], // The Research and Draft tabs' square, and the lock-in card in the draft room
+  purple: ["#af52de", "#bf5af2"], // The lock-in card in the draft room
 
   // ---------- Page, boxes and lines ----------
   page: ["#f2f2f7", use("black")], // Behind everything; also the phone browser's own bar
@@ -37,8 +36,8 @@ export default {
   selected: [fade("primary", 12), fade("primary", 22)], // The selected table row
   progress: [fade("#787880", 20), fade("white", 16)], // The empty part of a progress bar
 
-  // ---------- X theme ----------
-  "x-grey": "#0f0f0f", // The light corner of every box, which fades to black like X's cards; the rest of the theme uses the dark colors here
+  // ---------- Lineup ----------
+  lineup: use("panel"),
 
   // ---------- Text ----------
   text: ["#1d1d1f", "#f5f5f7"], // Normal text
@@ -50,14 +49,23 @@ export default {
   danger: ["#d60b00", use("red")], // Solid red: a bad number, OUT, an error message, a field that failed
   q: ["#9e5c00", use("yellow")], // Solid yellow: questionable or game-time decision, a close call
   live: use("red"), // The dot beside a game being played, and the draft room's recording dot
+  "game-live": use("text"),
+  "game-final": use("muted"),
+  "game-upcoming": use("muted"),
   good: [fade("green", 16), fade("green", 18)], // Background of a green tag
   "good-t": ["#1d7a34", "#5ee27f"], // Text of a green tag
   even: fade("yellow", 16), // Background of a yellow tag
   "even-t": ["#a05a00", use("yellow")], // Text of a yellow tag
   bad: [fade("red", 14), fade("red", 18)], // Background of a red tag (OUT), and of injury news
   "bad-t": ["#c2130a", "#ff8680"], // Text of a red tag
-  "primary-soft": [fade("primary", 12), fade("primary", 20)], // Background of a blue tag, and of the row or game that is yours or today's
-  "info-t": ["#0062cc", "#66b2ff"], // Text of a blue tag, prices, your own username
+  "primary-soft": [fade("primary", 12), fade("primary", 20)], // Background of a blue tag, and of today's row or game
+  "info-t": ["#0062cc", "#66b2ff"], // Text of a blue tag, prices
+
+  // ---------- Yours: the second color ----------
+  you: use("primary"),
+  "you-t": use("info-t"),
+  "you-soft": use("primary-soft"),
+  "you-row": use("selected"),
 
   // ---------- Tags and badges ----------
   badge: [fade("#787880", 14), fade("white", 12)], // Background of a plain tag: team codes (SAS), roles (#2 option)
@@ -102,17 +110,6 @@ export default {
   "box-down": "#ff645c", // A game below his average
   "box-text": "#111111", // The number in those boxes
 
-  // ---------- Sidebar icons ----------
-  "logo-top": "#ff871f", // Basketball button: the light end of its orange
-  "logo-bottom": "#e06900", // Basketball button: the dark end, and its shadow
-  "nav-today": use("primary"), // Today
-  "nav-league": use("orange"), // League
-  "nav-news": use("red"), // News
-  "nav-waivers": use("green"), // Waivers
-  "nav-research": use("purple"), // Research, and Draft before the draft is done
-  "nav-admin": "#5856d6", // Admin
-  "nav-settings": "#8e8e93", // Settings
-
   // ---------- Admin page: account types, in the Accounts ring and the Users table ----------
   "role-user": use("primary"), // User
   "role-premium": "#12a594", // Premium
@@ -135,4 +132,89 @@ export default {
   "map-bg": fade("black", 55), // The darkening behind the map
   "map-line": use("white"), // Borders, city dots and the flying line; other countries and states are the same color, fainter
   "map-disc": use("black"), // Inside of a team's circle
+};
+
+const light = (at, size, color, strength) => ({ at, size, color, strength });
+
+const second = (you, youText) => ({
+  you, "you-t": youText,
+  "you-soft": [fade("you", 12), fade("you", 20)],
+  "you-row": [fade("you", 12), fade("you", 22)],
+  "user-card": [fade("you", 7), fade("you", 8)],
+  "user-b": [fade("you", 45), fade("you", 40)],
+});
+
+const palette = (name, { page, box, tile, text, muted, accent, onAccent, accentText = accent, you, youText, lights, ...extra }) => ({
+  name,
+  lights,
+  colors: {
+    primary: accent, "on-primary": onAccent, "info-t": accentText,
+    ...second(you, youText),
+    page, "panel-solid": box, "panel-2": tile, text, muted,
+    header: [fade("page", 72), fade("panel-solid", 75)],
+    border: [fade("text", 14), fade("text", 12)],
+    "border-inner": [fade("text", 8), fade("text", 7)],
+    "input-bg": fade("text", 10),
+    "input-border": [fade("text", 18), fade("text", 14)],
+    hover: fade("text", 8),
+    progress: fade("text", 16),
+    badge: fade("text", 12),
+    "badge-text": use("text"),
+    "conf-east": [fade("#007aff", 12), fade("#0a84ff", 20)],
+    "conf-east-t": ["#0062cc", "#66b2ff"],
+    ...extra,
+  },
+});
+
+export const palettes = {
+  default: {
+    name: "Apple Blue",
+    colors: second(["#8944d6", "#b78cff"], ["#7a35c8", "#c7a6ff"]),
+    lights: [light("8% 0%", "60vw 50svh", "primary", [15, 21]), light("100% 100%", "55vw 55svh", "you", [13, 19])],
+  },
+  violet: palette("Violet Night", {
+    page: ["#f6f4fb", "#0d0a14"], box: ["#ffffff", "#16121f"], tile: ["#ebe7f5", "#211b2e"],
+    text: ["#1c1729", "#f1eef8"], muted: ["#5f5872", "#a49cb8"],
+    accent: ["#6a3fd1", "#a88bfa"], onAccent: ["#ffffff", "#150c2b"], accentText: ["#5c33bd", "#bda6ff"],
+    you: ["#087e8f", "#3fcbe0"], youText: ["#066878", "#76dcec"],
+    lights: [light("92% 0%", "60vw 60svh", "primary", [17, 24]), light("22% 100%", "55vw 45svh", "you", [12, 14])],
+  }),
+  navy: palette("Arena Navy", {
+    page: ["#f2f5fa", "#0a1222"], box: ["#ffffff", "#111c33"], tile: ["#e3e9f3", "#1a2946"],
+    text: ["#0f1b33", "#e8eefb"], muted: ["#50607d", "#9dadc9"],
+    accent: ["#1f4fbf", "#7aa7ff"], onAccent: ["#ffffff", "#081530"], accentText: ["#1a45a8", "#94b8ff"],
+    you: ["#c2347f", "#ff8ac4"], youText: ["#a8276c", "#ffa6d2"],
+    lights: [light("20% -6%", "38vw 85svh", "primary", [15, 20]), light("80% -6%", "38vw 85svh", "you", [11, 14])],
+  }),
+  lagoon: palette("Deep Lagoon", {
+    page: ["#f1f7f8", "#081417"], box: ["#ffffff", "#0f1f24"], tile: ["#e0ecef", "#182d34"],
+    text: ["#10242a", "#e6f3f6"], muted: ["#4d656d", "#93adb5"],
+    accent: ["#0b6e88", "#4cc3e0"], onAccent: ["#ffffff", "#04222a"], accentText: ["#0a6179", "#74d3ea"],
+    you: ["#7446d8", "#ae90ff"], youText: ["#6335c4", "#c2abff"],
+    lights: [light("55% -10%", "85vw 50svh", "primary", [16, 20]), light("0% 100%", "50vw 50svh", "you", [12, 15])],
+  }),
+  boxscore: palette("Box Score", {
+    page: ["#f5f5f4", "#0f0f0f"], box: ["#ffffff", "#191919"], tile: ["#e9e9e7", "#252525"],
+    text: ["#141414", "#f4f4f2"], muted: ["#5c5c59", "#a3a3a0"],
+    accent: ["#141414", "#f4f4f2"], onAccent: ["#ffffff", "#141414"],
+    you: ["#1763d6", "#5aa5ff"], youText: ["#1256bd", "#85bcff"],
+    lights: [light("50% -12%", "70vw 60svh", ["white", "primary"], [100, 9]), light("100% 100%", "50vw 50svh", "you", [9, 12])],
+  }),
+  hardwood: palette("Hardwood", {
+    page: ["#f7f1e9", "#15100c"], box: ["#fffdfa", "#1f1813"], tile: ["#f1e7db", "#2c221b"],
+    text: ["#261b14", "#f6ede3"], muted: ["#6b5a4b", "#b5a292"],
+    accent: ["#9a4a00", "#f28a4a"], onAccent: ["#ffffff", "#2a1203"], accentText: ["#8c4300", "#f7a673"],
+    you: ["#1f62b8", "#6cb0ff"], youText: ["#1a559f", "#94c5ff"],
+    yellow: ["#d9a400", "#ffd60a"], q: ["#705700", use("yellow")], "even-t": ["#705700", use("yellow")],
+    lights: [light("50% 108%", "85vw 55svh", "#f08a24", [20, 20]), light("88% -4%", "45vw 45svh", "you", [11, 14])],
+  }),
+  x: {
+    name: "X", dark: true, lights: [],
+    colors: {
+      primary: "#1d9bf0", "info-t": use("primary"), text: "#e7e9ea", muted: "#71767b",
+      page: use("black"), "panel-solid": use("black"), panel: use("black"), "panel-2": use("black"), header: use("black"), "input-bg": use("black"),
+      lineup: "#16181c", border: "#2f3336", "border-inner": use("border"), "input-border": use("border"),
+      badge: "transparent", "badge-text": use("text"), hover: fade("text", 10),
+    },
+  },
 };

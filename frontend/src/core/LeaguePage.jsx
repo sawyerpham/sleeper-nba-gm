@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Title } from "./Title.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import SleeperSync from "./SleeperSync.jsx";
@@ -86,7 +87,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
 
   return (
     <div className="panel" data-testid="managers-section">
-      <h3>Managers ({rows.length})</h3>
+      <Title>Managers ({rows.length})</Title>
       <div className="grid2" style={{ marginBottom: 8 }}>
         <div>
           <div className="small muted">Paste names, one per line (or comma-separated), in the order below:</div>
@@ -159,7 +160,7 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
   };
   return (
     <div className="panel" data-testid="keepers-section">
-      <h3>Keeper history (prior seasons) <span className="muted small">— what each keeper cost in that season; this year's keepers and their prices are entered when you start the draft</span></h3>
+      <Title>Keeper history (prior seasons) <span className="muted small">— what each keeper cost in that season; this year's keepers and their prices are entered when you start the draft</span></Title>
       <div className="row small" style={{ marginBottom: 6 }}>
         season <input type="text" value={season} onChange={(e) => setSeason(e.target.value)} style={{ width: 100, minWidth: 0 }} />
         <button onClick={addAllManagers} data-testid="history-add-all">Add a row for every manager</button>
@@ -237,7 +238,7 @@ function LeagueSection({ league, onDeleted }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="panel panel-toggle" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={`league-section-${league.league_id}`}>
-      <summary><h3>{league.name || league.league_id}</h3></summary>
+      <summary><Title>{league.name || league.league_id}</Title></summary>
       {open && <LeagueBody league={league} onDeleted={onDeleted} />}
     </details>
   );

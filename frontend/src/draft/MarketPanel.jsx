@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Title } from "../core/Title.jsx";
 import { api } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
 import { Term, priceTone } from "../core/Terms.jsx";
@@ -17,7 +18,7 @@ export default function MarketPanel({ leagueId, live, refreshKey, onSelect }) {
 
   return (
     <div className="panel market-panel" data-testid="market-panel">
-      <h3 style={{ margin: "0 0 4px" }}>Position market</h3>
+      <Title style={{ margin: "0 0 4px" }}>Position market</Title>
       <table className="small market-table">
         <thead><tr><th></th><th className="num"><Term k="need" /></th><th className="num"><Term k="supply" /></th><th><Term k="pos_status">Market</Term></th><th><Term k="tier_cliff">Top tier</Term></th><th className="num"><Term k="chasing">Chase</Term></th></tr></thead>
         <tbody>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Title } from "./Title.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { PosTag } from "./Pos.jsx";
 import { api } from "../api.js";
@@ -66,9 +67,9 @@ export default function SettingsPage({ leagueId }) {
 
   return (
     <div>
-      <h2>League settings</h2>
+      <Title>League settings</Title>
       <div className="panel">
-        <h3>General</h3>
+        <Title>General</Title>
         <div className="grid3">
           <label>Name <input type="text" value={s.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <label>Season <input type="text" value={s.roster_season} onChange={(e) => set({ roster_season: e.target.value })} /></label>
@@ -98,7 +99,7 @@ export default function SettingsPage({ leagueId }) {
       </div>
 
       <div className="panel knobs">
-        <h3>Ranking</h3>
+        <Title>Ranking</Title>
         <div className="small muted">Value = weight avg × FP/G + weight ceiling × ceiling, × games confidence × injury × age × availability. FP/G blends Sleeper's season projection with last season (projection weight). All in fantasy points under the scoring above.</div>
         <div className="row">
           <label className="inline">weight avg (FP/G) <Num value={s.ranking.weight_avg} onChange={(v) => setDeep("ranking", { weight_avg: v })} /></label>
@@ -138,7 +139,7 @@ export default function SettingsPage({ leagueId }) {
       </div>
 
       <div className="panel">
-        <h3>Sleeper league</h3>
+        <Title>Sleeper league</Title>
         <div className="row">
           <label className="inline small" title="leave empty to follow your league's draft; to practise on a Sleeper mock draft, paste the number at the end of its link">follow a mock draft
             <input type="text" value={s.sleeper_draft_id || ""} placeholder="my league's draft" onChange={(e) => set({ sleeper_draft_id: e.target.value.trim() || null })} data-testid="sleeper-draft-id" />
@@ -149,14 +150,14 @@ export default function SettingsPage({ leagueId }) {
         </div>
       </div>
         <div className="panel">
-          <h3>Roster slots <span className="muted small">— {mandatory} to fill in the draft, IR not counted</span></h3>
+          <Title>Roster slots <span className="muted small">— {mandatory} to fill in the draft, IR not counted</span></Title>
           <div className="row">
             {SLOT_TYPES.map((slot) => <label key={slot} className="inline"><PosTag text={slot} /> <Num value={slotCount(slot)} onChange={(v) => setSlot(slot, v || 0)} step="1" data-testid={`slot-${slot}`} /></label>)}
           </div>
         </div>
 
         <div className="panel">
-          <h3>Keepers</h3>
+          <Title>Keepers</Title>
           <div className="row">
             <label className="inline"><input type="checkbox" checked={s.keeper.enabled} onChange={(e) => setDeep("keeper", { enabled: e.target.checked })} /> enabled</label>
             <label className="inline">max per manager <Num value={s.keeper.max_per_manager} onChange={(v) => setDeep("keeper", { max_per_manager: v })} step="1" data-testid="max-keepers" /></label>
@@ -173,11 +174,11 @@ export default function SettingsPage({ leagueId }) {
         </div>
 
         <div className="panel">
-          <h3>Scoring</h3>
+          <Title>Scoring</Title>
           <div className="row">
             {BASE_KEYS.map((k) => <label key={k} className="inline">{k} <Num value={s.scoring.base[k]} onChange={(v) => setDeep("scoring", { base: { ...s.scoring.base, [k]: v ?? 0 } })} data-testid={`base-${k}`} /></label>)}
           </div>
-          <h3>Per-game bonuses <span className="muted small">(a game can earn more than one)</span></h3>
+          <Title>Per-game bonuses <span className="muted small">(a game can earn more than one)</span></Title>
           <table>
             <thead><tr><th>for</th><th>stat</th><th>at least</th><th>bonus</th><th></th></tr></thead>
             <tbody>

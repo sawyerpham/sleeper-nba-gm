@@ -13,23 +13,23 @@ season it runs a lineup engine for Sleeper's **Lock-In** format: at any minute o
 which finished games to lock, which bench player to swap in before the next tip, and how much each call changes the
 chance of winning the matchup. A 12-team league uses it every week, and it pushes its calls to Telegram.
 
-![The Today page: win chance, the next check-in, lockable games, NBA Games, the Calls list, and the matchup in Table view](docs/today.png)
+![The Today page: win chance, the next check-in, lockable games, NBA Games, the Calls list, and the matchup](docs/today.png)
 
 ## What it does
 
 **In season (Lock-In leagues)**
 
-- The best lineup for the current time of the week, re-planned on every request. A timeline slider replays the plan
-  at any minute of the week, with ticks at the check-ins where a Sleeper visit is needed.
+- The best lineup for the current time of the week, re-planned on every request. The next three
+  check-ins, the times a Sleeper visit is needed, are listed on Today.
 - Lock or wait calls for every finished game, each with the win chance locked and the win chance left open. The app
   shows both numbers and never dictates.
 - Every manager's locks, read from Sleeper: a padlock on the game each starter is locked on, and exact locked points.
 - Keep or swap calls while games are live: where a starter's game is headed versus the bench player tipping later.
 - Injury watch (GTD / OUT) with the backup to start, the week's lockable games ranked by win-probability added, and the
   opponent's remaining projection and banked points.
-- Today: win chance, the next check-in, the week's lockable games and a "Calls" list of swaps and injury calls, with a
+- Today: win chance, the next check-ins, the week's lockable games and a "Calls" list of swaps and injury calls, with a
   switch between the two managers in the matchup that shows either side. NBA Games lists the night's games with
-  each team's record and marks your players, who are one click from their lineup card.
+  each team's record and a link to watch.
 - Live game cards from ESPN (score, box scores in league scoring, top performers, depth charts), player profiles with
   game logs and news, NBA team cards with records, ranks and schedules, the week's best games across the whole NBA.
 - League: the week's matchups, standings with record, points for and against, last five results, FAAB left and the
@@ -39,8 +39,8 @@ chance of winning the matchup. A 12-team league uses it every week, and it pushe
 - News: notes for your players, your league and free agents, with a teams report ranking NBA teams by starters hurt.
 - Telegram pushes: each GTD / OUT / swap / lock call once at its alarm time, and the lineup moves due before a tip.
 - iPhone Home Screen widget: the matchup score, win chance and current calls, read from a private link you can turn off.
-- Your way to look at it: a table view with one column per game day, a timeline view spaced by tip time, light and
-  dark mode, and a phone layout.
+- Your way to look at it: games spaced by tip time, light and dark mode, a sidebar that collapses to icons, and a phone
+  layout.
 
 **Before the season (auction drafts)**
 
@@ -105,11 +105,11 @@ two or three. Seating highest value first and sliding already-seated players alo
 (the slots form a transversal matroid), and it is what puts a PG/SG's lock in the SG slot when two better PGs still
 have games (`seat_players`).
 
-**A week as a timeline of check-ins.** Sleeper can only be changed by hand, so the lineup changes only at check-ins
+**The next check-ins.** Sleeper can only be changed by hand, so the lineup changes only at check-ins
 15 minutes before a tip where someone moves in, and every swap available at that moment is made at once: one visit
-per slate rather than one per game. Each check-in replans the day from the previous one's lineup. The slider replays
-the result at any minute, and the arrows on the cards are the exact moves to make in Sleeper, in a legal order
-(`week_timeline`, `swaps.js`).
+per slate rather than one per game. They are found by
+replanning the lineup at each coming tip and keeping those where someone tipping then moves in, and once one is due the Calls list gives
+the swaps to make in Sleeper, in a legal order (`next_check_ins`, `swaps.js`).
 
 **Keep or swap on a live score.** Where a game in progress will finish: points so far plus a rate times the minutes
 left, with the rate shrunk toward the pregame projection as if he had played `PRIOR_MINUTES` more at it, so a hot or
@@ -166,10 +166,11 @@ about 0.03 from sample noise alone), and real margins still run wider than the p
 
 ## Testing and CI
 
-- 442 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
+- 451 backend tests (`pytest`) run offline against captured real API responses under `backend/tests/fixtures`:
   the engine, the API, reconciliation, scoring, the week plan and the Telegram watcher.
 - `frontend/src/lockin/swaps.check.mjs` replays every lineup swap the UI can propose and asserts each step is legal.
-- `frontend/src/colors.check.mjs` fails if a color is written anywhere but `frontend/src/colors.js`.
+- `frontend/src/colors.check.mjs` fails if a color is written anywhere but `frontend/src/colors.js`, or if a
+  theme's text is too faint to read on its page, boxes, tiles or buttons.
 - A Playwright end-to-end script in `frontend/e2e`: a mock auction draft driven entirely through the browser.
 - GitHub Actions runs `ruff`, the test suite, the swap and color checks, the production build and the Docker build on every push,
   and deploys `main` when they pass.
@@ -242,6 +243,32 @@ cd frontend
 npm install
 npm run dev          # http://localhost:5173, proxies /api to the backend
 ```
+
+Every game's state on screen (Q4 6:15, Halftime, Final, a tip time) comes from `frontend/src/core/GameStatus.jsx`: change its
+words there, and its colors in `frontend/src/colors.js` (`live` for the dot, `game-live`, `game-final`, `game-upcoming`).
+
+Settings > Appearance picks a theme, saved on the account. The themes are `palettes` at the end of `frontend/src/colors.js`:
+each lists only the colors it changes, as light then dark, and its `lights`, the soft glows behind the page (where each one
+sits, its size, its color and its strength in light and dark). A new theme also needs its id in `UiIn.theme` in
+`backend/app/auth.py`. The Gradients checkbox beside it turns off those glows in whichever theme is on (`data-flat` on the
+page); a theme with no `lights`, like X, doesn't show it.
+
+The X theme (`frontend/src/x.css`) is always dark and has no gradients, scroll fades included. A box on the page is black with
+a 1px gray border and 16px corners; buttons, fields and tags are pills. A box inside a box has no border, background or hover
+highlight, so what a tile's color said is said by its text instead: blue for today, selected or yours, green for a locked
+game. The one exception is the Lineup, where each manager's side is its own gray, bordered box (`lineup` in `colors.js`,
+`.mu-sides` in the page).
+
+Each theme has two colors. The first (`primary`) means a main button or what is selected. The second (`you`) means what is
+yours: your name, your row, your card in the draft room, and the win chance ring while your own matchup is open. X uses its
+blue for both.
+
+Hovering turns things grey and underlines text links. In the sidebar the icons have no color of their own, the open page is
+bold, and the hover highlight is a pill as wide as the icon and its label.
+
+Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` names a box that holds a list or table, `Label`
+names a single number (`SubLabel` is the same look for a part inside a box). Their look is `.box-title` and `.box-label` in
+`styles.css`.
 
 Sign in with any email: without a mail key the sign-in link is printed in the backend log. Checks: `ruff check` from
 the repo root, `python -m pytest -q tests` from `backend`, `npm run build` from `frontend`. Docker:

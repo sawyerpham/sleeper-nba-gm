@@ -9,12 +9,14 @@ const Who = ({ s = 36, w = 130 }) => <span className="sk-row"><Dot s={s} /><span
 const card = (side) => <div className="mu-cell"><div className={`mu-card ${side} sk-box`}><Who w={110} /></div></div>;
 const matchup = () => (
   <div className="panel matchup">
+    <div className="mu-sides">
     <div className="mu-head">
       <span className="sk-row"><Dot s={34} /><B w={130} /><B w={60} h={24} /></span>
       <B w={30} />
       <span className="sk-row end"><B w={60} h={24} /><B w={130} /><Dot s={34} /></span>
     </div>
     <div className="mu-grid">{many(9, () => <>{card("left")}<div className="mu-slot"><B w={26} /></div>{card("right")}</>)}</div>
+    </div>
   </div>
 );
 const injuries = (n = 8) => many(n, () => (
@@ -53,7 +55,7 @@ const SHAPES = {
   </section></div>),
   matchup,
   news: () => (<div className="news-wrap">
-    <div className="panel news-teams"><h3><B w={120} h={16} /></h3>{injuries()}</div>
+    <div className="panel news-teams"><h3 className="box-title"><B w={120} h={16} /></h3>{injuries()}</div>
     <div className="news-col">
       <div className="panel news-filters sk-row"><B w="40%" h={32} r={6} /><B w={110} h={32} r={6} /><B w={110} /></div>
       {tabs(4)}
@@ -63,8 +65,8 @@ const SHAPES = {
   injuries: () => injuries(),
   notes: () => notes(4),
   league: () => (<>
-    <div className="panel"><h3><B w={100} h={16} /></h3>{lmCards(6)}</div>
-    <div className="panel"><h3><B w={100} h={16} /></h3>{table(12, 4)}</div>
+    <div className="panel"><h3 className="box-title"><B w={100} h={16} /></h3>{lmCards(6)}</div>
+    <div className="panel"><h3 className="box-title"><B w={100} h={16} /></h3>{table(12, 4)}</div>
   </>),
   waivers: () => (<><div className="sk-row"><B w={140} h={18} /><B w={90} h={24} r={12} /><B w={160} h={24} r={12} /></div>{table(10, 8)}</>),
   best: () => <div className="best-games">{many(4, () => <div className="best-game"><B w={14} /><Dot s={44} /><div className="best-main sk-col"><B w={150} /><B w="80%" h={10} /></div><B w={50} h={22} /><div className="sk-box sk-col" style={{ width: 110 }}><B h={10} /><B h={10} /></div></div>)}</div>,

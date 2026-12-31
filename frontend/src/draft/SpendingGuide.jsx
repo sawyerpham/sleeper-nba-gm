@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Title } from "../core/Title.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { api } from "../api.js";
 import { CallBadge, Term, TERMS, liveCall } from "../core/Terms.jsx";
@@ -30,7 +31,7 @@ export default function SpendingGuide({ leagueId, live, refreshKey, onSelect, lo
   return (
     <div className="panel" data-testid="spending-guide">
       <div className="row">
-        <h3 style={{ margin: 0 }}>Spending guide <span className="badge info">for {g.name}</span></h3>
+        <Title style={{ margin: 0 }}>Spending guide <span className="badge info">for {g.name}</span></Title>
         {!open && <span className="small muted"><span className="fact">${me.remaining}</span><span className="fact">{me.open_mandatory} open</span></span>}
         <button className="small ghost" onClick={toggle} data-testid="toggle-spending" style={{ marginLeft: "auto" }}><Icon name={open ? "chevron-down" : "chevron-right"} /> {open ? "hide" : "show"}</button>
       </div>
@@ -96,7 +97,7 @@ export default function SpendingGuide({ leagueId, live, refreshKey, onSelect, lo
             <thead><tr><th>Manager</th><th><Term k="left">Left</Term></th><th><Term k="open" /></th><th><Term k="per_slot">/slot</Term></th><th><Term k="cap" /></th></tr></thead>
             <tbody>
               {g.managers.map((m) => (
-                <tr key={m.manager_id} className={m.is_user ? "selected" : ""}>
+                <tr key={m.manager_id} className={m.is_user ? "selected yours" : ""}>
                   <td>{m.name}</td><td>${m.remaining}</td><td>{m.open_mandatory}</td><td>${m.per_slot}</td><td>${m.max_bid}</td>
                 </tr>
               ))}

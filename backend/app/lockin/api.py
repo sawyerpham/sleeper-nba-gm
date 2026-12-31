@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
@@ -74,17 +74,19 @@ def pulse(league_id: str, state: AppState = Depends(get_state)) -> dict:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
-PLAN_TTL_S = 5 * 60   # a plan also moves with the clock (a swap's check-in), so unchanged data is recomputed this often
+PLAN_TTL_S = 5 * 60   # a plan also moves with the clock, so unchanged data is recomputed this often, and at its next check-in
 _plans: dict[tuple, tuple[str, float, dict]] = {}
 
 
 def cached_plan(who: tuple, view: dict, compute) -> dict:
-    """compute()'s plan, kept for PLAN_TTL_S while the week view (its clock aside) is unchanged,
+    """compute()'s plan, kept for PLAN_TTL_S (or until its next check-in) while the week view (its clock aside) is unchanged,
     so reloading the page doesn't work it out again."""
     stamp = hashlib.sha1(json.dumps({**view, "now": None}, sort_keys=True, default=str).encode()).hexdigest()
     key = (*who, view.get("week"))
     hit = _plans.get(key)
-    if hit and hit[0] == stamp and time.monotonic() - hit[1] < PLAN_TTL_S:
+    due = hit and hit[2].get("check_ins")
+    passed = bool(due) and datetime.fromisoformat(due[0]) <= datetime.now(timezone.utc)
+    if hit and hit[0] == stamp and time.monotonic() - hit[1] < PLAN_TTL_S and not passed:
         return hit[2]
     if len(_plans) >= 200:   # ponytail: drop everything when full, an LRU if there are ever this many teams being viewed
         _plans.clear()

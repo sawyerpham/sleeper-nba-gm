@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Title, Label } from "./Title.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import DataPage from "./DataPage.jsx";
@@ -36,7 +37,7 @@ function BotSettings() {
   };
   return (
     <section className="panel" data-testid="admin-bot">
-      <h3>Telegram bot</h3>
+      <Title>Telegram bot</Title>
       <p>{!bot ? <Skeleton kind="inline" /> : bot.configured
         ? <>Alerts go out from <strong>@{bot.bot || "?"}</strong> <span className="small muted">({bot.linked} chats linked)</span></>
         : "No bot set: Telegram alerts are off for everyone."}</p>
@@ -119,7 +120,7 @@ function SentMessages({ refresh }) {
   const sent = id && got?.id === id ? got.sent : null;
   return (
     <section className="panel" data-testid="admin-sent">
-      <h3>Telegram messages sent <span className="small muted">last 50 for one manager, newest first</span></h3>
+      <Title>Telegram messages sent <span className="small muted">last 50 for one manager, newest first</span></Title>
       <UserSearch onPick={setUser} label="Search for a manager" testid="admin-sent-search" />
       {user && <div className="ap-admin-tags"><Tag user={user} onRemove={() => setUser(null)} /></div>}
       {error && <p className="small error">{error}</p>}
@@ -157,7 +158,7 @@ function SendTelegram({ total }) {
   };
   return (
     <section className="panel" data-testid="admin-send">
-      <h3>Send on Telegram</h3>
+      <Title>Send on Telegram</Title>
       {!total ? <p className="muted">Nobody has Telegram linked yet.</p> : (
         <form className="ap-admin-send" onSubmit={send}>
           <Recipients total={total} telegram value={to} onChange={setTo} testid="admin-send-to" />
@@ -195,7 +196,7 @@ function SiteBannerForm({ total, banners, onChange }) {
   const remove = (b) => api.del(`/admin/banner/${b.id}`).then((r) => onChange(r.banners)).catch((e) => setMsg(e.message));
   return (
     <section className="panel" data-testid="admin-banner">
-      <h3>Site banner <span className="small muted">shown at the top of the site until dismissed</span></h3>
+      <Title>Site banner <span className="small muted">shown at the top of the site until dismissed</span></Title>
       <form className="ap-admin-send" onSubmit={post}>
         <Recipients total={total} value={to} onChange={setTo} testid="admin-banner-to" />
         <textarea rows={2} maxLength={500} placeholder="Message" aria-label="Banner message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-banner-text" />
@@ -225,7 +226,7 @@ function UserRing({ n, of, label, tone = "" }) {
         </svg>
         <strong className="ap-num sm"><Num>{n}</Num></strong>
       </div>
-      <span className="ap-label">{label}</span>
+      <Label>{label}</Label>
       <span className="ap-foot">{of ? Math.round((100 * n) / of) : 0}% of users</span>
     </div>
   );
@@ -249,7 +250,7 @@ function TypesRing({ st }) {
         <strong className="ap-num sm"><Num>{st.users}</Num></strong>
       </div></div>
       <div className="ap-admin-legend">
-        <h3>Accounts</h3>
+        <Title>Accounts</Title>
         <ul>{parts.map(([label, n, color]) => <li key={label}><i style={{ background: color }} />{label}<strong>{n}</strong></li>)}</ul>
       </div>
     </section>
@@ -261,7 +262,7 @@ function DayChart({ title, days, foot }) {
   const total = days.reduce((sum, d) => sum + d.n, 0), peak = Math.max(...days.map((d) => d.n)), top = days.findLastIndex((d) => d.n === peak);
   return (
     <section className="panel ap-admin-chart">
-      <h3>{title}</h3>
+      <Title>{title}</Title>
       <div className="ap-admin-total"><strong className="ap-num sm"><Num>{total}</Num></strong><span className="ap-foot">in 14 days</span></div>
       <div className="ap-admin-bars" role="img" aria-label={days.map((d) => `${shortDay(d.day)}: ${d.n}`).join(", ")}>
         {days.map((d, i) => (
@@ -332,7 +333,7 @@ export default function AdminPage({ onPoolChanged }) {
         )}
         {st && (
           <section className="panel">
-            <h3>Users <span className="small muted">most recently seen first</span></h3>
+            <Title>Users <span className="small muted">most recently seen first</span></Title>
             <table className="ap-admin-users">
               <thead><tr><th>Email</th><th>Type</th><th>Joined</th><th>Last seen</th><th>Username and league</th><th>Telegram</th><th><span className="sr-only">Change type</span></th></tr></thead>
               <tbody>

@@ -50,7 +50,7 @@ export function swapText(s, name) {
   return `Swap ${name(s.in)} (${s.from}) and ${name(s.out)} (${s.to})`;
 }
 
-export function swapSteps(before, after, pos, shownAfter = false) {
+export function swapSteps(before, after, pos) {
   const cur = { ...before }, steps = [];
   const open = (sid) => cur[sid] !== after[sid] && cur[sid] !== "IR" && after[sid] !== "IR";
   for (let guard = 0; guard < 60; guard++) {
@@ -61,21 +61,12 @@ export function swapSteps(before, after, pos, shownAfter = false) {
       const qs = Object.keys(cur).filter((q) => q !== p && open(q) && cur[q] === after[p] && fits(pos[q] || [], cur[p]));
       const q = qs.find((x) => after[x] === cur[p]) || qs[0];
       if (!q) continue;
-      steps.push({ in: p, out: q, slot: after[p] === "BN" ? cur[p] : after[p], n: steps.length + 1, from: cur[p], to: cur[q] });
+      steps.push({ in: p, out: q, n: steps.length + 1, from: cur[p], to: cur[q] });
       [cur[p], cur[q]] = [cur[q], cur[p]];
       done = true;
       break;
     }
     if (!done) break;
-  }
-  const holds = Object.fromEntries(Object.keys(before).map((s) => [s, s]));
-  for (const s of steps) {
-    s.a = holds[s.in]; s.b = holds[s.out];
-    [holds[s.in], holds[s.out]] = [holds[s.out], holds[s.in]];
-  }
-  if (shownAfter) {
-    const card = Object.fromEntries(Object.entries(holds).map(([sid, slot]) => [slot, sid]));
-    for (const s of steps) { s.a = card[s.a]; s.b = card[s.b]; }
   }
   return steps;
 }

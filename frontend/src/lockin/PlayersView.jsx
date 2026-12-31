@@ -87,7 +87,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
               <tbody>{players.map((p) => {
                 const t = teamOf[p.owner];
                 return (
-                  <tr key={p.sleeper_id} className={`clickable ${t?.is_user ? "selected" : ""}`} onClick={() => p.player_id && openPid(p.player_id)}>
+                  <tr key={p.sleeper_id} className={`clickable ${t?.is_user ? "selected yours" : ""}`} onClick={() => p.player_id && openPid(p.player_id)}>
                     <td><div className="wv-player" data-rank={rank.get(p.sleeper_id)}><TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} size={58} />
                       <div><strong>{p.name}</strong><InjuryTag tag={p.injury_tag} /><div className="small muted"><AbbrTag abbr={p.team} link /> <PosList list={p.pos} /></div></div></div></td>
                     <td className="players-owner">{t ? <TeamName t={t} size={40} mine={t.is_user} /> : <span className="muted">Free agent</span>}</td>

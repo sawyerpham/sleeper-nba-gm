@@ -34,7 +34,7 @@ export default function TeamsTable({ leagueId, refreshKey, onOpenRoom }) {
       </thead>
       <tbody>
         {rows.map((t) => (
-          <tr key={t.manager_id} className={`clickable ${t.is_user ? "selected" : ""}`} onClick={() => onOpenRoom?.()}>
+          <tr key={t.manager_id} className={`clickable ${t.is_user ? "selected yours" : ""}`} onClick={() => onOpenRoom?.()}>
             <td className="num muted">{byWin.indexOf(t.manager_id) + 1}</td>
             <td><strong>{t.name}</strong>{t.is_user && <span className="muted"> (you)</span>}{t.tendency?.style === "star chaser" && <span className="badge warn">star chaser</span>}</td>
             <td className="num">{t.fp_gen.toFixed(1)}</td>

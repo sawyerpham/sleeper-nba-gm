@@ -197,16 +197,18 @@ def known_zone(name: str) -> str:
 
 def get_ui(user: dict) -> dict:
     """The user's display settings from their row, defaults filled in."""
-    return {**UI_DEFAULTS, **json.loads(user.get("ui") or "{}")}
+    saved = json.loads(user.get("ui") or "{}")
+    if saved.get("x_theme"):
+        saved.setdefault("theme", "x")
+    return {key: saved.get(key, default) for key, default in UI_DEFAULTS.items()}
 
 
 class UiIn(BaseModel):
     """PUT /auth/ui body: the display settings (Settings > Appearance, Time zone)."""
-    swap_arrows: bool = True
     nicknames: bool = True
-    timeline: bool = True
-    table_view: bool = False
-    x_theme: bool = False
+    theme: Literal["default", "violet", "navy", "lagoon", "boxscore", "hardwood", "x"] = "default"
+    gradient: bool = True
+    side_collapsed: bool = False
     timezone: str = Field("", max_length=64)   # an IANA name; "" follows the device
 
     @field_validator("timezone")

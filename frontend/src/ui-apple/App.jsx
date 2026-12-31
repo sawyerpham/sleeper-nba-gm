@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Title } from "../core/Title.jsx";
+import GameStatus from "../core/GameStatus.jsx";
 import Dialog from "../core/Dialog.jsx";
 import useGet from "../core/useGet.js";
 import ErrorBoundary from "../core/ErrorBoundary.jsx";
@@ -20,16 +22,19 @@ import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
 import { signOut } from "../core/Auth.jsx";
 import { watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
-import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIn, nowOf, slate } from "../lockin/seasonBits.jsx";
-import { LeagueView, NewsView, TeamName, flashEl, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, quarters, untilText } from "../lockin/SeasonPage.jsx";
+import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIns, nowOf, slate } from "../lockin/seasonBits.jsx";
+import { LeagueView, NewsView, TeamName, useMedia, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, untilText } from "../lockin/SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { useTimeZone } from "../core/TimeZone.jsx";
+import { setUiPref, useUiPref } from "../core/uiPrefs.js";
+import { endGlide, startGlide } from "../core/glide.js";
+import { watchTopEdges } from "../core/topEdge.js";
 import { fmt, timeOf } from "../lockin/tz.js";
 
 
-const SIDE = [["season", "calendar", "Today", "var(--nav-today)"], ["standings", "trophy", "League", "var(--nav-league)"], ["news", "news", "News", "var(--nav-news)"], ["waivers", "user-plus", "Waivers", "var(--nav-waivers)"], ["draft", "gavel", "Draft", "var(--nav-research)"]];
+const SIDE = [["season", "calendar", "Today"], ["standings", "trophy", "League"], ["news", "news", "News"], ["waivers", "user-plus", "Waivers"], ["draft", "gavel", "Draft"]];
 const TITLES = { week: "Today", league: "League", news: "News", waivers: "Waivers", players: "Research" };
-const PLAYERS_TAB = ["players", "users", "Research", "var(--nav-research)"];
+const PLAYERS_TAB = ["players", "users", "Research"];
 
 /** Whether the league's Sleeper draft is over (Sleeper's league status), remembered per league so the menu doesn't flicker. */
 function useDrafted(leagueId) {
@@ -70,7 +75,7 @@ function SiteBanner() {
 }
 
 /** The league picker beside the logo: the account's leagues in a menu (loaded when opened); picking one makes it the active league. */
-function LeagueSwitch({ app }) {
+function LeagueSwitch({ app, mini }) {
   const [open, setOpen] = useState(false);
   const [leagues, setLeagues] = useState([]);
   const box = React.useRef(null);
@@ -91,7 +96,8 @@ function LeagueSwitch({ app }) {
   };
   return (
     <div className="ap-brand-text" ref={box}>
-      <button className="ap-league-btn" onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} title="Switch league" data-testid="league-switch">
+      <button className="ap-league-btn" onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} aria-label={mini ? `Switch league: ${app.leagueName || "none chosen"}` : undefined}
+        title={mini ? undefined : "Switch league"} {...sideTip(mini && !open, app.leagueName ? `Switch league (${app.leagueName})` : "Choose a league")} data-testid="league-switch">
         <span className="ap-league-name"><strong>NBA Fantasy</strong><small>{app.leagueName || "Choose a league"}</small></span>
         <Icon name="chevron-down" />
       </button>
@@ -109,15 +115,51 @@ function LeagueSwitch({ app }) {
   );
 }
 
+const sideTip = (on, text) => (on ? { "data-tip": text, "data-tip-side": "right" } : {});
+
+function Frame({ app, side, children }) {
+  const small = useMedia("(max-width: 1199px)"), collapsed = useUiPref("side_collapsed"), mini = small || collapsed;
+  const box = useRef(null);
+  const toggle = () => { startGlide(box.current); setUiPref("side_collapsed", !collapsed); };
+  const settle = (e) => { if (e.target === box.current && e.propertyName === "grid-template-columns") endGlide(box.current); };
+  const item = (id, icon, label, active, onClick) => (
+    <button key={id} className={active ? "active" : ""} aria-current={active || undefined} onClick={onClick} aria-label={label} data-testid={`tab-${id}`} {...sideTip(mini, label)}>
+      <span className="ap-tile"><Icon name={icon} /></span><span className="ap-side-label">{label}</span>
+    </button>
+  );
+  const verb = collapsed ? "Expand" : "Collapse";
+  return (
+    <div className={`ap ${mini ? "mini" : ""}`} ref={box} onTransitionEnd={settle}>
+      <aside className="ap-side">
+        <div className="ap-brand">
+          <button className="ap-brand-icon" onClick={() => app.setTab("home")} aria-label="Home" title="Home" data-testid="home"><Icon name="ball" /></button>
+          <LeagueSwitch app={app} mini={mini} />
+        </div>
+        <nav className="ap-nav">{side.map(([id, icon, label]) => item(id, icon, label, app.tab === id, () => app.setTab(id)))}</nav>
+        <span className="ap-gap" />
+        {app.health && !app.health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> Can't connect</span>}
+        <nav className="ap-nav ap-side-foot">
+          {!small && (
+            <button className="ap-side-toggle" onClick={toggle} aria-expanded={!collapsed} aria-label={`${verb} sidebar`} data-testid="side-toggle" {...sideTip(true, verb)}><Icon name="sidebar" /></button>
+          )}
+          {item("settings", "settings", "Settings", app.settingsOpen, () => app.setSettingsOpen(true))}
+        </nav>
+      </aside>
+      {children}
+    </div>
+  );
+}
+
 export default function App({ user }) {
   const app = useAppState();
-  const { tab, setTab, leagueId, health } = app;
+  const { tab, setTab, leagueId } = app;
+  useEffect(watchTopEdges, []);
   const zoneKey = useTimeZone(user.demo);
   // Once the draft is over the Draft tab becomes Research (players and NBA teams, PlayersView).
   const drafted = useDrafted(leagueId);
   useEffect(() => { if (drafted && tab === "draft") setTab("players"); }, [drafted, tab]);
   const tabs = drafted ? SIDE.map((e) => (e[0] === "draft" ? PLAYERS_TAB : e)) : SIDE;
-  const side = user.admin ? [...tabs, ["admin", "shield", "Admin", "var(--nav-admin)"]] : tabs;
+  const side = user.admin ? [...tabs, ["admin", "shield", "Admin"]] : tabs;
   // Fetched ahead once the first screen is up, so these tabs open with their data already there (useGet / peek).
   useEffect(() => {
     if (!leagueId) return undefined;
@@ -127,27 +169,7 @@ export default function App({ user }) {
   const label = side.find(([id]) => id === tab)?.[2] || "Home";
   useEffect(() => { document.title = [label, app.leagueName].filter(Boolean).join(" · ") || "NBA Fantasy Tool"; }, [label, app.leagueName]);
   return (
-    <div className="ap">
-      <aside className="ap-side">
-        <div className="ap-brand">
-          <button className="ap-brand-icon" onClick={() => setTab("home")} aria-label="Home" title="Home" data-testid="home"><Icon name="ball" /></button>
-          <LeagueSwitch app={app} />
-        </div>
-        <nav className="ap-nav">
-          {side.map(([id, icon, label, c]) => (
-            <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} data-testid={`tab-${id}`} style={{ "--c": c }}>
-              <span className="ap-tile"><Icon name={icon} /></span>{label}
-            </button>
-          ))}
-        </nav>
-        <span className="ap-gap" />
-        {health && !health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> Can't connect</span>}
-        <nav className="ap-nav">
-          <button className={app.settingsOpen ? "active" : ""} onClick={() => app.setSettingsOpen(true)} data-testid="tab-settings" style={{ "--c": "var(--nav-settings)" }}>
-            <span className="ap-tile"><Icon name="settings" /></span>Settings
-          </button>
-        </nav>
-      </aside>
+    <Frame app={app} side={side}>
       <main className="ap-main">
         {user.demo ? (
           <div className="ap-banner" role="status" data-testid="demo-banner">
@@ -164,7 +186,7 @@ export default function App({ user }) {
       </main>
       <SettingsModal app={app} user={user} />
       <TipLayer />
-    </div>
+    </Frame>
   );
 }
 
@@ -227,7 +249,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
             <section className="ap-center">
               <Widgets data={data} plan={plan} shown={shown} open={s.open} />
               <div className="ap-pair">
-                <Slate data={data} s={s} rid={shown.roster_id} />
+                <Slate data={data} s={s} />
                 <Calls data={data} plan={shown} />
               </div>
               <WeekView key={data.week} data={data} plan={plan} shown={shown} open={s.open} openGame={s.openGame} onShow={setFocusRid} focus={s.matchup} pill={pill} strip={strip} />
@@ -268,12 +290,12 @@ function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
             {pair.map((m) => {
               const id = m.roster_id, t = team(id), w = odds?.[id], other = pair.find((x) => x !== m);
               const side = { type: "button", className: id === rid ? "on" : "", "aria-pressed": id === rid, onClick: () => onPick(id) };
-              if (mobile) return <button key={id} {...side}><span className="ap-mu-name">{id === mine && "★ "}{t?.user || t?.name || "?"}</span></button>;
+              if (mobile) return <button key={id} {...side}><span className={`ap-mu-name ${id === mine ? "yours" : ""}`}>{id === mine && "★ "}{t?.user || t?.name || "?"}</span></button>;
               const result = !over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : "";
               // The League tab's matchup row, the win chance under the score to fit six cards across.
               return t && (
                 <button key={id} {...side} className={`lm-row ${result} ${side.className}`}>
-                  <TeamName t={t} size={28} mine={id === mine} />
+                  <TeamName t={t} size={28} rank={false} trend={false} mine={id === mine} />
                   <span className="lm-score">
                     {w && Math.abs(w.expected - w.points) >= 0.005 && <span className="mu-exp-total"><Num>{fp(w.expected)}</Num></span>}
                     <strong><Num>{fp(w?.points ?? m.points ?? 0)}</Num></strong>
@@ -290,26 +312,33 @@ function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
 }
 
 function Widgets({ data, plan, shown, open }) {
-  const nowMs = nowOf(data), next = nextCheckIn(data, shown || plan);
+  const nowMs = nowOf(data), checkIns = nextCheckIns(data, shown || plan);
   const p = shown || plan, wait = shown === null;
   const lockable = wait ? [] : lockableOf(p);
   const R = 34, C = 2 * Math.PI * R;
   return (
     <div className="ap-widgets" data-testid="status-tiles">
-      <div className="ap-widget ap-ring-widget">
-        <svg viewBox="0 0 80 80" className="ap-ring" aria-hidden="true">
+      <div className="ap-widget">
+        <Title>Win chance</Title>
+        <div className="ap-widget-body ap-win-chance">
+        <svg viewBox="0 0 80 80" className={`ap-ring ${p.roster_id === plan.roster_id ? "yours" : ""}`} aria-hidden="true">
           <circle cx="40" cy="40" r={R} className="trk" />
           <circle cx="40" cy="40" r={R} className="val" strokeDasharray={`${wait ? 0 : C * p.win_chance} ${C}`} transform="rotate(-90 40 40)" />
         </svg>
-        <div><span className="ap-label">Win chance</span><strong className="ap-num">{wait ? <Skeleton kind="inline" /> : <Num key={p.roster_id}>{pct(p.win_chance)}</Num>}</strong></div>
+        <strong className="ap-num">{wait ? <Skeleton kind="inline" /> : <Num key={p.roster_id}>{pct(p.win_chance)}</Num>}</strong>
+        </div>
       </div>
-      <div className="ap-widget">
-        <span className="ap-label">Next check-in</span>
-        <strong className="ap-num sm"><Swap>{next ? fmt(next, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "None"}</Swap></strong>
-        {next && <span className="ap-foot">in {untilText(Math.ceil((next - nowMs) / 60000))}</span>}
+      <div className="ap-widget" data-testid="check-ins">
+        <Title>Check-ins</Title>
+        <ul className="ap-widget-body ap-check-ins">
+          {checkIns.map((ms) => (
+            <li key={ms}><strong>{fmt(ms, { weekday: "short", hour: "numeric", minute: "2-digit" })}</strong><span>{untilText(Math.ceil((ms - nowMs) / 60000))}</span></li>
+          ))}
+          {!checkIns.length && <li className="ap-foot">None left this week.</li>}
+        </ul>
       </div>
       <div className="ap-widget ap-lock-widget" data-testid="lockable">
-        <span className="ap-label">Lockable games{!wait && decided(p) && <span className="ap-label-note">Week is decided, sorted by points gained</span>}</span>
+        <Title>Lockable games{!wait && decided(p) && <span className="small muted">Week is decided, sorted by points gained</span>}</Title>
         {wait ? <Skeleton kind="inline" /> : !lockable.length ? <span className="ap-foot">No lock is worth making right now.</span> : (
           <Swap as="div" className="ap-locks" id={decided(p)}>
             {lockable.slice(0, 6).map((r) => {
@@ -353,7 +382,7 @@ function Calls({ data, plan }) {
   const calls = plan ? callsOf(data, plan) : [];
   return (
     <section className="panel ap-group" data-testid="calls">
-      <h3>Calls</h3>
+      <Title>Calls</Title>
       {!plan && <div className="ap-row"><Skeleton kind="inline" /></div>}
       {plan && !calls.length && <div className="ap-row ap-empty ap-mascot-row"><pre className="ap-mascot" role="img" aria-label="Nothing to do right now">{MASCOT}</pre></div>}
       {calls.map((c) => (
@@ -361,18 +390,11 @@ function Calls({ data, plan }) {
           <span className="ap-call-icon"><Icon name={CALL_ICON[c.kind] || "alert"} /></span>
           <span className="ap-call-body"><strong>{liveWords(c.title)}</strong>{c.line && <strong>{liveWords(c.line)}</strong>}
             {c.sub?.map((x, i) => <span key={i} className="small muted">{liveWords(x)}</span>)}</span>
-          <Swap as="span" className="ap-call-when">{c.clock ?? c.until ?? (!c.when || c.when === "now" ? "Now" : timeOf(c.when))}</Swap>
+          {c.game ? <GameStatus className="ap-call-when" state={c.game.state} detail={c.game.detail} /> : <Swap as="span" className="ap-call-when">{c.until ?? (!c.when || c.when === "now" ? "Now" : timeOf(c.when))}</Swap>}
         </div>
       ))}
     </section>
   );
-}
-
-function flashCard(sid) {
-  const el = document.querySelector(`[data-testid="mu-${sid}"]`);
-  if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
-  flashEl(el);
 }
 
 function AppleStandings({ data, onPick }) {
@@ -394,7 +416,7 @@ function AppleStandings({ data, onPick }) {
   };
   return (
     <div className="panel ap-st" data-testid="standings">
-      <h3>Standings</h3>
+      <Title>Standings</Title>
       <div className="ap-st-head">{th("rank", "#")}<span>Team</span>{th("pf", "PF")}{th("pa", "PA")}{th("diff", "Diff")}{th("faab", "FAAB")}</div>
       {teams.map((t, i) => {
         const diff = t.fpts_against != null ? t.fpts - t.fpts_against : null;
@@ -416,45 +438,28 @@ function AppleStandings({ data, onPick }) {
   );
 }
 
-/** My players in a game, stacked; hovering (or tabbing to one) fans them out with their names. Clicking one jumps to his card. */
-function Mine({ sids, players }) {
-  const n = sids.length;
-  return (
-    <span className="ap-mine" style={{ "--n": n, "--ov": `min(-4px, (var(--mine-w) - ${(n * 39) / 16}rem) / ${Math.max(1, n - 1)})` }}>{sids.map((sid, i) => {
-      const name = players[sid]?.name || "", go = (e) => { e.stopPropagation(); flashCard(sid); };
-      return (
-        <span key={sid} className="ap-face" role="button" tabIndex={0} aria-label={name} style={{ "--k": n - 1 - i }} onClick={go} onKeyDown={(e) => { if (e.key === "Enter") go(e); }}>
-          <span className="ap-face-pic"><Headshot sleeperId={sid} name={name} size={39} /></span>
-          <span className="ap-face-name" aria-hidden="true">{name.split(" ").slice(1).join(" ") || name}</span>
-        </span>
-      );
-    })}</span>
-  );
-}
-
 /** The day's NBA games, before tip with the point spread on the favorite's row; on a phone folded shut under its heading until tapped open. */
-function Slate({ data, s, rid }) {
-  const { date, list } = slate(data, rid);
+function Slate({ data, s }) {
+  const { date, list } = slate(data);
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
   const shut = mobile && !open;
-  const head = <><img className="ap-nba" src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/nba.png&h=88&w=88" alt="" />NBA{date > data.today && <span className="small muted"> {dayName(date)}</span>}</>;
+  const head = <><img className="ap-nba" src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/leagues/500/nba.png&h=88&w=88" alt="" />NBA games{date > data.today && <span className="small muted"> {dayName(date)}</span>}</>;
   return (
     <section className="panel ap-group" data-testid="slate">
-      <h3>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</h3>
+      <Title>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</Title>
       {!shut && <div className="ap-games">
       {list.map((g) => (
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
-              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{mascot(t)}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" ? <b><Num>{sc ?? ""}</Num></b> : g.favorite === t && <b className="ap-line" data-tip={`Point spread: ${t} favored by ${-g.spread}`}>{g.spread}</b>}{g.state === "post" && <i className="ap-win" aria-hidden="true">{+sc > +opp ? "◂" : ""}</i>}</span>
+              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{mascot(t)}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" ? <b><Num>{sc ?? ""}</Num></b> : g.favorite === t && <b className="ap-line" data-tip={`Point spread: ${t} favored by ${-g.spread}`}>{g.spread}</b>}{g.state === "post" && +sc > +opp && <i className="ap-win" aria-hidden="true" />}</span>
             ))}
             {g.state === "pre" && !g.favorite && <b className="ap-vs">-</b>}
           </span>
-          <Mine sids={g.mineSids || []} players={data.players} />
           <span className="ap-meta">
-            <Swap as="span" className="ap-game-status" id={g.state}>{g.state === "in" ? <><i className="live-dot" />{quarters(g.detail)}</> : g.state === "post" ? "Final" : timeOf(g.tip)}</Swap>
-            {g.state !== "post" && <a className="gp-watch" href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>▶ Watch</a>}
+            <GameStatus className="ap-game-status" state={g.state} detail={g.detail}>{timeOf(g.tip)}</GameStatus>
+            {g.state !== "post" && <a className={`gp-watch ${g.state === "in" ? "live" : ""}`} href={watchUrl(g.away, g.home)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Watch<Icon name="external" /></a>}
           </span>
         </div>
       ))}

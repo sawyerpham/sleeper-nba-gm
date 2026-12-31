@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { Title } from "./Title.jsx";
 import Dialog from "./Dialog.jsx";
 import useBackClose from "./useBackClose.js";
 import { api } from "../api.js";
@@ -7,6 +8,8 @@ import NotifyPage from "./NotifyPage.jsx";
 import WidgetLink from "./WidgetLink.jsx";
 import Icon from "./Icon.jsx";
 import { signOut } from "./Auth.jsx";
+import { palettes } from "../colors.js";
+import ThemePicker from "./ThemePicker.jsx";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
 import TimeZonePicker from "./TimeZone.jsx";
 import useBackdrop from "./useBackdrop.js";
@@ -110,36 +113,33 @@ export function SettingsModal({ app, user }) {
   const close = () => app.setSettingsOpen(false);
   const backdrop = useBackdrop(close);
   useBackClose(app.settingsOpen, close);
-  const arrows = useUiPref("swap_arrows"), nicks = useUiPref("nicknames"), timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), xTheme = useUiPref("x_theme");
+  const nicks = useUiPref("nicknames"), gradient = useUiPref("gradient"), theme = useUiPref("theme");
   if (!app.settingsOpen) return null;
   return (
     <div className="modal-backdrop" {...backdrop} data-testid="settings-modal">
       <Dialog className="modal settings-modal" label="Settings">
         <button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button>
-      <div className="panel section-card" data-testid="section-account"><h2>Account</h2>
+      <div className="panel section-card" data-testid="section-account"><Title>Account</Title>
         <p className="settings-account">{user.demo ? "You're in the demo" : <>Signed in as <strong>{user.email}</strong></>}
           <button className="small" onClick={signOut} data-testid="sign-out"><Icon name="log-out" /> {user.demo ? "Exit demo" : "Sign out"}</button></p>
         {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, marked locks and sign-in history for good.
           <button className="small danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></p>}
       </div>
-      <div className="panel section-card" data-testid="section-appearance"><h2>Appearance</h2>
-        <label className="inline">Theme <select value={xTheme ? "x" : "default"} onChange={(e) => setUiPref("x_theme", e.target.value === "x")} data-testid="theme">
-          <option value="default">Default</option><option value="x">X</option></select></label>
-        <label className="inline"><input type="checkbox" checked={arrows} onChange={(e) => setUiPref("swap_arrows", e.target.checked)} data-testid="arrows" /> Swap arrows</label>
-        <label className="inline"><input type="checkbox" checked={timeline} onChange={(e) => setUiPref("timeline", e.target.checked)} data-testid="timeline-pref" /> Timeline</label>
-        <label className="inline"><input type="checkbox" checked={tableView} onChange={(e) => setUiPref("table_view", e.target.checked)} data-testid="table-view" /> Table view</label>
+      <div className="panel section-card" data-testid="section-appearance"><Title>Appearance</Title>
+        <ThemePicker />
+        {palettes[theme].lights.length > 0 && <label className="inline"><input type="checkbox" checked={gradient} onChange={(e) => setUiPref("gradient", e.target.checked)} data-testid="gradient" /> Gradients</label>}
         <label className="inline"><input type="checkbox" checked={nicks} onChange={(e) => setUiPref("nicknames", e.target.checked)} data-testid="nicks" /> Player nicknames</label>
       </div>
-      <div className="panel section-card" data-testid="section-timezone"><h2>Time zone</h2>
+      <div className="panel section-card" data-testid="section-timezone"><Title>Time zone</Title>
         <TimeZonePicker />
       </div>
-      {user.telegram && <div className="panel section-card" data-testid="section-notify"><h2>Notifications</h2>
+      {user.telegram && <div className="panel section-card" data-testid="section-notify"><Title>Notifications</Title>
         <NotifyPage />
       </div>}
-      {!user.demo && app.leagueId && <div className="panel section-card" data-testid="section-widget"><h2>Phone widget</h2>
+      {!user.demo && app.leagueId && <div className="panel section-card" data-testid="section-widget"><Title>Phone widget</Title>
         <WidgetLink leagueId={app.leagueId} />
       </div>}
-      {!user.demo && <div className="panel section-card" data-testid="section-league"><h2>League</h2>
+      {!user.demo && <div className="panel section-card" data-testid="section-league"><Title>League</Title>
         <LeaguePage leagueId={app.leagueId} setLeagueId={app.setLeagueId} />
       </div>}
       </Dialog>

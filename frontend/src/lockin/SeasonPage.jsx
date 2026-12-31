@@ -1,4 +1,7 @@
 import React, { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Title, Label, SubLabel } from "../core/Title.jsx";
+import GameStatus from "../core/GameStatus.jsx";
+import { GLIDE_END, gliding } from "../core/glide.js";
 import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
 import Skeleton from "../core/Skeleton.jsx";
@@ -13,11 +16,11 @@ import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
 import { fmt, timeOf, tipInfo, todayIso } from "./tz.js";
-import { canStart, isLocked, reseat, swapSteps, swapText } from "./swaps.js";
+import { canStart, isLocked, reseat, swapSteps } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { hang } from "../core/hang.js";
 import StatTable from "../core/StatTable.jsx";
-import { Num, Swap } from "../core/motion.jsx";
+import { Num } from "../core/motion.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
 import useBackdrop from "../core/useBackdrop.js";
@@ -32,7 +35,7 @@ const md = (d) => d.slice(5).replace("-", "/");
 export const fp = (x) => (x == null ? "" : x.toFixed(2));
 const SPACER = 16;
 const NARROW = "(max-width: 1279px)";
-const useMedia = (q) => useSyncExternalStore(
+export const useMedia = (q) => useSyncExternalStore(
   (cb) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
   () => window.matchMedia(q).matches);
 const useNarrow = () => useMedia(NARROW);
@@ -40,7 +43,7 @@ const useThin = () => useMedia("(max-width: 999px)");
 /** Phone width: matches the 699px breakpoint in ui-apple/apple.css. */
 export const useMobile = () => useMedia("(max-width: 699px)");
 
-export function TeamName({ t, cls = "", size = 24, record = true, rank = true, mine = false, streak = false }) {
+export function TeamName({ t, cls = "", size = 24, record = true, rank = true, trend = true, mine = false, streak = false }) {
   const rec = record && t.wins != null;
   const run = streak && t.results ? t.results.match(/(.)\1*$/)?.[0] : null;   // "LWWWW" -> "WWWW", shown as 4W
   return (
@@ -50,7 +53,7 @@ export function TeamName({ t, cls = "", size = 24, record = true, rank = true, m
         <span className={cls}>{t.name}</span>
         {(rec || (t.user && t.user !== t.name)) && <span className="small muted team-sub">
           {t.user && t.user !== t.name && <span className="team-user">{t.user}</span>}
-          {rec && <span className="team-rec" data-testid="team-record">{t.wins}-{t.losses}{t.ties ? `-${t.ties}` : ""}{t.last === "W" && <span className="good-text"> ▲</span>}{t.last === "L" && <span className="warn-text"> ▼</span>}{run && ` ${run.length}${run[0]}`}{rank && t.rank != null && ` (#${t.rank})`}</span>}
+          {rec && <span className="team-rec" data-testid="team-record">{t.wins}-{t.losses}{t.ties ? `-${t.ties}` : ""}{trend && t.last === "W" && <span className="good-text"> ▲</span>}{trend && t.last === "L" && <span className="warn-text"> ▼</span>}{run && ` ${run.length}${run[0]}`}{rank && t.rank != null && ` (#${t.rank})`}</span>}
         </span>}
       </span>
     </span>
@@ -87,7 +90,7 @@ export function TeamPanel({ abbr, leagueId, refreshKey, onOpenPid, onClose }) {
               <TeamLink abbr={g.opp}><img src={teamLogo(g.opp)} alt="" width={22} height={22} /></TeamLink>
               <TeamLink abbr={g.opp}>{t.names[g.opp] || g.opp}</TeamLink>
               {g.result && <><strong className={`tp-wl ${g.result === "W" ? "tp-w" : "warn-text"}`}>{g.result}</strong><span className="tp-result">{g.pts}-{g.opp_pts}</span></>}
-              {g.status === "in_game" && g.pts != null && <span className="tp-result tp-live" data-testid="team-live-score"><small className="gp-live">LIVE</small> <Num>{g.pts}</Num>-<Num>{g.opp_pts}</Num></span>}
+              {g.status === "in_game" && g.pts != null && <span className="tp-result tp-live" data-testid="team-live-score"><GameStatus state="in" detail={g.detail} /> <Num>{g.pts}</Num>-<Num>{g.opp_pts}</Num></span>}
             </div>
           ))}</DragScroll>
         )}
@@ -144,7 +147,6 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
     if (n) owner[normName(n)] = { sid, team: t.user || t.name, mine: t.is_user };
   }
   const { mins, countdown, when } = tipInfo(g?.tip);
-  const status = !g ? "" : g.state === "in" ? quarters(g.detail) : g.state === "post" ? "Final" : countdown;
   return (
     <div className="panel scroll game-panel" data-testid="game-panel">
       <button className="sidebar-close" onClick={onClose} title="Close game" data-testid="game-close" aria-label="Close game"><Icon name="x" /></button>
@@ -152,7 +154,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
         <div className="gp-score">
           {g.teams.map((t, i) => (
             <React.Fragment key={t.abbr}>
-              {i === 1 && <div className="gp-status">{g.state !== "in" && g.state !== "post" && mins > 0 && <span className="small muted">TIPS IN</span>}<Swap as="span" id={g.state} className={g.state === "in" ? "gp-live" : ""}>{status}</Swap><span className="small muted">{when}</span></div>}
+              {i === 1 && <div className="gp-status">{g.state !== "in" && g.state !== "post" && mins > 0 && <span className="small muted">TIPS IN</span>}<GameStatus state={g.state} detail={g.detail}>{countdown}</GameStatus><span className="small muted">{when}</span></div>}
               <div className={`gp-team ${i ? "gp-home" : ""}`}>
                 {t.logo && <TeamLink abbr={t.abbr}><img src={t.logo} alt="" width={40} height={40} /></TeamLink>}
                 <div><div className="gp-abbr"><TeamLink abbr={t.abbr} />{g.state !== "pre" && t.record && <span className="gp-rec"> {t.record}</span>}</div>
@@ -163,7 +165,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
         </div>
         {g.teams.some((t) => t.players.length) && (
           <section className="gp-section" data-testid="game-leaders">
-            <h4>Top performers</h4>
+            <Title>Top performers</Title>
             <div className="gp-leaders">{g.teams.map((t) => (
               <div key={t.abbr}>
                 <div className="gp-leaders-team">{t.logo && <TeamLink abbr={t.abbr}><img src={t.logo} alt="" width={18} height={18} /></TeamLink>}<TeamLink abbr={t.abbr} /></div>
@@ -190,7 +192,7 @@ export function GamePanel({ sel, data, leagueId, onOpenPid, onClose }) {
           const rows = [...t.players].sort((a, b) => b.starter - a.starter || b.min - a.min);
           return (
             <section key={t.abbr} className={`gp-section gp-tint-${i % 2}`}>
-              <h4><TeamLink abbr={t.abbr}>{t.name}</TeamLink></h4>
+              <Title><TeamLink abbr={t.abbr}>{t.name}</TeamLink></Title>
               {g.state === "pre" ? null : rows.length ? (
                 <StatTable className="gp-box"><thead><tr><th>Player</th><th className="num">FP</th>{BOX_COLS.map(([h]) => <th key={h} className="num">{h}</th>)}</tr></thead>
                   <tbody>{rows.map((r) => {
@@ -232,7 +234,7 @@ export const lockableOf = (p) => {
 };
 export const pct = (x) => `${((x ?? 0) * 100).toFixed(1)}%`;   // win chances: one decimal everywhere
 
-function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day, lane, cols, team, onOpen }) {
+function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day, lane, team, onOpen }) {
   const graph = useNarrow();
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
@@ -253,28 +255,23 @@ function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day
           g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
           lockDate === g.date ? "locked" : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && "can't be locked",
         ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
+        const at = timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a");
+        const pace = live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : "";
         return (
           <span key={g.date} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
-            style={cols ? { gridColumn: cols.indexOf(g.date) + 1 } : lane?.xs ? { left: lane.xs.get(tipMs(g)) ?? 0, ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
+            style={lane?.xs ? { left: lane.left(lane.xs.get(tipMs(g)) ?? 0), ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
             className={`game-chip ${graph ? "graph" : ""} ${played ? "played" : ""} ${live ? "live" : ""} ${out ? "dim" : sits ? "sits" : g.date === today && upcoming ? "today" : ""} ${lockDate === g.date ? "locked" : ""} ${day ? (out || sits ? "" : g.date === day && upcoming ? "pick" : lockDate === g.date || live || (g.state === "post" && !dead) ? "" : "dim") : ""} ${dead ? "dead" : ""} ${onOpen && g.event ? "openable" : ""}`}
             data-tip={tip}>
-            {cols && <img className="gch-bg" src={teamLogo(g.opp)} alt="" />}
-            <span className="gch-day">{live ? shortQuarter(g.detail) : cols ? `${g.home ? "vs" : "@"} ${g.opp}` : dayName(g.date)} <span className="gch-time">{live ? "LIVE"
-              : played ? "final" : timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a")}</span></span>
+            <span className="gch-day">{live ? <GameStatus state="in" detail={g.detail} /> : <>{dayName(g.date)} <span className="gch-time">{played ? <GameStatus state="post" /> : at}</span></>}</span>
             {lockDate === g.date && <span className="gch-lockbadge" data-testid="lock-badge" role="img" aria-label="Locked"><LockIcon /></span>}
             {graph ? <><span className="gch-fp"><Num>{fp(played ? g.fp : exp)}</Num></span>
-              {live && <span className={`gch-exp ${g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span>}</> : <span className="gch-fp"><Num>{played ? fp(g.fp) : "—"}</Num><span className={`gch-exp ${live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : ""}`}><Num>{fp(exp)}</Num></span></span>}
+              {live && <span className={`gch-exp ${pace}`}><Num>{fp(exp)}</Num></span>}</> : <span className="gch-fp"><Num>{played ? fp(g.fp) : "—"}</Num><span className={`gch-exp ${pace}`}><Num>{fp(exp)}</Num></span></span>}
           </span>
         );
       });
-  if (cols) return <span className="chips-lane"><span className="chips-table" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>{chips}</span></span>;
   if (!lane) return <span className="chips-row">{chips}</span>;
   return <span className="chips-lane">{lane.xs ? chips : <span className="chips-row">{chips}</span>}</span>;
 }
-
-export const quarters = (detail) => (detail || "").replace(/^(.+) - (\d)(?:st|nd|rd|th)$/, "Q$2 $1").replace(/^(.+) - (\d?OT)$/, "$2 $1")
-  .replace(/\b(\d)(?:st|nd|rd|th)\b/g, "Q$1");
-export const shortQuarter = (detail) => quarters(detail).replace("End of ", "End ").replace("Start of ", "Start ").replace("Halftime", "Half") || "—";
 
 const boxLine = (b, min) => `${min != null ? `${Math.round(min)} MIN, ` : ""}${b.pts} PTS, ${b.reb} REB, ${b.ast} AST, ${b.stl} STL, ${b.blk} BLK\n${b.fgm}/${b.fga} FG, ${b.tpm} 3PM, ${b.ftm}/${b.fta} FT, ${b.to} TO, ${b.pf} PF`;
 
@@ -324,15 +321,10 @@ function laneXs(games, width) {
   return { xs: place(s, h, CHIP_W), scale: 1 };
 }
 
-function laneAt(xs, ms, start, end, width) {
-  const pts = [[start, -8], ...xs, [Math.max(end, start + 1), width]];
-  if (ms <= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
-    const [t1, x1] = pts[i], [t0, x0] = pts[i - 1];
-    if (ms <= t1) return t1 === t0 ? x1 : x0 + ((ms - t0) / (t1 - t0)) * (x1 - x0);
-  }
-  return width;
-}
+const chipLeft = (width) => (x) => {
+  const chip = (CHIP_FULL * parseFloat(getComputedStyle(document.documentElement).fontSize)) / 16 + CHIP_INSET;
+  return width > chip ? `calc((100% - ${chip}px) * ${x / (width - chip)})` : x;
+};
 
 const sameFields = (a, b) => a === b || (!!a && !!b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
 const sameCard = (a, b) => Object.keys(a).every((k) => (k === "r" ? sameFields(a.r, b.r) : a[k] === b[k]));
@@ -346,7 +338,7 @@ export function TeamHeadshot({ sid, src, name, team, size, tip }) {
   );
 }
 
-const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, mine, stuck, side, day, lane, cols }) {
+const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, stuck, side, day, lane }) {
   const nicks = useUiPref("nicknames");
   if (!r) return <div className={`mu-card empty ${side}`}><span className="muted small">empty</span></div>;
   const p = data.players[r.sid] || { games: [] };
@@ -363,7 +355,7 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, min
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={mine ? day || data.day : day} lockDate={locked ? r.lock_date : null} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane} cols={cols}
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={day} lockDate={locked ? r.lock_date : null} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane}
           onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null} />
       </div>
     </div>
@@ -388,7 +380,7 @@ export function flashEl(el) {
 }
 
 export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pill, strip }) {
-  const narrow = useNarrow(), thin = useThin(), mobile = useMobile(), arrows = useUiPref("swap_arrows") && !mobile, timeline = useUiPref("timeline"), tableView = useUiPref("table_view"), gutter = !arrows ? 0 : narrow ? 60 : ARROW_GUTTER;
+  const narrow = useNarrow(), thin = useThin(), mobile = useMobile();
   const idxOf = (rid) => data.matchups.findIndex((pair) => pair.some((m) => m.roster_id === rid));
   const mineIdx = Math.max(0, idxOf(plan.roster_id));
   const [idx, setIdx] = useState(() => (focus && idxOf(focus.rid) >= 0 ? idxOf(focus.rid) : mineIdx));
@@ -408,7 +400,6 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
   const leftRid = pair.some((m) => m.roster_id === pick) ? pick : idx === mineIdx ? plan.roster_id : pair[0]?.roster_id;
   useEffect(() => { onShow?.(leftRid); }, [leftRid]);
   // The names follow the pick at once; `shown` (the lineup and numbers) stays on screen until the pick's plan has loaded.
-  const isMine = shown.roster_id === plan.roster_id;
   const teamOf = (rid) => data.teams.find((t) => t.roster_id === rid);
   const left = teamOf(leftRid), right = teamOf(pair.find((m) => m.roster_id !== leftRid)?.roster_id);
   // The sections above the lineup change height with the matchup: scroll by as much, so the strip stays under the pointer.
@@ -418,7 +409,7 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
   React.useLayoutEffect(() => {
     const el = held.current, was = heldTop.current;
     if (!el || was == null) return;
-    const panel = el.closest(".matchup"), box = panel.closest(".ap-center");
+    const panel = el.closest(".panel"), box = panel.closest(".ap-center");
     const scroller = box && getComputedStyle(box).overflowY === "auto" ? box : window;
     const moved = () => el.getBoundingClientRect().top - was;
     // Again for a moment: the sections above settle over a few frames. Any scroll or touch of yours ends it.
@@ -435,16 +426,10 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
     events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
     return () => { cancelAnimationFrame(frame); events.forEach((e) => window.removeEventListener(e, stop)); };
   }, [shown.roster_id]);
-  const [at, setAt] = useState(null);
-  const tl = shown?.timeline, nowMs = data.now ? Date.parse(data.now) : Date.now();
-  const atMs = Math.max(at ?? nowMs, nowMs);
+  const nowMs = data.now ? Date.parse(data.now) : Date.now();
   const gap = data.sleeper_gap;
   const gamesOf = React.useMemo(() => Object.fromEntries(Object.entries(data.players).map(([sid, p]) => [sid, p.games])), [data.players]);
-  const best = bestLineup(shown, atMs, data.roster_positions, false, gamesOf), them = bestLineup(shown?.opponent, atMs, data.roster_positions, true, gamesOf);
-  const [view, setView] = useState("best");
-  const differs = !!shown && best.rows.some((r, i) => r.slot !== shown.players[i].slot);
-  const me = differs && view === "sleeper" ? bestLineup(shown, atMs, data.roster_positions, true, gamesOf) : best;
-  const seg = me.seg;
+  const mine = bestLineup(shown, nowMs, data.roster_positions, gamesOf).rows, theirs = shown.opponent?.players || [];
   const gridRef = React.useRef(null);
   const flashed = React.useRef(null);
   useEffect(() => {
@@ -457,33 +442,27 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
     [...panel.querySelectorAll(`.mu-card.${side}`), panel.querySelector(side === "left" ? ".mu-head > .mu-team:not(.right)" : ".mu-head > .mu-team.right")].forEach((el) => el && flashEl(el));
   });
-  const [lane, setLane] = useState(null);
+  const [laneW, setLaneW] = useState();
   React.useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return undefined;
     const measure = () => {
-      const g = grid.getBoundingClientRect().left;
-      const side = (s) => [...grid.querySelectorAll(`.mu-card.${s} .chips-lane`)];
-      const L = side("left"), R = side("right");
-      if (!L.length && !R.length) return;
-      const w = Math.min(...[...L, ...R].map((e) => e.getBoundingClientRect().width));
-      const edge = (els) => (els.length ? els[0].getBoundingClientRect().left - g : null);
-      const l = edge(L), r = edge(R);
-      setLane((o) => (o && o.w === w && o.l === l && o.r === r ? o : { w, l, r }));
+      if (gliding()) return;
+      const lanes = [...grid.querySelectorAll(".mu-card .chips-lane")];
+      if (lanes.length) setLaneW(Math.min(...lanes.map((e) => e.getBoundingClientRect().width)));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(grid);
-    return () => ro.disconnect();
+    window.addEventListener(GLIDE_END, measure);
+    return () => { ro.disconnect(); window.removeEventListener(GLIDE_END, measure); };
   });
   const games = (players) => players.flatMap((r) => (data.players[r.sid]?.games || []).map((g) => [tipMs(g), g.date]));
-  const xs = React.useMemo(() => (narrow ? { xs: null } : laneXs([...games(shown?.players || []), ...games(shown?.opponent?.players || [])], lane?.w - CHIP_INSET)),
-    [shown, data.players, lane?.w, narrow]);
-  const cols = React.useMemo(() => (!tableView || mobile ? null
-    : [...new Set([...games(shown?.players || []), ...games(shown?.opponent?.players || [])].map((g) => g[1]))].sort()), [shown, data.players, tableView, mobile]);
+  const xs = React.useMemo(() => (narrow ? { xs: null } : { ...laneXs([...games(shown?.players || []), ...games(shown?.opponent?.players || [])], laneW - CHIP_INSET), left: chipLeft(laneW) }),
+    [shown, data.players, laneW, narrow]);
   const o = shown.opponent;
-  const L = bySlot(me.rows, data.roster_positions, data.reserve_slots);
-  const R = o ? bySlot(them.rows, data.roster_positions, data.reserve_slots) : { lines: [], bench: [], ir: [] };
+  const L = bySlot(mine, data.roster_positions, data.reserve_slots);
+  const R = o ? bySlot(theirs, data.roster_positions, data.reserve_slots) : { lines: [], bench: [], ir: [] };
   const irRows = Math.max(L.ir.length, R.ir.length);
   const allRows = L.lines.length + Math.max(L.bench.length, R.bench.length) + irRows;
   const nBench = Math.max(L.bench.length, R.bench.length);
@@ -494,17 +473,22 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
   const stuck = (r, rows) => (r && !canStart(r, rows, data.roster_positions) ? "every slot he fits is locked" : "");
   const row = (l, r, key, slot, first, gr) => (
     <React.Fragment key={key}>
-      <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} mine={isMine} stuck={stuck(l?.r, me.rows)} side="left" day={seg?.date} lane={xs} cols={cols} /></div>
+      <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={l?.r} open={open} openGame={openGame} stuck={stuck(l?.r, mine)} side="left" day={data.day} lane={xs} /></div>
       <div className={`mu-slot ${first ? "first" : ""}`} style={{ gridRow: gr }}><PosTag text={slot} /></div>
-      {!thin && <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={r?.r} open={open} openGame={openGame} stuck={stuck(r?.r, them.rows)} side="right" day={them.seg?.date} lane={xs} cols={cols} /></div>}
+      {!thin && <div className="mu-cell" style={{ gridRow: gr }}><PlayerCard data={data} r={r?.r} open={open} openGame={openGame} stuck={stuck(r?.r, theirs)} side="right" day={data.day} lane={xs} /></div>}
     </React.Fragment>
   );
   const benchAt = L.lines.length + 2, irAt = benchAt + nBench + (nBench ? 1 : 0);
   return (
-    <div className={`panel matchup ${thin ? "thin" : ""} ${mobile ? "mobile" : ""} ${arrows ? "" : "no-arrows"} ${tableView && !mobile ? "table-view" : ""}`} data-testid="my-week" style={{ "--gut": `${gutter}px` }}>
-      {timeline && !mobile && tl?.segments.length > 0 && <Timeline tl={tl} nowMs={nowMs} atMs={atMs} setAt={setAt} view={differs ? view : "best"} setView={setView} differs={differs} />}
-      {gap && <div className="small muted mu-gap" data-testid="sleeper-gap">Sleeper still shows yesterday's lineup: the arrows start from it, so skip any move you've already made.</div>}
+    <>
+    <section className="panel ap-strip">
+      <Title>Matchups</Title>
       <div ref={held}>{strip}</div>
+    </section>
+    <div className={`panel matchup ${thin ? "thin" : ""} ${mobile ? "mobile" : ""}`} data-testid="my-week">
+      <Title>Lineup</Title>
+      {gap && <div className="small muted mu-gap" data-testid="sleeper-gap">Sleeper still shows yesterday's lineup, so skip any swap you've already made.</div>}
+      <div className="mu-sides">
       <div className="mu-head">
         <div className="mu-team">
           <TeamName t={left} cls="mc-name" size={34} mine={leftRid === plan.roster_id} />
@@ -512,20 +496,11 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
         </div>
         {!thin && <div className="mu-team right">
           {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{hasMax(o) && <span className="mu-exp-total"><Num key={shown.roster_id}>{o.expected}</Num></span>}</span>}
-          {o && <span className="small muted">{o.locked} locked</span>}
           {right ? <TeamName t={right} cls="mc-name" size={34} /> : <span className="mc-name">no opponent</span>}
         </div>}
       </div>
       <div className="mu-scroll">
-      {cols && lane && <div className="mu-days" data-testid="mu-days">{[lane.l, lane.r].filter((x) => x != null).map((x, i) => (
-        <div key={i} className="mu-days-row" style={{ left: x, width: lane.w, gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
-          {cols.map((d) => <span key={d} className={d === data.today ? "is-today" : undefined}>{dayName(d)}</span>)}</div>))}</div>}
-      <div className="mu-grid with-arrows" ref={gridRef} style={{ gridTemplateRows: tracks.join(" "), minHeight: minH }}>
-        {arrows && <SwapArrows pairs={me.pairs} side="left" gutter={gutter} names={(sid) => data.players[sid]?.name || sid} />}
-        {!thin && arrows && <SwapArrows pairs={them.pairs} side="right" gutter={gutter} names={(sid) => data.players[sid]?.name || sid} />}
-        {timeline && !tableView && tl && lane && xs.xs?.size > 0 && [["l", lane.l], ["r", lane.r]].filter(([, x]) => x != null).map(([k, x]) => (
-          <div key={k} className="time-line" data-testid={`time-line-${k}`} style={{ left: x + laneAt(xs.xs, atMs, Date.parse(tl.start), Date.parse(tl.end), lane.w) - 1 }} />
-        ))}
+      <div className="mu-grid" ref={gridRef} style={{ gridTemplateRows: tracks.join(" "), minHeight: minH }}>
         {L.lines.map((l, i) => row(l, R.lines[i], `s${i}`, l.slot, false, i + 1))}
         {nBench > 0 && <div className="mu-divider" style={{ gridRow: benchAt - 1 }} />}
         {Array.from({ length: nBench }, (_, i) => row(L.bench[i], R.bench[i], `b${i}`, "BN", false, benchAt + i))}
@@ -533,16 +508,16 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
         {Array.from({ length: irRows }, (_, i) => row(L.ir[i], R.ir[i], `i${i}`, "IR", false, irAt + i))}
       </div>
       </div>
+      </div>
     </div>
+    </>
   );
 }
 
 const GAME_MS = 135 * 60000;
-export function bestLineup(team, atMs, positions, asIs, games = {}) {
-  const tl = team?.timeline, players = team?.players || [];
-  const seg = tl?.segments[Math.max(0, tl.segments.findIndex((s) => atMs < Date.parse(s.to)))];
-  const seats = seg ? seg.seats : team?.today?.seats;
-  if (!seats) return { seg, rows: players, pairs: [] };
+export function bestLineup(team, atMs, positions, games = {}) {
+  const players = team?.players || [], seats = team?.today?.seats;
+  if (!seats) return { rows: players, pairs: [] };
   const best = {};
   for (const [slot, sids] of Object.entries(seats)) for (const sid of sids) best[sid] = slot;
   const now = Object.fromEntries(players.map((r) => [r.sid, r.slot]));
@@ -555,94 +530,13 @@ export function bestLineup(team, atMs, positions, asIs, games = {}) {
     || (r.slot === "BN" && playing(r.sid))).map((r) => r.sid));
   const after = reseat(now, Object.fromEntries(players.map((r) => [r.sid, best[r.sid] || (r.slot === "IR" ? "IR" : "BN")])), pos, positions, fixed);
   const rows = players.map((r) => ({ ...r, slot: after[r.sid] }));
-  return { seg, rows: asIs ? players : rows, pairs: swapSteps(now, after, pos, !asIs) };
+  return { rows, pairs: swapSteps(now, after, pos) };
 }
 
 /** Whether a team's expected total is worth showing beside its score: it differs, or games are still to come. */
 const hasMax = (t) => t.games_left > 0 || Math.abs(t.expected - t.points) >= 0.005;
 
 const ROW_MIN = 54;
-const ARROW_GUTTER = 80;
-function SwapArrows({ pairs, side, names, gutter = ARROW_GUTTER }) {
-  const svgRef = React.useRef(null);
-  const [lines, setLines] = useState([]);
-  const key = pairs.map((p) => `${p.n}:${p.a}>${p.b}`).join(",");
-  React.useLayoutEffect(() => {
-    const grid = svgRef.current?.parentElement;
-    if (!grid) return undefined;
-    const measure = () => {
-      const top = grid.getBoundingClientRect().top;
-      const mid = (sid) => {
-        const el = grid.querySelector(`.mu-card.${side}[data-testid="mu-${sid}"]`);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return r.top + r.height / 2 - top;
-      };
-      setLines(pairs.map((p) => ({ ...p, y1: mid(p.b), y2: mid(p.a) })).filter((l) => l.y1 != null && l.y2 != null)
-        .sort((a, b) => Math.abs(a.y1 - a.y2) - Math.abs(b.y1 - b.y2)));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(grid);
-    return () => ro.disconnect();
-  }, [key]);
-  const step = Math.min(13, (gutter - 24) / Math.max(1, lines.length));
-  const label = {};
-  for (const s of pairs) {
-    if (pairs.some((o) => o.n !== s.n && [o.in, o.out].some((x) => x === s.in || x === s.out))) label[s.n] = Object.keys(label).length + 1;
-  }
-  const end = gutter - 6;
-  return (
-    <svg ref={svgRef} className={`swap-arrows ${side}`} width={gutter} data-testid={`swap-arrows-${side}`}>
-      {lines.map((l, i) => {
-        const x = end - 12 - i * step, r = 6, dir = l.y2 < l.y1 ? -1 : 1;
-        const color = `var(--pos-${(String(l.slot).match(/PG|SG|SF|PF|C/) || ["C"])[0]})`;
-        const chained = label[l.n] != null;
-        const mid = l.y1 + (l.y2 - l.y1) * [0.5, 0.3, 0.7][i % 3], gap = chained ? 10 : 0;
-        const d = `M ${end - 5} ${l.y1} H ${x + r} Q ${x} ${l.y1} ${x} ${l.y1 + dir * r} V ${mid - dir * gap} `
-          + `M ${x} ${mid + dir * gap} V ${l.y2 - dir * r} Q ${x} ${l.y2} ${x + r} ${l.y2} H ${end - 5}`;
-        const head = (y) => `${end - 6},${y - 5} ${end + 1},${y} ${end - 6},${y + 5}`;
-        return (
-          <g key={l.n} style={{ color }}>
-            <title>{swapText(l, names)}</title>
-            <path d={d} className="swap-path" />
-            <polygon points={head(l.y1)} fill="currentColor" />
-            <polygon points={head(l.y2)} fill="currentColor" />
-            {chained && <text className="swap-n" x={side === "right" ? -x : x} y={mid} transform={side === "right" ? "scale(-1,1)" : undefined}>{label[l.n]}</text>}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-const STEP_MS = 15 * 60000;
-
-function Timeline({ tl, nowMs, atMs, setAt, view, setView, differs }) {
-  const start = Date.parse(tl.start), end = Date.parse(tl.end);
-  const frac = (ms) => Math.min(1, Math.max(0, (ms - start) / (end - start)));
-  const at = (ms) => `calc(${frac(ms)} * (100% - 16px) + 8px)`;
-  const days = Array.from({ length: 7 }, (_, i) => Date.parse(tl.start.slice(0, 10)) + i * 86400000);   // game dates, whatever the zone
-  return (
-    <div className="timeline" data-testid="timeline">
-      <button className="tl-next" onClick={() => setView(view === "best" ? "sleeper" : "best")} disabled={!differs} data-testid="lineup-toggle"
-        data-tip={differs ? "Switch between the best lineup and the lineup in Sleeper now." : "The Sleeper lineup is already the best one."}>
-        <span className="tl-next-head"><span className="tl-next-label">LINEUP</span></span>
-        <strong className="tl-toggle-val"><span className={view === "best" ? "" : "off"}>Best</span><span className={view === "best" ? "off" : ""}>Current</span></strong>
-      </button>
-      <div className="tl-main">
-        <div className="tl-days">{days.map((d) => <span key={d}>{fmt(d, { weekday: "short", timeZone: "UTC" })} {fmt(d, { month: "2-digit", day: "2-digit", timeZone: "UTC" })}</span>)}</div>
-        <div className="tl-bar">
-          <div className="tl-past" style={{ width: at(nowMs) }} />
-          {tl.segments.slice(0, -1).map((s) => <div key={s.to} className="tl-mark" style={{ left: at(Date.parse(s.to)) }} />)}
-          <input type="range" min={start} max={end} step={STEP_MS} value={Math.round((atMs - start) / STEP_MS) * STEP_MS + start}
-            onChange={(e) => setAt(Math.max(Number(e.target.value), nowMs))} aria-label="Lineup time" data-testid="timeline-slider" />
-          <span className="tl-time" style={{ left: at(atMs) }} data-testid="timeline-time">{fmt(atMs, { hour: "numeric", minute: "2-digit" })}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const newsTime = (iso) => {
   if (!iso) return "";
@@ -682,7 +576,7 @@ function TeamsReport({ leagueId, open, refreshKey }) {
   const order = (ps) => [...ps].sort((a, b) => !!b.starter - !!a.starter || (a.role?.rank ?? 99) - (b.role?.rank ?? 99));
   return (
     <div className="panel news-teams" data-testid="teams-report">
-      <h3>Teams Report</h3>
+      <Title>Teams report</Title>
       {!r ? <Skeleton kind="injuries" label="Loading injuries" /> : r.teams.map((t, i) => (
         <div key={t.abbr} className="tr-team clickable" onClick={() => openTeam?.(t.abbr)} data-testid={`report-${t.abbr}`}>
           <span className="muted tr-rank">{i + 1}</span>
@@ -768,7 +662,7 @@ export function NewsView({ leagueId, open, refreshKey }) {
       </div>, document.querySelector(".ap") || document.body)}
     <div className="news-col">
       <div className="panel news-filters" data-testid="news-filters">
-        {mobile && <button type="button" onClick={() => setTeamsOpen(true)} data-testid="teams-report-open">Teams Report</button>}
+        {mobile && <button type="button" onClick={() => setTeamsOpen(true)} data-testid="teams-report-open">Teams report</button>}
         <SearchInput aria-label="Search player, team, manager or note" value={q} onChange={setQ} data-testid="news-search" />
         <TeamPick value={nba} onChange={setNba} teams={nbaTeams} />
         {tab === "league" && <select value={mgr} onChange={(e) => setMgr(e.target.value)} data-testid="news-manager"><option value="">All managers</option>{managers.map((m) => <option key={m}>{m}</option>)}</select>}
@@ -793,11 +687,10 @@ function BestGames({ leagueId, week, openPid, openGame }) {
   const games = useGet(`/leagues/${leagueId}/season/best` + qs({ week }), { fallback: { games: [] } })?.games;
   return (
     <div className="panel" data-testid="best-games">
-      <h3>Best games</h3>
+      <Title>Best games</Title>
       {!games ? <Skeleton kind="best" /> : !games.length ? <div className="muted small">No games played yet.</div> : (
         <div className="best-games">{games.map((b, i) => {
           const g = b.game, sides = [[b.team, g.score], [g.opp, g.opp_score]], [away, home] = g.home ? [sides[1], sides[0]] : sides;
-          const status = g.state === "in" ? quarters(g.detail) : g.state === "post" ? "Final" : "";
           return (
             <div key={`${b.sid}-${g.date}`} className="best-game">
               <span className="best-rank">{i + 1}</span>
@@ -813,7 +706,7 @@ function BestGames({ leagueId, week, openPid, openGame }) {
                 onClick={g.event && openGame ? () => openGame({ game: g, team: b.team, sid: b.sid, name: b.name }) : undefined}>
                 {[away, home].map(([abbr, pts]) => (
                   <div key={abbr} className={`best-gc-team ${abbr === b.team ? "his" : ""}`}><TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" width={16} height={16} /></TeamLink> {abbr}<strong><Num>{pts ?? "—"}</Num></strong></div>))}
-                <div className="best-gc-status"><span className={g.state === "in" ? "gp-live" : ""}>{status}</span> {dayName(g.date)}</div>
+                <div className="best-gc-status"><GameStatus state={g.state} detail={g.detail} /> {dayName(g.date)}</div>
               </div>
             </div>
           );
@@ -836,18 +729,18 @@ function WeekReport({ data, leagueId, onPick }) {
   const percent = (t) => `${Math.round(t.share * 100)}%`;
   const ofMax = (t) => `${fp(t.points)} of ${fp(t.perfect)} FP`;
   const tile = (label, t, line) => t && (
-    <div className="wr-tile"><span className="ap-label">{label}</span>{line && <span className="small muted">{line}</span>}
+    <div className="wr-tile"><Label>{label}</Label>{line && <span className="small muted">{line}</span>}
       <div className="wr-team clickable" onClick={() => onPick(t.roster_id)}><TeamName t={t} size={28} /><strong>{fp(t.points)}</strong></div></div>
   );
   const most = rep.teams[0], least = rep.teams[rep.teams.length - 1];
   return (
     <>
       <div className="panel" data-testid="week-report">
-        <h3>Week {rep.week} report</h3>
+        <Title>Week {rep.week} report</Title>
         <div className="wr-grid">{tile("Best team", rep.best)}{tile("Worst team", rep.worst)}</div>
       </div>
       <div className="panel" data-testid="league-awards">
-        <h3>League awards</h3>
+        <Title>League awards</Title>
         <div className="wr-grid">
           {tile("Most efficient manager", most, `${percent(most)} efficiency, ${ofMax(most)}`)}
           {tile("Least efficient manager", least, `${percent(least)} efficiency, ${ofMax(least)}`)}
@@ -856,7 +749,7 @@ function WeekReport({ data, leagueId, onPick }) {
         </div>
       </div>
       <div className="panel" data-testid="peak-performance">
-        <h3>Peak performance</h3>
+        <Title>Peak performance</Title>
         {rep.teams.map((t, i) => (
           <div key={t.roster_id} className="pp-row clickable" onClick={() => onPick(t.roster_id)}>
             <b className="pp-rank">{i + 1}</b>
@@ -877,9 +770,9 @@ function AiBrief({ leagueId }) {
   if (!b?.team && !b?.nba) return null;
   return (
     <div className="panel" data-testid="ai-brief">
-      <h2>AI Daily Report</h2>
-      {b.team && <div className="wr-recap"><h4>Your team</h4><p className={hang(b.team)}>{b.team}</p></div>}
-      {b.nba && <div className="wr-recap"><h4>Around the NBA</h4><p className={hang(b.nba)}>{b.nba}</p></div>}
+      <Title>AI daily report</Title>
+      {b.team && <div className="wr-recap"><SubLabel>Your team</SubLabel><p className={hang(b.team)}>{b.team}</p></div>}
+      {b.nba && <div className="wr-recap"><SubLabel>Around the NBA</SubLabel><p className={hang(b.nba)}>{b.nba}</p></div>}
     </div>
   );
 }
@@ -904,7 +797,7 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
     <>
       <AiBrief leagueId={leagueId} />
       <div className="panel">
-        <h3>Matchups</h3>
+        <Title>Matchups</Title>
         <div className="league-matchups">
           {data.matchups.map((pair, i) => {
             const ask = askOf(pair), p = ask && (plans[ask.url] ?? peek(ask.url)), waiting = ask && p == null;
@@ -916,7 +809,7 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
                 return (
                   <div key={m.roster_id} className={`lm-row clickable ${t.is_user ? "me" : ""} ${!over || !other ? "" : (m.points || 0) > (other.points || 0) ? "won" : (m.points || 0) < (other.points || 0) ? "lost" : ""}`}
                     onClick={() => openMatchup(m.roster_id)} data-tip="Jump to this team's matchup">
-                    <TeamName t={t} size={36} mine={!!t.is_user} />
+                    <TeamName t={t} size={36} rank={false} trend={false} mine={!!t.is_user} />
                     <span className="lm-score">
                       {waiting && <span className="mu-exp-total sk" aria-hidden="true">000.00</span>}
                       {w?.exp != null && Math.abs(w.exp - (m.points || 0)) >= 0.005 && <span className="mu-exp-total" data-tip="Expected final FP this week (as on Today)"><Num>{fp(w.exp)}</Num></span>}
@@ -944,7 +837,7 @@ function FreeToWatch({ players, weakest, onSelect }) {
   const change = (label, was, now) => now != null && <span className="fw-stat"><small>{label}</small>{was != null && <span className="muted">{was} →</span>}<strong>{now}</strong></span>;
   return (
     <div className="panel waivers" data-testid="free-to-watch">
-      <h3>Free agents to watch</h3>
+      <Title>Free agents to watch</Title>
       <div className="fw-grid">{players.map((p) => (
         <button type="button" key={p.sleeper_id} className="wr-tile fw-card" onClick={() => onSelect(p.player_id)}>
           <span className="fw-head">
@@ -985,7 +878,7 @@ export function WaiversView({ leagueId, onSelect }) {
     {w.watch?.length > 0 && <FreeToWatch players={w.watch} weakest={w.weakest} onSelect={onSelect} />}
     <div className="panel waivers" data-testid="waivers">
       <div className="wv-head">
-        <h3>Best available</h3>
+        <Title>Best available</Title>
         <span className="wv-chip">{faab ? "Blind FAAB" : `${w.type} priority`}</span>
         <span className="wv-chip">Runs {w.runs.map((r) => fmt(r, { weekday: "short" })).join(" & ")} at {timeOf(w.next_run)}</span>
         <span className="wv-next" data-testid="waiver-next">Next run <strong>{runDay} {timeOf(w.next_run)}</strong> <span className="muted">in {until}</span></span>
