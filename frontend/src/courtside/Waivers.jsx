@@ -1,0 +1,59 @@
+import Skeleton from "../core/Skeleton.jsx";
+import { PosTag } from "../core/Pos.jsx";
+import useGet from "../core/useGet.js";
+import { untilText } from "../lockin/SeasonPage.jsx";
+import { fmt, timeOf } from "../lockin/tz.js";
+import { Section, Who, signed, useOrder } from "./parts.jsx";
+
+const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];
+const OWN = ["owned", "started", "games_left", "games_next"];
+const share = (x) => (x != null ? `${x.toFixed(1)}%` : "-");
+const day = (r) => fmt(r, { weekday: "short" });
+
+export default function Waivers({ leagueId, onSelect }) {
+  const w = useGet(`/leagues/${leagueId}/season/waivers`);
+  const { th, order } = useOrder(null);
+  if (!w) return <Skeleton kind="waivers" label="Loading free agents" />;
+  if (w.error) return <div className="sb-empty" data-testid="waivers-error"><h1>Free agents didn't load</h1><p>{w.error}</p></div>;
+  const faab = w.type === "FAAB", mins = Math.max(0, Math.round((Date.parse(w.next_run) - Date.now()) / 60000));
+  const claims = order(w.claims, (c, k) => (k === "name" ? c.name : OWN.includes(k) ? c[k] : c.season?.[k]));
+  const best = (w.watch || []).filter((p) => p.best), rising = (w.watch || []).filter((p) => p.rising);
+  return (
+    <div data-testid="waivers">
+      <div className="sb-run">
+        <div className="lead"><span>Claims run in</span><strong data-testid="waiver-next">{untilText(mins)}</strong><small>{day(w.next_run)} {timeOf(w.next_run)}, then every {[...new Set(w.runs.map((r) => fmt(r, { weekday: "long" })))].join(" and ")}</small></div>
+        {faab ? <div><span>FAAB left</span><strong>${w.faab_left}</strong><i className="sb-meter"><i style={{ width: `${(100 * w.faab_left) / w.budget}%` }} /></i><small>of ${w.budget}, blind bids</small></div> : <div><span>Claim order</span><strong>{w.type}</strong><small>priority</small></div>}
+        {w.weakest?.length > 0 && <div className="drops"><span>Your lowest, last 7 days</span><ul>{w.weakest.map((c) => <li key={c.sleeper_id}><button type="button" onClick={() => onSelect(c.player_id)}>{c.name}</button><b>{c.fp.toFixed(1)}</b></li>)}</ul></div>}
+      </div>
+      {(best.length > 0 || rising.length > 0) && (
+        <div className="sb-watch" data-testid="free-to-watch">
+          {best.length > 0 && <Section title="Best free agent by position" note="FP/G last week">
+            <ol className="sb-bypos">{best.map((p) => (
+              <li key={p.sleeper_id}><PosTag text={p.best} /><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} /><b>{p.week_fp?.toFixed(1)}</b>{p.why && <p>{p.why}</p>}</li>
+            ))}</ol></Section>}
+          {rising.length > 0 && <Section title="On the rise" note="Last 7 days against the 3 weeks before">
+            <table className="sb-table sb-rise"><thead><tr><th>Player</th><th className="num">Minutes</th><th className="num">FP/G</th><th className="num">Change</th></tr></thead>
+              <tbody>{rising.map((p) => (
+                <tr key={p.sleeper_id}><td><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} />{p.why && <p>{p.why}</p>}</td>
+                  <td className="num"><small>{p.was?.min}</small>{p.min}</td><td className="num"><small>{p.was?.fp?.toFixed(1)}</small>{p.fp?.toFixed(1)}</td>
+                  <td className="num sb-good">{p.was?.fp != null && p.fp != null && signed(p.fp - p.was.fp)}</td></tr>
+              ))}</tbody></table></Section>}
+        </div>
+      )}
+      <Section title="Best available" note={`${w.claims.length} free agents`}>
+        {!w.claims.length ? <p className="sb-quiet">No free agents found.</p> : (
+          <div className="sb-scroll"><table className="sb-table">
+            <thead><tr>{th("name", "Player", { left: true, first: "asc" })}{STATS.map(([k, l]) => th(k, l, { testid: `sort-${k}` }))}
+              {th("owned", "Rostered", { tip: "The share of all Sleeper leagues that have him on a roster.", testid: "sort-owned" })}{th("started", "Started", { tip: "The share of all Sleeper leagues that started him this week.", testid: "sort-started" })}
+              {th("games_left", "Games left", { tip: `His games this week after a claim lands (${day(w.next_run)} ${timeOf(w.next_run)}).`, testid: "sort-games_left" })}{th("games_next", "Next week", { tip: "Games next week", testid: "sort-games_next" })}</tr></thead>
+            <tbody>{claims.map((c) => (
+              <tr key={c.player_id}><td><Who sid={c.sleeper_id} name={c.name} team={c.team} pos={c.pos} tag={c.injury_tag} onClick={() => onSelect(c.player_id)} /></td>
+                {STATS.map(([k]) => <td key={k} className={`num ${k === "fp" ? "strong" : ""}`} data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : c.season[k]) : "-"}</td>)}
+                <td className="num">{share(c.owned)}</td><td className="num">{share(c.started)}</td><td className="num strong">{c.games_left}</td><td className="num strong">{c.games_next}</td></tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </Section>
+    </div>
+  );
+}

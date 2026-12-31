@@ -449,17 +449,22 @@ def test_display_settings_are_saved_on_the_account(app):
     on; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    assert c.get("/api/auth/me").json()["ui"] == {"nicknames": True, "theme": "default", "gradient": True, "side_collapsed": False, "timezone": ""}
-    assert c.put("/api/auth/ui", json={"nicknames": True, "theme": "navy", "gradient": False, "side_collapsed": True, "timezone": "Asia/Manila"}).json() == {"nicknames": True, "theme": "navy", "gradient": False, "side_collapsed": True, "timezone": "Asia/Manila"}
-    assert c.get("/api/auth/me").json()["ui"]["theme"] == "navy"
+    first = {"nicknames": True, "theme": "scorebook", "scorebook_color": "blue", "courtside_color": "cobalt", "side_collapsed": False, "timezone": ""}
+    assert c.get("/api/auth/me").json()["ui"] == first
+    changed = {"nicknames": True, "theme": "courtside", "scorebook_color": "plum", "courtside_color": "orange", "side_collapsed": True, "timezone": "Asia/Manila"}
+    assert c.put("/api/auth/ui", json=changed).json() == changed
+    assert c.get("/api/auth/me").json()["ui"] == changed
     assert c.put("/api/auth/ui", json={"timezone": "Mars/Olympus"}).status_code == 422
-    assert c.put("/api/auth/ui", json={"theme": "plaid"}).status_code == 422
+    assert c.put("/api/auth/ui", json={"theme": "navy"}).status_code == 422
+    assert c.put("/api/auth/ui", json={"theme": "courtside", "courtside_color": "plum"}).status_code == 422
 
 
-def test_an_account_saved_with_the_old_x_setting_keeps_the_x_theme():
-    assert get_ui({"ui": '{"x_theme": true}'})["theme"] == "x"
-    assert get_ui({"ui": '{"x_theme": false}'})["theme"] == "default"
-    assert "x_theme" not in get_ui({"ui": '{"x_theme": true}'})
+def test_an_account_saved_with_a_deleted_theme_gets_scorebook():
+    for saved in ('{"theme": "navy", "gradient": false}', '{"x_theme": true}', '{"theme": "default"}', "{}"):
+        ui = get_ui({"ui": saved})
+        assert (ui["theme"], ui["scorebook_color"], ui["courtside_color"]) == ("scorebook", "blue", "cobalt")
+        assert not {"gradient", "x_theme"} & ui.keys()
+    assert get_ui({"ui": '{"theme": "courtside", "courtside_color": "orange"}'})["courtside_color"] == "orange"
 
 
 def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):

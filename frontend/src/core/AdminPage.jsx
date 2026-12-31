@@ -8,11 +8,11 @@ import Icon from "./Icon.jsx";
 import { Err, Num, Swap, shake } from "./motion.jsx";
 import SearchInput from "./SearchInput.jsx";
 
-const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
+export const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 
 /** The Telegram bot every alert goes out from: which one, and a field to switch or remove it. Switching unlinks every
  *  chat, because a different bot can't message people who never pressed Start in it. */
-function BotSettings() {
+export function BotSettings() {
   const [bot, setBot] = useState(null);
   const [token, setToken] = useState("");
   const field = useRef(null);
@@ -105,7 +105,7 @@ function Recipients({ total, telegram, value, onChange, testid }) {
 const chosen = (total, value) => (value === null ? `all ${total} users` : value.length > 5 ? `${value.length} users` : value.map((u) => u.email).join(", "));
 
 /** The last 50 Telegram messages sent to a chosen manager. `refresh` changes when new ones may have gone out. */
-function SentMessages({ refresh }) {
+export function SentMessages({ refresh }) {
   const [user, setUser] = useState(null);
   const [got, setGot] = useState(null);
   const [error, setError] = useState("");
@@ -135,7 +135,7 @@ function SentMessages({ refresh }) {
 }
 
 /** Send a Telegram message from the bot to every linked user (premium and up) or the chosen ones. */
-function SendTelegram({ total }) {
+export function SendTelegram({ total }) {
   const [to, setTo] = useState(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -173,7 +173,7 @@ function SendTelegram({ total }) {
 
 /** Post a banner across the top of the site for everyone or chosen users (they see it until they dismiss it), and the
  *  latest banners with how many people dismissed each and a button to take one down. */
-function SiteBannerForm({ total, banners, onChange }) {
+export function SiteBannerForm({ total, banners, onChange }) {
   const [to, setTo] = useState(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -213,7 +213,7 @@ function SiteBannerForm({ total, banners, onChange }) {
   );
 }
 
-const shortDay = (iso) => new Date(`${iso}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+export const shortDay = (iso) => new Date(`${iso}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /** A circle filled by how many of all users `n` is, with the count in it. tone "now" is the green of someone being online. */
 function UserRing({ n, of, label, tone = "" }) {
@@ -280,10 +280,10 @@ function DayChart({ title, days, foot }) {
 
 /** Admin tab: how many users are active, the account types, sign-ins, sign-ups, demo visits and alerts by day, the most recently
  *  seen users with their username in each league, messages and banners, and the data pull. */
-const KIND = { owner: "Owner", admin: "Admin", premium: "Premium", user: "User" };
+export const KIND = { owner: "Owner", admin: "Admin", premium: "Premium", user: "User" };
 const GIVES = { admin: "the Admin tab, data updates, Telegram alerts, and can change other people's type", premium: "Telegram alerts", user: "their own leagues only" };
 
-export default function AdminPage({ onPoolChanged }) {
+export function useAdmin() {
   const [st, setSt] = useState(null);
   const [error, setError] = useState("");
   const load = () => api.get("/admin/stats").then(setSt).catch((e) => setError(e.message));
@@ -307,6 +307,11 @@ export default function AdminPage({ onPoolChanged }) {
     () => api.put(`/admin/leagues/${l.id}/you`, { manager_id: id }));
   const removeLeague = (u, l) => change(`Remove ${u.email} from ${l.name || l.id}? Their lock answers and watched players in it are deleted. Nothing changes in Sleeper, and they can add the league again.`,
     () => api.del(`/admin/leagues/${l.id}`));
+  return { st, setSt, error, setRole, setYou, removeLeague };
+}
+
+export default function AdminPage({ onPoolChanged }) {
+  const { st, setSt, error, setRole, setYou, removeLeague } = useAdmin();
   return (
     <div className="ap-page ap-view-admin" data-testid="admin">
       <div className="ap-top"><h1 className="ap-title">Admin<span>{st ? `${st.leagues} ${st.leagues === 1 ? "league" : "leagues"}, ${st.players} players in the pool` : <Skeleton kind="inline" />}</span></h1></div>

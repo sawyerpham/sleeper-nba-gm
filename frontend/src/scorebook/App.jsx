@@ -32,12 +32,13 @@ import { watchTopEdges } from "../core/topEdge.js";
 import { fmt, timeOf } from "../lockin/tz.js";
 
 
-const SIDE = [["season", "calendar", "Today"], ["standings", "trophy", "League"], ["news", "news", "News"], ["waivers", "user-plus", "Waivers"], ["draft", "gavel", "Draft"]];
+export const SIDE = [["season", "calendar", "Today"], ["standings", "trophy", "League"], ["news", "news", "News"], ["waivers", "user-plus", "Waivers"], ["draft", "gavel", "Draft"]];
+export const NEWS_MS = 5 * 60000;
 const TITLES = { week: "Today", league: "League", news: "News", waivers: "Waivers", players: "Research" };
-const PLAYERS_TAB = ["players", "users", "Research"];
+export const PLAYERS_TAB = ["players", "users", "Research"];
 
 /** Whether the league's Sleeper draft is over (Sleeper's league status), remembered per league so the menu doesn't flicker. */
-function useDrafted(leagueId) {
+export function useDrafted(leagueId) {
   const key = `da.drafted.${leagueId}`;
   const [done, setDone] = useState(() => localStorage.getItem(key) === "1");
   useEffect(() => {
@@ -56,7 +57,7 @@ function useDrafted(leagueId) {
 const CALL_ICON = { swap: "swap", gtd: "alert", out: "alert", lock: "lock", alert: "alert" };
 
 /** An admin's banner (Admin > Site banner) across the top until this user dismisses it; checked every 5 minutes. */
-function SiteBanner() {
+export function SiteBanner() {
   const [b, setB] = useState(null);
   useEffect(() => {
     const load = () => api.get("/auth/banner").then((r) => setB(r.banner)).catch(() => {});
@@ -124,7 +125,7 @@ function Frame({ app, side, children }) {
   const settle = (e) => { if (e.target === box.current && e.propertyName === "grid-template-columns") endGlide(box.current); };
   const item = (id, icon, label, active, onClick) => (
     <button key={id} className={active ? "active" : ""} aria-current={active || undefined} onClick={onClick} aria-label={label} data-testid={`tab-${id}`} {...sideTip(mini, label)}>
-      <span className="ap-tile"><Icon name={icon} /></span><span className="ap-side-label">{label}</span>
+      <span className="ap-tile"><Icon name={icon} filled={active} /></span><span className="ap-side-label">{label}</span>
     </button>
   );
   const verb = collapsed ? "Expand" : "Collapse";
@@ -132,7 +133,7 @@ function Frame({ app, side, children }) {
     <div className={`ap ${mini ? "mini" : ""}`} ref={box} onTransitionEnd={settle}>
       <aside className="ap-side">
         <div className="ap-brand">
-          <button className="ap-brand-icon" onClick={() => app.setTab("home")} aria-label="Home" title="Home" data-testid="home"><Icon name="ball" /></button>
+          <button className="ap-brand-icon" onClick={() => app.setTab("home")} aria-label="Home" title="Home" data-testid="home" aria-current={app.tab === "home" || undefined}><Icon name="ball" filled={app.tab === "home"} /></button>
           <LeagueSwitch app={app} mini={mini} />
         </div>
         <nav className="ap-nav">{side.map(([id, icon, label]) => item(id, icon, label, app.tab === id, () => app.setTab(id)))}</nav>
@@ -192,11 +193,28 @@ export default function App({ user }) {
 
 const SETTLE_MS = 800;   // no new matchup pick for this long: load it
 
+export function useShownPlan(leagueId, s, focusRid) {
+  const [other, setOther] = useState(null);
+  const week = s.data?.week, myRid = s.plan?.roster_id;
+  const asked = useRef(0);
+  useEffect(() => {
+    const n = ++asked.current, rid = focusRid ?? myRid;
+    if (rid == null || week == null) return undefined;
+    const t = setTimeout(() => {
+      if (rid === myRid) setOther(null);
+      else api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: rid })).then((p) => { if (n === asked.current) setOther({ week, plan: p }); }).catch(() => {});
+    }, SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [focusRid, myRid, week, leagueId, s.data]);
+  return { shown: other && other.week === week ? other.plan : s.plan, forget: () => setOther(null) };
+}
+
 function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   const s = useSeason(leagueId, onWeek);
-  // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
-  useEffect(() => { if (view !== "week") { s.clearMatchup(); setOther(null); } }, [view]);
   const [focusRid, setFocusRid] = useState(null);
+  const { shown, forget } = useShownPlan(leagueId, s, focusRid);
+  // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
+  useEffect(() => { if (view !== "week") { s.clearMatchup(); forget(); } }, [view]);
   const [pill, setPill] = useState(null);
   const mobile = useMobile();
   useEffect(() => {
@@ -205,22 +223,8 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   });
-  const [other, setOther] = useState(null);
   const backdrop = useBackdrop(s.close);
   useBackClose(!!s.cur, s.close, s.back);
-  const week = s.data?.week, myRid = s.plan?.roster_id;
-  // The other side on screen changes only once the pick has settled (stepping through matchups asks for nothing) and its
-  // plan has arrived, so everything switches together; until then the last one stays up.
-  const asked = useRef(0);   // the newest pick or lock tap: an older answer is dropped (useSeason does the same)
-  useEffect(() => {
-    const n = ++asked.current, rid = focusRid ?? myRid;
-    if (rid == null || week == null) return undefined;
-    const t = setTimeout(() => {
-      if (rid === myRid) setOther(null);
-      else api.get(`/leagues/${leagueId}/season/plan` + qs({ week, roster_id: rid })).then((p) => { if (n === asked.current) setOther({ week, plan: p }); }).catch(() => {});   // the next refresh asks again
-    }, SETTLE_MS);
-    return () => clearTimeout(t);
-  }, [focusRid, myRid, week, leagueId, s.data]);
   if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
   if (s.error && !s.data) return <div className="panel error">{s.error}</div>;
   if (!s.data || !s.plan) return (
@@ -233,7 +237,6 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
     </div>
   );
   const { data, plan } = s;
-  const shown = other && other.week === data.week ? other.plan : plan;
   const strip = <MatchupStrip leagueId={leagueId} data={data} mine={plan.roster_id} rid={focusRid ?? plan.roster_id} onPick={(rid) => { setFocusRid(rid); setPill({ rid }); }} />;
   return (
     <TeamLinkContext.Provider value={s.openTeam}>
@@ -256,7 +259,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
             </section>
           </div>
         )}
-        {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={s.tick} /></div>}
+        {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} /></div>}
         {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
         {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} /></div>}
         {view === "players" && <div className="ap-scroll"><PlayersView leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
@@ -295,7 +298,7 @@ function MatchupStrip({ leagueId, data, mine, rid, onPick }) {
               // The League tab's matchup row, the win chance under the score to fit six cards across.
               return t && (
                 <button key={id} {...side} className={`lm-row ${result} ${side.className}`}>
-                  <TeamName t={t} size={28} rank={false} trend={false} mine={id === mine} />
+                  <TeamName t={t} rank={false} trend={false} mine={id === mine} />
                   <span className="lm-score">
                     {w && Math.abs(w.expected - w.points) >= 0.005 && <span className="mu-exp-total"><Num>{fp(w.expected)}</Num></span>}
                     <strong><Num>{fp(w?.points ?? m.points ?? 0)}</Num></strong>
@@ -345,7 +348,7 @@ function Widgets({ data, plan, shown, open }) {
               const e = lockEdge(r), best = r.lock_at?.[0], fpOnly = decided(p), g = lockFp(r);
               return (
                 <button key={r.sid} className="ap-lock" onClick={() => open(r.sid)}>
-                  <Headshot sleeperId={r.sid} name={r.name} size={30} />
+                  <Headshot sleeperId={r.sid} name={r.name} />
                   <span className="ap-lock-main"><strong>{r.name}</strong>
                     <span>Lock {best && <><PosTag text={best.slot} /> </>}for <Num>{fp(r.x)}</Num> FP</span>
                     {fpOnly ? <span><Num>{fp(r.slot_w ?? r.w)}</Num> FP expected if you wait</span>
@@ -375,7 +378,7 @@ const MASCOT = String.raw`    /\_/\
    '-...-'`;
 
 /** A call's words (text, or text mixed with tags) with its numbers live. */
-const liveWords = (x) => [x].flat().map((w, i) => (typeof w === "string" ? <Num key={i}>{w}</Num> : w));
+export const liveWords = (x) => [x].flat().map((w, i) => (typeof w === "string" ? <Num key={i}>{w}</Num> : w));
 
 /** The Calls list: each call says what to do in white (title, maybe a second line); grey lines under it give the numbers. */
 function Calls({ data, plan }) {
@@ -386,11 +389,11 @@ function Calls({ data, plan }) {
       {!plan && <div className="ap-row"><Skeleton kind="inline" /></div>}
       {plan && !calls.length && <div className="ap-row ap-empty ap-mascot-row"><pre className="ap-mascot" role="img" aria-label="Nothing to do right now">{MASCOT}</pre></div>}
       {calls.map((c) => (
-        <div key={c.key} className={`ap-row ap-call ${c.tone}`} data-testid="watch-line">
+        <div key={c.key} className="ap-row" data-testid="watch-line">
           <span className="ap-call-icon"><Icon name={CALL_ICON[c.kind] || "alert"} /></span>
           <span className="ap-call-body"><strong>{liveWords(c.title)}</strong>{c.line && <strong>{liveWords(c.line)}</strong>}
             {c.sub?.map((x, i) => <span key={i} className="small muted">{liveWords(x)}</span>)}</span>
-          {c.game ? <GameStatus className="ap-call-when" state={c.game.state} detail={c.game.detail} /> : <Swap as="span" className="ap-call-when">{c.until ?? (!c.when || c.when === "now" ? "Now" : timeOf(c.when))}</Swap>}
+          {c.game ? <GameStatus className="ap-call-when" state={c.game.state} detail={c.game.detail} /> : <Swap as="span" className={`ap-call-when ${c.until ? "wait" : ""}`}>{c.until || (c.until === "" || !c.when || c.when === "now" ? "Now" : timeOf(c.when))}</Swap>}
         </div>
       ))}
     </section>
@@ -424,7 +427,7 @@ function AppleStandings({ data, onPick }) {
           <React.Fragment key={t.roster_id}>
             <div className={`ap-st-row ${t.is_user ? "me" : ""} ${cut && standing.indexOf(t) < cut ? "in" : ""}`}>
               <b className="ap-st-rank">{standing.indexOf(t) + 1}</b>
-              <button type="button" className="ap-st-team" onClick={() => onPick(t.roster_id)} title="Open this team"><TeamName t={t} size={32} rank={false} mine={t.is_user} streak /></button>
+              <button type="button" className="ap-st-team" onClick={() => onPick(t.roster_id)} title="Open this team"><TeamName t={t} rank={false} mine={t.is_user} streak /></button>
               <strong className="ap-st-num ap-st-pf"><Num>{fp(t.fpts)}</Num></strong>
               <span className="ap-st-num ap-st-pa">{diff != null && <Num>{fp(t.fpts_against)}</Num>}</span>
               <b className={`ap-st-num ap-st-diff ${diff >= 0 ? "good-text" : "warn-text"}`}>{diff != null && <Num>{`${diff >= 0 ? "+" : "−"}${fp(Math.abs(diff))}`}</Num>}</b>
@@ -438,7 +441,7 @@ function AppleStandings({ data, onPick }) {
   );
 }
 
-/** The day's NBA games, before tip with the point spread on the favorite's row; on a phone folded shut under its heading until tapped open. */
+/** The day's NBA games; on a phone folded shut under its heading until tapped open. */
 function Slate({ data, s }) {
   const { date, list } = slate(data);
   const mobile = useMobile();
@@ -453,9 +456,8 @@ function Slate({ data, s }) {
         <div key={g.event} role="button" tabIndex={0} className={`ap-row ap-game ${g.state}`} onClick={() => s.openGame(g.sel)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) s.openGame(g.sel); }}>
           <span className="ap-teams">
             {[[g.away, g.awayScore, g.homeScore, g.awayRecord], [g.home, g.homeScore, g.awayScore, g.homeRecord]].map(([t, sc, opp, rec]) => (
-              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img src={teamLogo(t)} alt="" width={26} height={26} /></TeamLink><strong>{mascot(t)}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" ? <b><Num>{sc ?? ""}</Num></b> : g.favorite === t && <b className="ap-line" data-tip={`Point spread: ${t} favored by ${-g.spread}`}>{g.spread}</b>}{g.state === "post" && +sc > +opp && <i className="ap-win" aria-hidden="true" />}</span>
+              <span key={t} className={`ap-team${g.state === "post" && +sc < +opp ? " lost" : ""}`}><TeamLink abbr={t}><img className="pic" src={teamLogo(t)} alt="" /></TeamLink><strong>{mascot(t)}</strong>{rec && <small className="ap-rec">{rec}</small>}{g.state !== "pre" && sc != null && <b><Num>{sc}</Num></b>}{g.state === "post" && +sc > +opp && <i className="ap-win" aria-hidden="true" />}</span>
             ))}
-            {g.state === "pre" && !g.favorite && <b className="ap-vs">-</b>}
           </span>
           <span className="ap-meta">
             <GameStatus className="ap-game-status" state={g.state} detail={g.detail}>{timeOf(g.tip)}</GameStatus>

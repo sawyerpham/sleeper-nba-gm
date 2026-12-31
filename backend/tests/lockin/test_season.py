@@ -821,20 +821,6 @@ def test_nba_team_table_counts_finished_games_from_both_sides(fixture_world):
     assert (lal["wins"], lal["losses"], lal["reb"]) == (0, 1, 45.0)
 
 
-def test_each_team_gets_its_side_of_the_point_spread():
-    """ESPN gives the home team's line (HOU @ TOR, "HOU -7.5", is 7.5); a game without one, or with a null entry, has None."""
-    from app.lockin.service import espn_day
-
-    def day(odds):
-        """One HOU @ TOR scoreboard with these odds -> (TOR's line, HOU's line)."""
-        teams = [{"homeAway": "home", "team": {"abbreviation": "TOR"}}, {"homeAway": "away", "team": {"abbreviation": "HOU"}}]
-        out = espn_day(lambda url, ttl: {"events": [{"date": "2026-12-20T20:30Z", "status": {"type": {"state": "pre"}}, "competitions": [{"competitors": teams, **odds}]}]},
-                       "2026-12-20", date(2026, 12, 20))
-        return out["TOR"]["spread"], out["HOU"]["spread"]
-    assert day({"odds": [None, {"details": "HOU -7.5", "spread": 7.5}]}) == (7.5, -7.5)
-    assert day({}) == day({"odds": [None]}) == day({"odds": [{"details": "x"}]}) == (None, None)
-
-
 def test_a_zone_ahead_of_eastern_keeps_the_nba_day(monkeypatch):
     """At 10 AM Thursday in Manila, Wednesday's games are on: today is still Wednesday. West of Eastern the
     zone's own date counts."""

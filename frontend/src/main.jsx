@@ -1,14 +1,17 @@
 import { createRoot } from "react-dom/client";
-import App from "./ui-apple/App.jsx";
-import AuthGate from "./core/Auth.jsx";
+import ScorebookApp from "./scorebook/App.jsx";
+import CourtsideApp from "./courtside/App.jsx";
+import { SignIn } from "./courtside/Entry.jsx";
+import AuthGate, { Login } from "./core/Auth.jsx";
 import "virtual:colors.css";   // colors.js as CSS (vite.config.js)
-import "./ui-apple/apple.css";
-import "./x.css";
+import "./scorebook/layout.css";
+import "./scorebook/scorebook.css";
+import "./courtside/courtside.css";
 import { startEarly } from "./api.js";
 import { SEASON_VIEWS, startingTab } from "./core/Shell.jsx";
 import keyboardClicks from "./core/keyboardClicks.js";
 import { shake } from "./core/motion.jsx";
-import { savedLook } from "./core/uiPrefs.js";
+import { savedLook, useUiPref } from "./core/uiPrefs.js";
 
 // Today's lineup is asked for while the sign-in check is still on its way, when this page opens on a season tab (a refusal just
 // means the check fails too, and the sign-in form shows).
@@ -34,7 +37,11 @@ document.addEventListener("scroll", (e) => {
 document.addEventListener("invalid", (e) => shake(e.target), true);
 
 keyboardClicks();
-document.documentElement.dataset.theme = "apple";   // before the sign-in gate, so the login page has the app's theme too
 savedLook();
 
-createRoot(document.getElementById("root")).render(<AuthGate>{(user) => <App user={user} />}</AuthGate>);
+function Root() {
+  const courtside = useUiPref("theme") === "courtside", Site = courtside ? CourtsideApp : ScorebookApp;
+  return <AuthGate SignIn={courtside ? SignIn : Login}>{(user) => <Site user={user} />}</AuthGate>;
+}
+
+createRoot(document.getElementById("root")).render(<Root />);

@@ -13,8 +13,6 @@ export default function useSeason(leagueId, onWeek) {
   const [data, setData] = useState(() => (leagueId && peek(weekUrl(leagueId, null))) || null);
   const [plan, setPlan] = useState(() => (leagueId && peek(planUrl(leagueId, null))) || null);
   const [error, setError] = useState("");
-  const [tick, setTick] = useState(0);
-  const [syncing, setSyncing] = useState(false);
   const [nav, setNav] = useState({ stack: [], i: -1 });
 
   // asked: the newest load; the answer to an older one is dropped.
@@ -54,12 +52,8 @@ export default function useSeason(leagueId, onWeek) {
     const back = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", back);
     return () => { over = true; clearTimeout(t); document.removeEventListener("visibilitychange", back); };
-  }, [load, tick, leagueId]);
+  }, [load, leagueId]);
 
-  const sync = () => {
-    setSyncing(true);
-    api.post(`/leagues/${leagueId}/season/sync`, {}).then(() => setTick((t) => t + 1)).catch((e) => setError(e.message)).finally(() => setSyncing(false));
-  };
   const gameKey = (g) => g && (g.game.event || `${g.game.date}-${g.team}`);
   const go = (entry) => setNav(({ stack, i }) => {
     const same = (a, b) => (a?.pid && a.pid === b.pid) || (a?.game && gameKey(a.game) === gameKey(b.game)) || (a?.team && a.team === b.team);
@@ -76,7 +70,7 @@ export default function useSeason(leagueId, onWeek) {
 
   return {
     // Another week forgets a jump to a manager's matchup, or that week's Today flashes their side again.
-    week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, tick, syncing, sync, matchup, openMatchup, clearMatchup: () => setMatchup(null),
+    week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,

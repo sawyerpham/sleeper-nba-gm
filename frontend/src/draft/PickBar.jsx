@@ -55,7 +55,7 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
     <div className="pick-bar" data-testid="pick-dialog">
       <div className="pick-main">
         <div className="pick-bar-head">
-          <Headshot sleeperId={player.sleeper_id || tier?.sleeper_id} name={player.full_name} size={48} />
+          <Headshot sleeperId={player.sleeper_id || tier?.sleeper_id} name={player.full_name} />
           <span className="label">{nominatedBy ? "On the block" : "Mark drafted"}</span>
           <span className="on-block" data-testid={nominatedBy ? "on-the-block" : undefined}>{player.full_name}</span>
           {nominatedBy && <span className="small muted">by {nominatedBy}</span>}

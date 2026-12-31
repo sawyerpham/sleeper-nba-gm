@@ -63,7 +63,7 @@ export default function RankingsTable({ rows, selectedId, onSelect, onBlock, liv
               </td>
               <td>
                 <div className="player-cell">
-                <Headshot sleeperId={r.sleeper_id} name={r.full_name} size={34} />
+                <Headshot sleeperId={r.sleeper_id} name={r.full_name} />
                 <div>
                 <div className="player-name">
                   {r.full_name}

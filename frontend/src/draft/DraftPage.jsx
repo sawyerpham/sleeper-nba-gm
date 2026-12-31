@@ -22,9 +22,9 @@ import Icon from "../core/Icon.jsx";
 import { Err } from "../core/motion.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 
-const POSITIONS = ["PG", "SG", "SF", "PF", "C"];
+export const POSITIONS = ["PG", "SG", "SF", "PF", "C"];
 
-export default function DraftPage({ leagueId, leagueName }) {
+export function useDraftRoom(leagueId, leagueName) {
   const [view, setView] = useState(null);
   const [settings, setSettings] = useState(null);
   const [rankings, setRankings] = useState([]);
@@ -153,8 +153,7 @@ export default function DraftPage({ leagueId, leagueName }) {
     });
   }, [rankings, filter, posFilter, sort]);
 
-  if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
-  if (!view) return <div className={`panel ${error ? "error" : ""}`}>{error || <Skeleton kind="draft" />}</div>;
+  if (!leagueId || !view) return { view: null, error };
 
   const live = view.status === "live";
   const bump = () => setRefreshKey((k) => k + 1);
@@ -221,6 +220,22 @@ export default function DraftPage({ leagueId, leagueName }) {
   const canNominate = (id) => { const m = view.managers.find((x) => x.manager_id === id); return m && m.budget.open_mandatory > 0; };
   const upcoming = [...order.slice(start), ...order.slice(0, start)].filter(canNominate).slice(1, 3).map(nameOf);
 
+  return {
+    view, settings, rankings, showAll, setShowAll, limit, setLimit, filter, setFilter, posFilter, setPosFilter, sort, onSort, visible, selected, setSelected,
+    pick, setPick, setDismissed, editPick, setEditPick, startOpen, setStartOpen, showOrder, setOrderOpen, view2, setView2, error, notice, refreshKey,
+    sync, setSync, syncInfo, liveLot, toasts, goToManager, colsRef, loadView, loadRankings, setView, live, bump, act, putOnBlock, onPicked, exportLeague,
+    nominated, nominatedName, markDrafted, recordTarget, userName, nameOf, upcoming,
+  };
+}
+
+export default function DraftPage({ leagueId, leagueName }) {
+  const room = useDraftRoom(leagueId, leagueName);
+  if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
+  if (!room.view) return <div className={`panel ${room.error ? "error" : ""}`}>{room.error || <Skeleton kind="draft" />}</div>;
+  const { view, settings, rankings, showAll, setShowAll, limit, setLimit, filter, setFilter, posFilter, setPosFilter, sort, onSort, visible, selected, setSelected,
+    pick, setPick, setDismissed, editPick, setEditPick, startOpen, setStartOpen, showOrder, setOrderOpen, view2, setView2, error, notice, refreshKey,
+    sync, setSync, syncInfo, liveLot, toasts, goToManager, colsRef, loadView, loadRankings, setView, live, bump, act, putOnBlock, onPicked, exportLeague,
+    nominated, nominatedName, markDrafted, recordTarget, userName, nameOf, upcoming } = room;
   return (
     <div className="ap-page ap-view-draft">
       <div className="ap-top"><h1 className="ap-title">Draft<span>{leagueName}</span></h1></div>

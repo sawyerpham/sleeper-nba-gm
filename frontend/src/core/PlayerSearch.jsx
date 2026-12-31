@@ -77,17 +77,17 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   /** One result: a manager, an NBA team or a player. `extra`: what goes at its right end. */
   const row = (r, extra) => r.roster_id != null ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-manager-${r.roster_id}`}>
-      <Headshot src={managers?.find((m) => m.roster_id === r.roster_id)?.avatar} name={r.user || r.name} size={28} />
+      <Headshot src={managers?.find((m) => m.roster_id === r.roster_id)?.avatar} name={r.user || r.name} size="sm" />
       <span className="search-name">{r.user || r.name} {r.user && r.name !== r.user && <span className="muted">{r.name}</span>}</span>{extra}
     </div>
   ) : r.abbr ? (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-team-${r.abbr}`}>
-      <img className="search-logo" src={teamLogo(r.abbr)} alt="" width={28} height={28} />
+      <img className="pic sm search-logo" src={teamLogo(r.abbr)} alt="" />
       <span className="search-name">{r.name} <span className="abbr-tag">{r.abbr}</span></span>{extra}
     </div>
   ) : (
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
-      <Headshot sleeperId={r.sleeper_id} name={r.full_name} size={28} />
+      <Headshot sleeperId={r.sleeper_id} name={r.full_name} size="sm" />
       <span className="search-name">{r.full_name} <span className="muted"><AbbrTag abbr={r.team_abbr} /> {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
       {r.drafted_by && <span className="badge">drafted: {r.drafted_by}</span>}
       {!recent && !r.has_stats && <span className="badge warn">no stats</span>}{extra}

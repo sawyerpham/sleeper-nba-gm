@@ -195,19 +195,26 @@ def known_zone(name: str) -> str:
     return name
 
 
+UI_CHOICES = {
+    "theme": ("scorebook", "courtside"),
+    "scorebook_color": ("blue", "plum", "teal"),
+    "courtside_color": ("cobalt", "orange", "teal"),
+}
+
+
 def get_ui(user: dict) -> dict:
     """The user's display settings from their row, defaults filled in."""
     saved = json.loads(user.get("ui") or "{}")
-    if saved.get("x_theme"):
-        saved.setdefault("theme", "x")
-    return {key: saved.get(key, default) for key, default in UI_DEFAULTS.items()}
+    ui = {key: saved.get(key, default) for key, default in UI_DEFAULTS.items()}
+    return {key: UI_DEFAULTS[key] if key in UI_CHOICES and value not in UI_CHOICES[key] else value for key, value in ui.items()}
 
 
 class UiIn(BaseModel):
     """PUT /auth/ui body: the display settings (Settings > Appearance, Time zone)."""
     nicknames: bool = True
-    theme: Literal["default", "violet", "navy", "lagoon", "boxscore", "hardwood", "x"] = "default"
-    gradient: bool = True
+    theme: Literal[UI_CHOICES["theme"]] = "scorebook"
+    scorebook_color: Literal[UI_CHOICES["scorebook_color"]] = "blue"
+    courtside_color: Literal[UI_CHOICES["courtside_color"]] = "cobalt"
     side_collapsed: bool = False
     timezone: str = Field("", max_length=64)   # an IANA name; "" follows the device
 

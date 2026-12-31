@@ -23,7 +23,7 @@ const longDate = (ms) => fmt(ms, { month: "short", day: "numeric", year: "numeri
 function TeamSide({ abbr, line, cls, right }) {
   return (
     <div className={`gp-team ${right ? "gp-home" : ""}`}>
-      <TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" width={40} height={40} /></TeamLink>
+      <TeamLink abbr={abbr}><img className="pic" src={teamLogo(abbr)} alt="" /></TeamLink>
       <div><div className="gp-abbr"><TeamLink abbr={abbr} /></div><div className={cls}>{line}</div></div>
     </div>
   );
@@ -40,8 +40,8 @@ function Averages({ a }) {
 }
 
 /** The team or teams of a season: logo and full name, in the order he played for them. */
-const Teams = ({ list }) => list.map((t) => <span key={t} className="team-tag season-team">
-  <img src={teamLogo(t)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />{teamName(t)}</span>);
+export const Teams = ({ list }) => list.map((t) => <span key={t} className="team-tag season-team">
+  <img className="pic sm" src={teamLogo(t)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />{teamName(t)}</span>);
 
 export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
   const g = sea.last_game, a = sea.averages, live = g?.state === "in";
@@ -130,7 +130,7 @@ const LOG_COLS = [["FPTS", (r) => f2(r.fp), "fp"], ["MIN", (r) => r.min, "min"],
   ["3PM", (r) => r.tpm, "tpm"], ["TO", (r) => r.to, "to"], ["PF", (r) => r.pf, "pf"],
   ["+/-", (r) => (r.pm > 0 ? `+${r.pm}` : r.pm), "pm"]];
 const LESS_IS_BETTER = new Set(["to", "pf"]);
-function logTone(k, v, avg) {
+export function logTone(k, v, avg) {
   if (v == null) return null;
   let rel = k === "pm" ? v / 10 : (v - avg) / Math.max(avg, 1);
   if (LESS_IS_BETTER.has(k)) rel = -rel;
@@ -179,7 +179,7 @@ export function SeasonLog({ sea, leagueId, onOpenGame, view, onView }) {
               )}
               <tr className={`${r.date === todayIso() ? "is-today" : ""} ${r.week % 2 ? "wk-alt" : ""} ${r.fp == null ? "muted" : onOpenGame ? "clickable" : ""}`}
                 onClick={r.fp != null && onOpenGame ? () => open(r) : undefined}>
-                <td>{r.week}</td><td>{r.home ? "" : "@"}<TeamTag abbr={r.opp} /></td><td>{mmdd(r.date)}</td>
+                <td>{r.week}</td><td><span className="log-opp">{r.home ? "" : "@"}<TeamTag abbr={r.opp} /></span></td><td>{mmdd(r.date)}</td>
                 {LOG_COLS.map(([h, f, k]) => {
                   const tone = r.fp == null ? null : logTone(k, r[k], avg[k]);
                   return <td key={h} className="num log-cell">
@@ -242,7 +242,7 @@ export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpen
   );
 }
 
-const KIND = { drafted: "Drafted", keeper: "Keeper", claimed: "Claimed", "picked up": "Added", "traded to": "Trade", dropped: "Dropped", added: "Added" };
+export const KIND = { drafted: "Drafted", keeper: "Keeper", claimed: "Claimed", "picked up": "Added", "traded to": "Trade", dropped: "Dropped", added: "Added" };
 export function SeasonHistory({ sea }) {
   const what = (a) => {
     const by = a.team || "?", price = a.price != null ? ` for $${a.price}` : "";

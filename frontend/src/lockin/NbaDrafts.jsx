@@ -21,12 +21,12 @@ const STATS = [["gp", "GP"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB"], ["a
 const collegeNote = (year) => (year < 2002 ? "No college stats this far back. Conferences are the colleges' 2001-02 ones." : year < 2005 ? "College stats start with the 2001-02 season." : "");
 
 /** The logo of a college (its dark-mode version on a dark page) or a country's flag, from ESPN's small-size image service. */
-function OriginLogo({ path, size = 44 }) {
+function OriginLogo({ path, size = "" }) {
   const url = (p) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/${p}.png&h=88&w=88`, x = useUiPref("theme") === "x";   // the X theme is always dark
   return (
     <picture>
       {path.startsWith("ncaa") && <source media={x ? "all" : "(prefers-color-scheme: dark)"} srcSet={url(path.replace("/500/", "/500-dark/"))} />}
-      <img src={url(path)} width={size} height={size} alt="" loading="lazy" />
+      <img className={`pic ${size}`} src={url(path)} alt="" loading="lazy" />
     </picture>
   );
 }
@@ -82,8 +82,8 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
     if (kind === "pos") return <PosTag text={value} />;
     if (kind === "owner") return owners.label({ kind, value });
     if (kind === "conf") return value !== "other" ? value : Number(year || years[0]) < 2002 ? "Other colleges" : "Below Division I";
-    if (kind === "team") return <>{TEAM_NAME[value] && <img className="pl-logo" src={teamLogo(value)} alt="" width={20} height={20} />}{teamName(value)}</>;
-    return <>{logos[value] && <OriginLogo path={logos[value]} size={20} />}{value}</>;
+    if (kind === "team") return <>{TEAM_NAME[value] && <img className="pic sm pl-logo" src={teamLogo(value)} alt="" />}{teamName(value)}</>;
+    return <>{logos[value] && <OriginLogo path={logos[value]} size="sm" />}{value}</>;
   };
   return (
     <div data-testid="nba-drafts">
@@ -107,13 +107,13 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
                   {rounds && p.round !== picks[i - 1]?.round && <tr className="log-break"><td colSpan={6 + STATS.length}><div className="log-break-line">Round {p.round}</div></td></tr>}
                   <tr className={p.card ? "clickable" : ""} onClick={p.card ? () => openPid(p.player_id) : undefined}>
                     <td className="num"><strong>{p.pick}</strong></td>
-                    <td><div className="wv-player"><TeamHeadshot src={`https://cdn.nba.com/headshots/nba/latest/260x190/${p.player_id}.png`} name={p.name} team={p.team_now} size={58} />
+                    <td><div className="wv-player"><TeamHeadshot src={`https://cdn.nba.com/headshots/nba/latest/260x190/${p.player_id}.png`} name={p.name} team={p.team_now} />
                       <div><strong>{p.name}</strong><div className="small muted">{p.team_now && <AbbrTag abbr={p.team_now} link />} <PosList list={p.pos} /></div></div></div></td>
                     <td className="nd-by">{p.first_team
                       ? <span className="nd-move"><Tag abbr={p.team} name={p.team_name} /><Icon name="arrow-right" size={20} label="traded, first played for" /><Tag abbr={p.first_team} /></span>
                       : <Tag abbr={p.team} name={p.team_name} />}</td>
                     <td className="nd-from"><div>{p.logo && <OriginLogo path={p.logo} />}<span data-tip={p.school_short === p.school ? undefined : p.school}>{p.school_short}</span></div></td>
-                    <td className="players-owner">{owner ? <TeamName t={owner} size={40} mine={owner.is_user} /> : <span className={p.team_now ? "muted" : "muted nd-gone"}>{p.team_now ? "Free agent" : "-"}</span>}</td>
+                    <td className="players-owner">{owner ? <TeamName t={owner} mine={owner.is_user} /> : <span className={p.team_now ? "muted" : "muted nd-gone"}>{p.team_now ? "Free agent" : "-"}</span>}</td>
                     <td className="nd-level"><div><span>NBA</span></div>{p.college && <div className="nd-college"><span>Col<i>lege</i></span></div>}</td>
                     {STATS.map(([k]) => <td key={k} className="num"><div className={career ? "" : "muted"}>{num(career, k)}</div>{p.college && <div className="nd-college">{num(p.college, k)}</div>}</td>)}
                   </tr>

@@ -1,36 +1,46 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api.js";
+import { themes } from "../colors.js";
 
-function last(key, fallback) {
-  try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
+function last(key) {
+  try { return localStorage.getItem(key) || ""; } catch { return ""; }
 }
 
-/** The signed-in account's display settings (Settings > Appearance, Time zone), kept on the server: loaded with /auth/me, saved by PUT /auth/ui. */
-let prefs = { nicknames: true, theme: last("da.theme", "default"), gradient: last("da.gradient", "on") === "on", side_collapsed: false, timezone: "" };
+const FIRST = Object.keys(themes)[0];
+export const colorKey = (theme) => `${theme}_color`;
+const firstColor = (theme) => Object.keys(themes[theme].choices)[0];
+
+function known(prefs) {
+  const out = { ...prefs, theme: Object.hasOwn(themes, prefs.theme) ? prefs.theme : FIRST };
+  for (const id of Object.keys(themes)) if (!Object.hasOwn(themes[id].choices, out[colorKey(id)])) out[colorKey(id)] = firstColor(id);
+  return out;
+}
+
+let prefs = known({ nicknames: true, theme: last("da.theme"), ...Object.fromEntries(Object.keys(themes).map((id) => [colorKey(id), last(`da.${colorKey(id)}`)])), side_collapsed: false, timezone: "" });
 const listeners = new Set();
 
 function showLook() {
-  const root = document.documentElement, { theme, gradient } = prefs;
-  root.toggleAttribute("data-flat", !gradient);
-  if (theme === "default") delete root.dataset.look; else root.dataset.look = theme;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
-    m.dataset.own ??= m.content;
-    m.content = theme === "default" ? m.dataset.own : getComputedStyle(root).getPropertyValue("--page").trim();
-  });
+  const root = document.documentElement;
+  root.dataset.theme = prefs.theme;
+  root.dataset.color = prefs[colorKey(prefs.theme)];
+  const page = getComputedStyle(root).getPropertyValue("--page").trim();
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = page; });
 }
 export function savedLook() {
   showLook();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showLook);
 }
 
-/** Take the settings the server sent (and tell the pages showing them). */
 export function loadUiPrefs(ui) {
-  prefs = { ...prefs, ...ui };
+  prefs = known({ ...prefs, ...ui });
   showLook();
-  try { localStorage.setItem("da.theme", prefs.theme); localStorage.setItem("da.gradient", prefs.gradient ? "on" : "off"); } catch { /* storage blocked */ }
+  try {
+    localStorage.setItem("da.theme", prefs.theme);
+    Object.keys(themes).forEach((id) => localStorage.setItem(`da.${colorKey(id)}`, prefs[colorKey(id)]));
+    localStorage.removeItem("da.gradient");
+  } catch {}
   listeners.forEach((f) => f());
 }
-/** Change one setting at once on screen, then save the set on the account. */
 export function setUiPref(key, value) {
   loadUiPrefs({ [key]: value });
   api.put("/auth/ui", prefs).catch(() => {});

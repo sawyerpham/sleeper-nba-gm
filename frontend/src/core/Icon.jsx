@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 const PATHS = {
   x: ["M18 6 6 18", "m6 6 12 12"],
   external: ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
@@ -34,15 +36,53 @@ const PATHS = {
   alert: ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
 };
 
-export default function Icon({ name, size = "1em", label, className = "" }) {
+const FILLED = {
+  ball: { solid: ["circle:12,12,10"], cut: PATHS.ball.slice(1) },
+  calendar: { solid: [PATHS.calendar[2]], cut: ["M2 10h20"], line: PATHS.calendar.slice(0, 2) },
+  trophy: {
+    solid: [PATHS.trophy[5], "M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22h10c0-1.76-.85-3.25-2.03-3.79-.5-.23-.97-.66-.97-1.21v-2.34z"],
+    line: PATHS.trophy.slice(0, 3),
+  },
+  news: {
+    solid: ["M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2z", "M6 9H4a2 2 0 0 0-2 2v9a2 2 0 0 0 4 0z"],
+    cut: ["M6 7v13", ...PATHS.news.slice(1, 3), "M10.5 6.5h7v3h-7z"],
+  },
+  "user-plus": { solid: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2z", "circle:9,7,4"], line: PATHS["user-plus"].slice(2) },
+  users: {
+    solid: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2z", "circle:9,7,4", "M16.5 3.13a4 4 0 0 1 0 7.75z", "M18.8 15.1a4 4 0 0 1 3.2 3.9v2h-2.4v-2.2a6 6 0 0 0-.8-3.7z"],
+  },
+  gavel: { solid: ["m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8z", "m9 7 8 8 4-4-8-8z"], line: PATHS.gavel.slice(1, 3) },
+  shield: { solid: PATHS.shield },
+  settings: { solid: [PATHS.settings[0]], cut: ["circle:12,12,2.5"] },
+};
+
+const shape = (d) => {
+  if (!d.startsWith("circle:")) return <path key={d} d={d} />;
+  const [cx, cy, r] = d.slice(7).split(",");
+  return <circle key={d} cx={cx} cy={cy} r={r} />;
+};
+const closed = (d) => d.startsWith("circle:") || /z$/i.test(d);
+
+function Filled({ solid, cut = [], line = [] }) {
+  const id = useId();
   return (
-    <svg className={`icon ${className}`} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2"
+    <>
+      {cut.length > 0 && <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <path d="M0 0h24v24H0z" fill="var(--white)" stroke="none" />
+        <g stroke="var(--black)">{cut.filter((d) => !closed(d)).map(shape)}</g>
+        <g stroke="var(--black)" fill="var(--black)">{cut.filter(closed).map(shape)}</g>
+      </mask>}
+      <g fill="currentColor" mask={cut.length ? `url(#${id})` : undefined}>{solid.map(shape)}</g>
+      {line.map(shape)}
+    </>
+  );
+}
+
+export default function Icon({ name, size = "1em", label, className = "", filled = false }) {
+  return (
+    <svg className={`icon ${className}`} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5"
       strokeLinecap="round" strokeLinejoin="round" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      {PATHS[name].map((d) => {
-        if (!d.startsWith("circle:")) return <path key={d} d={d} />;
-        const [cx, cy, r] = d.slice(7).split(",");
-        return <circle key={d} cx={cx} cy={cy} r={r} />;
-      })}
+      {filled && FILLED[name] ? <Filled {...FILLED[name]} /> : PATHS[name].map(shape)}
     </svg>
   );
 }

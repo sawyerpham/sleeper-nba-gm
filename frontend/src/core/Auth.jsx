@@ -5,7 +5,7 @@ import Icon from "./Icon.jsx";
 import { Err, Swap } from "./motion.jsx";
 
 /** Sign-in gate: uses a ?login=<token> from the emailed link, then shows the app for a signed-in user or the email form. */
-export default function AuthGate({ children }) {
+export default function AuthGate({ children, SignIn = Login }) {
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function AuthGate({ children }) {
     api.post("/auth/verify", { token }).then(got).catch((e) => { setError(e.message); done(); });
   }, []);
   if (user === undefined) return null;
-  if (!user) return <Login error={error} />;
+  if (!user) return <SignIn error={error} />;
   return children(user);
 }
 
@@ -31,7 +31,7 @@ export async function signOut() {
   window.location.reload();
 }
 
-function Login({ error: initial }) {
+export function useSignIn(initial) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,6 +61,11 @@ function Login({ error: initial }) {
       setBusy(false);
     }
   };
+  return { email, setEmail, sent, busy, error, field, submit, demo };
+}
+
+export function Login({ error: initial }) {
+  const { email, setEmail, sent, busy, error, field, submit, demo } = useSignIn(initial);
   return (
     <div className="ap-login">
       <form className="panel ap-login-card" onSubmit={submit} data-testid="login">

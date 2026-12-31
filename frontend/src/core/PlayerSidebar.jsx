@@ -14,8 +14,8 @@ import InjuryTag from "./InjuryTag.jsx";
 import { useWatch } from "./watch.js";
 import { Swap } from "./motion.jsx";
 
-const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
-const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["career", "Career"], ["history", "History"]];
+export const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
+export const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["career", "Career"], ["history", "History"]];
 export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, onClose, onOpenGame, onOpenMatchup, view, onView }) {
   const [watched, toggleWatch] = useWatch(leagueId);
   const playerUrl = `/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null });
@@ -70,7 +70,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
       {onClose && <button className="sidebar-close" onClick={onClose} title="Close profile" data-testid="sidebar-close" aria-label="Close profile"><Icon name="x" /></button>}
       <div className="sec profile-top">
       <h3>
-        <Headshot sleeperId={rec_.sleeper_id} name={rec_.full_name} size={96} large />
+        <Headshot sleeperId={rec_.sleeper_id} name={rec_.full_name} size="lg" />
         {rec_.full_name} <span className="muted">{rec_.fantasy?.number != null && `#${rec_.fantasy.number} `}{rec_.team_abbr ? <TeamTag abbr={rec_.team_abbr} boxed /> : <AbbrTag />}</span>
         <span className="profile-tags">
           <span>{ov.eligibility.length ? <PosList list={ov.eligibility} /> : "no position"}</span>
@@ -130,7 +130,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
                 onClick={() => !m.is_self && onSelectPlayer?.(m.player_id)}
                 title={[m.pos.join(" "), m.min && `${m.min} min`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n")}>
                 <PosTag className="teammate-rank" text={m.depth || "—"} />
-                <Headshot sleeperId={m.sleeper_id} name={m.name} size={30} />
+                <Headshot sleeperId={m.sleeper_id} name={m.name} size="sm" />
                 <span className="teammate-name">{m.name}</span>
                 <span className="teammate-fpg">{m.fpg.toFixed(1)}</span>
               </div>
@@ -290,7 +290,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
 export function TeamSummary({ t, link = true }) {
   return (
     <div className="tp-head sec" data-testid="team-summary">
-      <TeamLink abbr={link ? t.abbr : null}><img src={t.logo} alt="" width={52} height={52} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /></TeamLink>
+      <TeamLink abbr={link ? t.abbr : null}><img className="pic lg" src={t.logo} alt="" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /></TeamLink>
       <div className="tp-title">
         <h3 className="tp-name">{link ? <TeamLink abbr={t.abbr}>{t.name}</TeamLink> : t.name}
           {t.record && <span className="tp-rec muted" data-testid="team-nba-record">{t.record}</span>}</h3>
@@ -304,7 +304,7 @@ export function TeamSummary({ t, link = true }) {
   );
 }
 
-const RANK_STATS = [["reb", "Rebounds"], ["ast", "Assists"], ["blk", "Blocks"], ["stl", "Steals"],
+export const RANK_STATS = [["reb", "Rebounds"], ["ast", "Assists"], ["blk", "Blocks"], ["stl", "Steals"],
   ["tpm", "3-pointers"], ["tpa", "3PT attempts"], ["fga", "FG attempts"], ["to", "Turnovers"]];
 export function TeamRanks({ r }) {
   const step = (rank) => Math.min(6, Math.floor(((rank - 1) / r.teams) * 7));
@@ -335,7 +335,7 @@ export function RosterStatus({ injuries, onOpenPid }) {
           <SubLabel className={`health-${g}`}><Icon name={icon} /> {title}</SubLabel>
           {list.map((h) => (
             <div key={h.sid} className={`tp-inj-row ${h.player_id ? "clickable" : ""}`} onClick={() => h.player_id && onOpenPid?.(h.player_id)}>
-              <Headshot sleeperId={h.sid} name={h.name} size={28} />
+              <Headshot sleeperId={h.sid} name={h.name} size="sm" />
               <span><strong>{h.name}</strong> <span className="small"><PosList list={h.pos} /></span><InjuryTag tag={h.status} /></span>
               <span className="small tp-inj-why">{[h.body, h.note].filter(Boolean).join(" ")}</span>
             </div>
@@ -357,7 +357,7 @@ export function DepthGrid({ grid, onSelectPlayer }) {
             const m = grid[pos]?.[i];
             return <td key={i} className={m ? `dg-cell ${m.is_self ? "self" : m.known === false ? "" : "clickable"}` : "muted"} onClick={() => m && !m.is_self && m.known !== false && onSelectPlayer?.(m.player_id)}
               data-tip={m?.starts != null ? `${m.gp} games, ${m.starts} started\n${m.min} minutes a game` : m ? [m.injury && `${m.injury}${m.injury_body ? ` (${m.injury_body})` : ""}`, `${m.fpg} FP/G`, m.drafted_by && `drafted by ${m.drafted_by}`].filter(Boolean).join("\n") : ""}>
-              {m ? <><Headshot sleeperId={m.sleeper_id} name={m.name} size={22} /> <span className={`dg-name ${m.health ? `health-${m.health}` : ""}`}>{m.name.split(" ")[0][0]}. {m.name.split(" ").slice(1).join(" ")}</span>{m.health && <InjuryTag tag={m.injury} />}</> : "—"}
+              {m ? <><Headshot sleeperId={m.sleeper_id} name={m.name} size="sm" /> <span className={`dg-name ${m.health ? `health-${m.health}` : ""}`}>{m.name.split(" ")[0][0]}. {m.name.split(" ").slice(1).join(" ")}</span>{m.health && <InjuryTag tag={m.injury} />}</> : "—"}
             </td>;
           })}
         </tr>))}</tbody>

@@ -60,11 +60,11 @@ export default function PlayersView({ leagueId, data, openPid }) {
   const tagLabel = ({ kind, value }) => {
     if (kind === "pos") return <PosTag text={value} />;
     if (kind === "conf") return <span className={`conf conf-${value}`}>{value}</span>;
-    if (kind === "div") return <><span className="pl-logos">{DIV[value].map((a) => <img key={a} src={teamLogo(a)} alt="" width={18} height={18} />)}</span><span className={`abbr-tag div-${value}`}>{value}</span></>;
+    if (kind === "div") return <><span className="pl-logos">{DIV[value].map((a) => <img key={a} className="pic sm" src={teamLogo(a)} alt="" />)}</span><span className={`abbr-tag div-${value}`}>{value}</span></>;
     if (value === FREE) return "Free agents";
     if (value === TAKEN) return "On a team";
     const t = teamOf[value];
-    return <>{t?.avatar && <img src={t.avatar} alt="" width={18} height={18} />} {t?.name ?? value}</>;
+    return <>{t?.avatar && <img className="pic sm" src={t.avatar} alt="" />} {t?.name ?? value}</>;
   };
   const isPlayers = view === "players", ownerPick = ["owner", "Fantasy team", [FREE, TAKEN, ...standing.map((t) => String(t.roster_id))]];
   const pickers = [isPlayers && ["pos", "Position", POS], ["conf", "Conference", Object.keys(DIVISIONS)],
@@ -88,9 +88,9 @@ export default function PlayersView({ leagueId, data, openPid }) {
                 const t = teamOf[p.owner];
                 return (
                   <tr key={p.sleeper_id} className={`clickable ${t?.is_user ? "selected yours" : ""}`} onClick={() => p.player_id && openPid(p.player_id)}>
-                    <td><div className="wv-player" data-rank={rank.get(p.sleeper_id)}><TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} size={58} />
+                    <td><div className="wv-player" data-rank={rank.get(p.sleeper_id)}><TeamHeadshot sid={p.sleeper_id} name={p.name} team={p.team} />
                       <div><strong>{p.name}</strong><InjuryTag tag={p.injury_tag} /><div className="small muted"><AbbrTag abbr={p.team} link /> <PosList list={p.pos} /></div></div></div></td>
-                    <td className="players-owner">{t ? <TeamName t={t} size={40} mine={t.is_user} /> : <span className="muted">Free agent</span>}</td>
+                    <td className="players-owner">{t ? <TeamName t={t} mine={t.is_user} /> : <span className="muted">Free agent</span>}</td>
                     {STATS.map(([k]) => <td key={k} className="num">{p.season ? (k === "fp" ? <strong>{p.season.fp.toFixed(1)}</strong> : p.season[k].toFixed(1)) : <span className="muted">-</span>}</td>)}
                     <td className="num">{p.season?.gp ?? 0}</td><td className="num">{p.age ?? "-"}</td>
                   </tr>
@@ -109,7 +109,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
               {ts.th("games_week", "Games", "Games this fantasy week")}</tr></thead>
             <tbody>{nbaRows.map((r) => (
               <tr key={r.abbr}>
-                <td><TeamLink abbr={r.abbr}><span className="wv-player nba-team-cell" data-rank={teamRank.get(r.abbr)}><img src={teamLogo(r.abbr)} alt="" width={58} height={58} />
+                <td><TeamLink abbr={r.abbr}><span className="wv-player nba-team-cell" data-rank={teamRank.get(r.abbr)}><img className="pic" src={teamLogo(r.abbr)} alt="" />
                   <div><strong>{teamName(r.abbr)}</strong><div className="nba-tags"><span className="abbr-tag">{r.abbr}</span><span className={`conf conf-${CONF_OF[r.abbr]}`}>{CONF_OF[r.abbr]}</span><span className={`abbr-tag div-${divOf(r.abbr)}`}>{divOf(r.abbr)}</span></div></div></span></TeamLink></td>
                 <td className="num">{r.wins}-{r.losses}</td>
                 <td className="num"><strong>{r.pts.toFixed(1)}</strong></td><td className="num">{r.pts_allowed.toFixed(1)}</td>

@@ -12,7 +12,7 @@ export function TeamTag({ abbr, boxed }) {
   if (!abbr) return null;
   return (
     <span className="team-tag">
-      <TeamLink abbr={abbr}><img src={teamLogo(abbr)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /></TeamLink>
+      <TeamLink abbr={abbr}><img className="pic sm" src={teamLogo(abbr)} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /></TeamLink>
       {boxed ? <AbbrTag abbr={abbr} link /> : <TeamLink abbr={abbr} />}
     </span>
   );

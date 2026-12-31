@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import colors, { palettes } from "./src/colors.js";
+import colors, { themes } from "./src/colors.js";
 
 const target = process.env.DA_API_TARGET || "http://127.0.0.1:8000";
 
@@ -21,29 +21,25 @@ const pxToRem = {
   },
 };
 
-const SWATCH = ["page", "panel-solid", "panel-2", "text", "primary", "you"];
-const EASE = [[100, 0], [94.7, 12], [80, 24], [58, 35], [34.7, 46], [14, 57], [4, 64]];
+const SWATCH = ["page", "panel-2", "muted", "text", "you", "board", "board-you"];
 
 const colorsCss = () => {
   const ID = "/__colors.css";
   const pick = (value, mode) => [value].flat().at(-mode);
-  const css = (value) => (value.startsWith("#") ? value : `var(--${value})`);
   const vars = (set, mode) => Object.entries(set).map(([name, value]) => `--${name}: ${pick(value, mode)};`).join("\n");
-  const glow = ({ at, size, color, strength }, mode) => {
-    const stops = EASE.map(([share, stop]) => `color-mix(in srgb, ${css(pick(color, mode))} ${+((strength[mode] * share) / 100).toFixed(2)}%, transparent) ${stop}%`);
-    return `radial-gradient(${size} at ${at}, ${stops.join(", ")}, transparent 70%)`;
+  const rule = (selector, set) => {
+    const [day, night] = [0, 1].map((mode) => `${selector} {\n${vars(set, mode)}\n}`);
+    return Object.keys(set).length ? `${day}\n@media (prefers-color-scheme: dark) {\n${night}\n}` : "";
   };
-  const lit = ({ lights }, mode) => (lights.length ? `--ap-bg: ${lights.map((l) => glow(l, mode)).join(", ")};` : "");
-  const rule = (selector, body) => {
-    const [day, night] = [0, 1].map((mode) => `${selector} {\n${body(mode)}\n}`);
-    return `${day}\n@media (prefers-color-scheme: dark) {\n${night}\n}`;
-  };
-  const swatch = (p, mode) => vars(Object.fromEntries(SWATCH.map((name) => [name, p.colors[name] ?? colors[name]])), p.dark ? 1 : mode);
   const sheet = [
-    rule(":root", (mode) => vars(colors, mode)),
-    ...Object.entries(palettes).filter(([, p]) => p.dark).map(([id, p]) => `:root[data-look="${id}"] {\n${vars({ ...colors, ...p.colors }, 1)}\n}`),
-    ...Object.entries(palettes).filter(([, p]) => !p.dark).map(([id, p]) => rule(id === "default" ? ":root" : `:root[data-look="${id}"]`, (mode) => `${vars(p.colors, mode)}\n${lit(p, mode)}`)),
-    ...Object.entries(palettes).map(([id, p]) => rule(`[data-swatch="${id}"]`, (mode) => swatch(p, mode))),
+    rule(":root", colors),
+    ...Object.entries(themes).flatMap(([id, theme]) => [
+      rule(`:root[data-theme="${id}"]`, theme.colors),
+      ...Object.entries(theme.choices).flatMap(([color, choice]) => {
+        const all = { ...colors, ...theme.colors, ...choice.colors };
+        return [rule(`:root[data-theme="${id}"][data-color="${color}"]`, choice.colors), rule(`[data-swatch="${id}-${color}"]`, Object.fromEntries(SWATCH.map((name) => [name, all[name]])))];
+      }),
+    ]),
   ].join("\n");
   const bar = (mode) => { let v = pick(colors.page, mode), m; while ((m = v.match(/^var\(--(.+)\)$/))) v = pick(colors[m[1]], mode); return v; };
   return {

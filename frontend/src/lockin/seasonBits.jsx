@@ -11,7 +11,7 @@ import { slateDate } from "./slate.js";
 export function CurrentCard({ s, leagueId }) {
   const c = s.cur;
   if (!c) return null;
-  const beat = `${s.tick}|${s.data?.now}`;   // moves with every week reload: an open card refreshes live, like the game card
+  const beat = s.data?.now;
   if (c.pid) return <PlayerSidebar leagueId={leagueId} playerId={c.pid} season view={c.view} onView={s.setView} onSelectPlayer={s.openPid} refreshKey={beat} onClose={s.close} onOpenGame={s.openGame} onOpenMatchup={s.openMatchup} />;
   if (c.game) return <GamePanel key={c.game.game.event || `${c.game.game.date}-${c.game.team}`} sel={c.game} data={s.data} leagueId={leagueId} onOpenPid={s.openPid} onClose={s.close} />;
   return <TeamPanel key={c.team} abbr={c.team} leagueId={leagueId} refreshKey={beat} onOpenPid={s.openPid} onClose={s.close} />;
@@ -41,7 +41,6 @@ export function SeasonTools({ s, leagueId }) {
   return (
     <span className="season-tools-x">
       <span className="season-search"><PlayerSearch leagueId={leagueId} onSelect={(p) => s.openPid(p.player_id)} onSelectTeam={s.openTeam} managers={s.data?.teams} onSelectManager={s.openMatchup} recent testId="season-search" /></span>
-      <button className="small primary icon-btn" onClick={s.sync} disabled={s.syncing} data-testid="sync" aria-label="Sync with Sleeper"><Icon name="refresh" className={s.syncing ? "spin" : ""} /></button>
     </span>
   );
 }
@@ -60,7 +59,6 @@ export function gamesOn(data, date) {
     if (g.date !== date || !g.event || !p.team) continue;
     const e = out.get(g.event) || {
       event: g.event, state: g.state, detail: g.detail, tip: g.tip, sel: { game: g, team: p.team, sid, name: p.name },
-      favorite: !g.spread ? null : g.spread < 0 ? p.team : g.opp, spread: g.spread ? -Math.abs(g.spread) : null,
       ...(g.home ? { home: p.team, away: g.opp, homeScore: g.score, awayScore: g.opp_score, homeRecord: g.record, awayRecord: g.opp_record } : { away: p.team, home: g.opp, awayScore: g.score, homeScore: g.opp_score, awayRecord: g.record, homeRecord: g.opp_record }),
     };
     out.set(g.event, e);
@@ -83,7 +81,7 @@ export function callsOf(data, plan) {
   const made = (w) => w.kind === "swap" && w.decision === "SWAP" && pairs.some((p) => p.in === w.backup_sid || p.out === w.backup_sid);
   const same = (p, w) => made(w) && [w.sid, w.backup_sid].every((x) => x === p.in || x === p.out);
   const swaps = pairs.filter((p) => !(plan.today?.watch || []).some((w) => same(p, w))).map((p) => ({
-    key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sub: swapOdds(p, pairs, rows, plan.today?.odds, name), sid: p.in, sid2: p.out, tone: "even",
+    key: `now-${p.n}`, kind: "swap", when: "now", title: swapText(p, name), sub: swapOdds(p, pairs, rows, plan.today?.odds, name), sid: p.in, sid2: p.out,
   }));
   // Beside a check on a game being played: its quarter and clock. A swap or keep that rests on a finished game is for now.
   const clock = (w) => w.kind === "swap" && w.decision === "PENDING" && games[w.sid]?.find((g) => g.state === "in");
@@ -92,17 +90,17 @@ export function callsOf(data, plan) {
   const until = (w) => {
     if (!w.words?.title.some((x) => x.time)) return undefined;
     const mins = Math.ceil((Date.parse(w.alarm) - nowMs) / 60000);
-    return mins > 0 ? `in ${untilText(mins)}` : "Now";
+    return mins > 0 ? untilText(mins) : "";
   };
   const watch = [...(plan.today?.watch || [])].sort((x, y) => (x.alarm === "now" ? "" : x.alarm || "~").localeCompare(y.alarm === "now" ? "" : y.alarm || "~"))
     .map((w) => ({
       key: `${w.kind}-${w.sid}-${w.backup_sid || ""}`, kind: w.kind, when: due(w), game: clock(w) || undefined, until: until(w), sid: w.sid, sid2: w.backup_sid,
-      tone: ["gtd", "out"].includes(w.kind) || w.decision === "SWAP" ? "bad" : "even", ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
+      ...(w.words && { title: segs(w.words.title), line: w.words.line && segs(w.words.line), sub: w.words.sub.map(segs) }),
     }));
   const r = plan.roster;
   const roster = [
-    ...(r?.illegal.length ? [{ key: "illegal", kind: "alert", when: "now", title: `Roster illegal: ${r.illegal.join(", ")} healthy on IR`, sub: ["Sleeper blocks adds, claims and trades until he's off IR; you can still change your lineup"], tone: "bad" }] : []),
-    ...(r?.ir_candidates || []).map((c) => ({ key: `ir-${c[0].name}`, kind: "alert", when: "now", title: segs(c), tone: "even" })),
+    ...(r?.illegal.length ? [{ key: "illegal", kind: "alert", when: "now", title: `Roster illegal: ${r.illegal.join(", ")} healthy on IR`, sub: ["Sleeper blocks adds, claims and trades until he's off IR; you can still change your lineup"] }] : []),
+    ...(r?.ir_candidates || []).map((c) => ({ key: `ir-${c[0].name}`, kind: "alert", when: "now", title: segs(c) })),
   ];
   return [...swaps, ...watch, ...roster];
 }

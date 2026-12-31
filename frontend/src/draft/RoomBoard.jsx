@@ -58,7 +58,7 @@ export default function RoomBoard({ leagueId, rosterSlots, refreshKey, onEditPic
                         onDragEnd={() => { setDragging(null); setOver(null); }}
                         onClick={() => onSelectPlayer?.(p.player_id)}
                         data-tip={`Click for his profile${onEditPick ? ", drag to move, the pencil to edit" : ""}`}>
-                        <Headshot sleeperId={p.sleeper_id} name={p.player_name} size={30} />
+                        <Headshot sleeperId={p.sleeper_id} name={p.player_name} size="sm" />
                         <span className="room-slot-who">
                           <span className="room-slot-name">{p.player_name}</span>
                           <span className="room-slot-sub"><AbbrTag abbr={p.team_abbr} /> <PosList list={p.pos} />{p.age && <span className="fact" data-tip="Age">{p.age}</span>}<span className={`fact ${p.avail != null && p.avail < 0.75 ? "warn-text" : ""}`} data-tip={`Available: ${TERMS.avail[1]}`}>{p.avail != null ? `${Math.round(p.avail * 100)}%` : "new"}</span>{p.is_keeper && <span className="fact">keeper</span>}</span>

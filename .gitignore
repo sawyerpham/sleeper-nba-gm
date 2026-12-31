@@ -66,9 +66,11 @@ backend/cache/
 **/backend/data/
 **/backend/cache/
 
-# ---------- Private notes: every Markdown file except the READMEs ----------
+# ---------- Private notes: every Markdown file except the READMEs and the two public docs ----------
 *.md
 !README.md
+!docs/engine.md
+!docs/design.md
 
 # ---------- Frontend build / e2e output ----------
 frontend/dist/

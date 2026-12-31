@@ -12,7 +12,7 @@ const UNSCORED = { dd: "double-doubles", qd: "quadruple-doubles", min: "minutes"
 
 /** Home: the team map; plus, until a league is connected, the import: a Sleeper username finds that user's NBA leagues
  *  this season to pick from (or a pasted league ID / link). */
-export default function HomePage({ leagueId, setLeagueId, setTab }) {
+export function LeagueImport({ setLeagueId, setTab }) {
   const [username, setUsername] = useState("");
   const [league, setLeague] = useState("");
   const [found, setFound] = useState(null);   // {user_id, leagues}: the username's leagues
@@ -73,38 +73,42 @@ export default function HomePage({ leagueId, setLeagueId, setTab }) {
 
   const go = (e) => e.key === "Enter" && !busy && username.trim() && (paste ? league.trim() && connect() : find());
   return (
-    <div className="home" data-testid="home-page">
-      {!leagueId && (
-        <div className="home-import" data-testid="home-import-form">
-          <input ref={userRef} type="text" value={username} onChange={(e) => { setUsername(e.target.value); setFound(null); }} onKeyDown={go}
-            placeholder="Sleeper username" aria-label="Sleeper username" autoComplete="username" data-testid="home-username" />
-          {paste && <input ref={leagueRef} type="text" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={go}
-            placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" data-testid="home-league" />}
-          {paste
-            ? <button className="primary" onClick={() => connect()} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import"><Swap>{busy ? "Importing…" : "Connect"}</Swap></button>
-            : <button className="primary" onClick={find} disabled={busy || !username.trim()} data-testid="home-find"><Swap>{busy ? "Looking…" : "Find my leagues"}</Swap></button>}
-          {found?.leagues.length > 0 && (
-            <div className="home-leagues" data-testid="home-leagues">
-              <span className="small muted">Pick your league</span>
-              {found.leagues.map((l) => (
-                <button key={l.league_id} disabled={busy} onClick={() => connect(l.league_id)} data-testid={`home-league-${l.league_id}`}>
-                  <strong>{l.name || `League ${l.league_id}`}</strong><span className="small muted">{l.teams} teams{l.status === "in_season" ? ", in season" : ""}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {found && !found.leagues.length && <div className="small muted home-note">No NBA leagues this season for {username.trim()}. Paste your league link instead.</div>}
-          <button className="link small home-paste" onClick={() => setPaste(!paste)} data-testid="home-paste-toggle">
-            {paste ? "Find my leagues by username instead" : "Or paste a league ID or link"}</button>
-          <Err field={paste && !/^No (manager|Sleeper user)/.test(error) ? leagueRef : userRef}>{error}</Err>
-          {warn && (
-            <div className="home-warn" role="alert" data-testid="home-scoring-warn">
-              <span>Your league also scores <strong>{warn.list.join(", ")}</strong>, which this app can't count yet, so its fantasy points will be a little off.</span>
-              <button className="primary" onClick={() => { setLeagueId(warn.id); setTab("standings"); }} data-testid="home-open-anyway">Open league</button>
-            </div>
-          )}
+    <div className="home-import" data-testid="home-import-form">
+      <input ref={userRef} type="text" value={username} onChange={(e) => { setUsername(e.target.value); setFound(null); }} onKeyDown={go}
+        placeholder="Sleeper username" aria-label="Sleeper username" autoComplete="username" data-testid="home-username" />
+      {paste && <input ref={leagueRef} type="text" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={go}
+        placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" data-testid="home-league" />}
+      {paste
+        ? <button className="primary" onClick={() => connect()} disabled={busy || !username.trim() || !league.trim()} data-testid="home-import"><Swap>{busy ? "Importing…" : "Connect"}</Swap></button>
+        : <button className="primary" onClick={find} disabled={busy || !username.trim()} data-testid="home-find"><Swap>{busy ? "Looking…" : "Find my leagues"}</Swap></button>}
+      {found?.leagues.length > 0 && (
+        <div className="home-leagues" data-testid="home-leagues">
+          <span className="small muted">Pick your league</span>
+          {found.leagues.map((l) => (
+            <button key={l.league_id} disabled={busy} onClick={() => connect(l.league_id)} data-testid={`home-league-${l.league_id}`}>
+              <strong>{l.name || `League ${l.league_id}`}</strong><span className="small muted">{l.teams} teams{l.status === "in_season" ? ", in season" : ""}</span>
+            </button>
+          ))}
         </div>
       )}
+      {found && !found.leagues.length && <div className="small muted home-note">No NBA leagues this season for {username.trim()}. Paste your league link instead.</div>}
+      <button className="link small home-paste" onClick={() => setPaste(!paste)} data-testid="home-paste-toggle">
+        {paste ? "Find my leagues by username instead" : "Or paste a league ID or link"}</button>
+      <Err field={paste && !/^No (manager|Sleeper user)/.test(error) ? leagueRef : userRef}>{error}</Err>
+      {warn && (
+        <div className="home-warn" role="alert" data-testid="home-scoring-warn">
+          <span>Your league also scores <strong>{warn.list.join(", ")}</strong>, which this app can't count yet, so its fantasy points will be a little off.</span>
+          <button className="primary" onClick={() => { setLeagueId(warn.id); setTab("standings"); }} data-testid="home-open-anyway">Open league</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function HomePage({ leagueId, setLeagueId, setTab }) {
+  return (
+    <div className="home" data-testid="home-page">
+      {!leagueId && <LeagueImport setLeagueId={setLeagueId} setTab={setTab} />}
       <Suspense fallback={<svg className="teammap" />}><TeamMap /></Suspense>
     </div>
   );

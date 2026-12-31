@@ -72,7 +72,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
     <div className="live-lot-wrap">
     <div className="live-lot" data-testid="live-lot">
       <div className="live-lot-head">
-        <Headshot sleeperId={lot.sleeper_id} name={lot.full_name} size={56} />
+        <Headshot sleeperId={lot.sleeper_id} name={lot.full_name} />
         <div className="live-lot-who">
           <div className="small muted"><span className="live-dot" /> LIVE IN SLEEPER, nominated by {lot.nominated_by || "?"}</div>
           <div className="live-lot-name" onClick={onOpen} data-tip="Open his full profile on the right." data-testid="on-the-block">

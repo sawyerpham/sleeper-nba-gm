@@ -8,7 +8,6 @@ import NotifyPage from "./NotifyPage.jsx";
 import WidgetLink from "./WidgetLink.jsx";
 import Icon from "./Icon.jsx";
 import { signOut } from "./Auth.jsx";
-import { palettes } from "../colors.js";
 import ThemePicker from "./ThemePicker.jsx";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
 import TimeZonePicker from "./TimeZone.jsx";
@@ -81,7 +80,6 @@ export function useAppState() {
   }, [leagueId, tab]);
 
 
-  useEffect(() => { document.documentElement.dataset.theme = "apple"; }, []);
 
   const refreshHealth = useCallback(() => {
     api.get("/health").then(setHealth).catch(() => setHealth({ ok: false }));
@@ -97,7 +95,7 @@ export function useAppState() {
 }
 
 /** Ask for the account's email again, then delete the account and everything kept for it, and go back to sign-in. */
-async function deleteAccount() {
+export async function deleteAccount() {
   const typed = window.prompt("This deletes your account, your leagues and their saved data for good. Type your email to confirm:");
   if (!typed) return;
   try {
@@ -113,7 +111,7 @@ export function SettingsModal({ app, user }) {
   const close = () => app.setSettingsOpen(false);
   const backdrop = useBackdrop(close);
   useBackClose(app.settingsOpen, close);
-  const nicks = useUiPref("nicknames"), gradient = useUiPref("gradient"), theme = useUiPref("theme");
+  const nicks = useUiPref("nicknames");
   if (!app.settingsOpen) return null;
   return (
     <div className="modal-backdrop" {...backdrop} data-testid="settings-modal">
@@ -127,7 +125,6 @@ export function SettingsModal({ app, user }) {
       </div>
       <div className="panel section-card" data-testid="section-appearance"><Title>Appearance</Title>
         <ThemePicker />
-        {palettes[theme].lights.length > 0 && <label className="inline"><input type="checkbox" checked={gradient} onChange={(e) => setUiPref("gradient", e.target.checked)} data-testid="gradient" /> Gradients</label>}
         <label className="inline"><input type="checkbox" checked={nicks} onChange={(e) => setUiPref("nicknames", e.target.checked)} data-testid="nicks" /> Player nicknames</label>
       </div>
       <div className="panel section-card" data-testid="section-timezone"><Title>Time zone</Title>
