@@ -566,7 +566,7 @@ function NewsNote({ n, open, owner }) {
       </div>
       <div className={`news-title ${hang(n.headline)}`}>{title}</div>
       {n.story && <div className={`small news-story ${hang(n.story)}`}>{n.story}</div>}
-      {n.ai && <div className="small news-ai" data-testid="news-ai"><b>AI takeaway</b> {n.ai}</div>}
+      {n.ai && <div className="small news-ai" data-testid="news-ai"><b>Takeaway</b> {n.ai}</div>}
     </div>
   );
 }
@@ -852,7 +852,7 @@ function FreeToWatch({ players, weakest, onSelect }) {
             {p.rising && <span className="fact">On the rise</span>}
           </span>
           <span className="fw-stats">{change("MIN", p.was?.min, p.min)}{change("FP/G", p.was?.fp?.toFixed(1), p.fp?.toFixed(1))}</span>
-          {p.why && <span className="fw-why"><b>AI note</b> {p.why}</span>}
+          {p.why && <span className="fw-why">{p.why}</span>}
         </button>))}</div>
       {weakest?.length > 0 && <div className="small muted wv-weak">Your lowest in the last 7 days: {weakest.map((c) => `${c.name} ${c.fp.toFixed(1)}`).join(", ")}</div>}
     </div>

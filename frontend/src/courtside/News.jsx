@@ -70,7 +70,7 @@ export function Note({ n, open, owner, plain }) {
       <div>
         <h3 className={hang(title)}>{title}</h3>
         {n.story && n.story !== n.headline && <p className={hang(n.story)}>{n.story}</p>}
-        {n.ai && <p className="sb-take" data-testid="news-ai"><b>AI takeaway</b> {n.ai}</p>}
+        {n.ai && <p className="sb-take" data-testid="news-ai"><b>Takeaway</b> {n.ai}</p>}
         {n.name && !plain && (
           <div className="sb-byline">
             <button type="button" onClick={() => open(n.player_id)}><Headshot sleeperId={n.sid} name={n.name} size="sm" /><b>{n.name}</b></button>

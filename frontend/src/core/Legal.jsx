@@ -30,7 +30,7 @@ function Privacy() {
         <li><strong>Oracle Cloud</strong> hosts the app and its data, in the United States.</li>
         <li><strong>Sleeper</strong> gets the username or league number you look up. Our server asks, not your browser.</li>
         <li><strong>Telegram</strong> carries your alerts, if you link it.</li>
-        <li><strong>DeepSeek</strong>, an AI company in China, writes the notes marked AI. It gets NBA players' names, statistics and news, including who is on a premium account's roster. It doesn't get your email, name or username.</li>
+        <li><strong>DeepSeek</strong>, an AI company in China, writes the daily report, news takeaways and waiver notes. It gets NBA players' names, statistics and news, including who is on a premium account's roster. It doesn't get your email, name or username.</li>
         <li><strong>Sleeper, ESPN and NBA image servers</strong> send player photos and logos straight to your browser, so they see your IP address.</li>
       </ul>
       <p>If you make a phone widget link, anyone who has the link can read that league's matchup and calls until you turn it off. Links to other sites, such as Watch, follow those sites' own rules.</p>
@@ -66,7 +66,6 @@ function Terms() {
 
       <h2>What it does</h2>
       <p>The app reads your Sleeper league and suggests lineup, waiver and draft moves. It can't change anything in Sleeper: you make every move yourself.</p>
-      <p>Win chances, projections and calls are estimates. They can be wrong, late or missing, and they don't promise a result. Notes marked AI are written by a computer and can contain mistakes. Check injuries and lineups in Sleeper before a deadline.</p>
       <p>This is a tool for fantasy leagues, not betting advice.</p>
 
       <h2 id="refunds">Price and refunds</h2>

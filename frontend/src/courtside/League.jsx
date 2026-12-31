@@ -27,7 +27,7 @@ function Brief({ leagueId }) {
   const b = useGet(`/leagues/${leagueId}/season/brief`);
   if (!b?.team && !b?.nba) return null;
   return (
-    <Section title="AI daily report" className="sb-brief" data-testid="ai-brief">
+    <Section title="Daily report" className="sb-brief" data-testid="ai-brief">
       {b.team && <article><h3>Your team</h3><p className={hang(b.team)}>{b.team}</p></article>}
       {b.nba && <article><h3>Around the NBA</h3><p className={hang(b.nba)}>{b.nba}</p></article>}
     </Section>
