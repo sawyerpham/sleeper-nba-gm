@@ -63,8 +63,8 @@ export default function PickBar({ leagueId, view, player, nominatedBy, tier, sea
           {live && <LiveBid live={live} />}
           {rec && <span className="small muted"><span className="fact"><Term k="worth">worth</Term> <strong>$<Num>{Math.round(rec.fair_value)}</Num></strong></span><span className="fact"><Term k="max">max</Term> <strong data-testid="pick-recommended">$<Num>{rec.recommended_max}</Num></strong></span></span>}
           <span className="spacer" />
-          {search}
-          <button type="button" className="small ghost" onClick={onCancel} title="close (Esc)" data-testid="pick-cancel">Cancel</button>
+          <span className="pick-bar-end">{search}
+          <button type="button" className="small ghost" onClick={onCancel} title="close (Esc)" data-testid="pick-cancel">Cancel</button></span>
         </div>
         <div className="mgr-row">
           <span className="small muted">Winner →</span>

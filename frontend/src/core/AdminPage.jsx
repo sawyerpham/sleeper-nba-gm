@@ -224,7 +224,7 @@ function UserRing({ n, of, label, tone = "" }) {
           <circle cx="40" cy="40" r="34" className="trk" />
           {n > 0 && <circle cx="40" cy="40" r="34" pathLength="100" className="val" strokeDasharray={`${(100 * n) / Math.max(of, n)} 100`} transform="rotate(-90 40 40)" />}
         </svg>
-        <strong className="ap-num sm"><Num>{n}</Num></strong>
+        <strong className={`ap-num sm ${n > 999 ? "long" : ""}`}><Num>{n}</Num></strong>
       </div>
       <Label>{label}</Label>
       <span className="ap-foot">{of ? Math.round((100 * n) / of) : 0}% of users</span>
@@ -244,10 +244,10 @@ function TypesRing({ st }) {
           {shown.map(([label, n, color]) => {
             const size = (100 * n) / st.users, from = at;
             at += size;
-            return <circle key={label} cx="40" cy="40" r="34" pathLength="100" className="part" style={{ stroke: color }} strokeDasharray={`${size - gap} 100`} strokeDashoffset={-from} transform="rotate(-90 40 40)" />;
+            return <circle key={label} cx="40" cy="40" r="34" pathLength="100" className="part" style={{ stroke: color }} strokeDasharray={`${Math.max(size - gap, 0.5)} 100`} strokeDashoffset={-from} transform="rotate(-90 40 40)" />;
           })}
         </svg>
-        <strong className="ap-num sm"><Num>{st.users}</Num></strong>
+        <strong className={`ap-num sm ${st.users > 999 ? "long" : ""}`}><Num>{st.users}</Num></strong>
       </div></div>
       <div className="ap-admin-legend">
         <Title>Accounts</Title>
@@ -317,7 +317,6 @@ export const money = (n, currency = "USD") => {
   return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 };
 export const tokens = (n) => new Intl.NumberFormat("en-US", { notation: n >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(n);
-export const balanceText = (b) => (b?.amounts.length ? b.amounts.map((a) => money(a.total, a.currency)).join(" + ") : "-");
 export const balanceNote = (b) => b?.error || (b?.available === false ? "Too low: requests are being refused" : "Whole DeepSeek account");
 
 export function useDeepSeek() {
@@ -371,7 +370,7 @@ function DeepSeekPanel() {
     <section className="panel ap-admin-ai" data-testid="admin-deepseek">
       <Title>DeepSeek <span className="small muted">{ds.configured ? ds.model : "No key set"}</span></Title>
       <div className="ap-admin-ai-top">
-        <div><Label>Balance left</Label><strong className="ap-num sm" data-testid="ai-balance">{balanceText(balance)}</strong><span className="ap-foot">{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</span></div>
+        <div><Label>Balance left</Label><strong className="ap-num sm" data-testid="ai-balance">{balance?.amounts.length ? balance.amounts.map((a) => <span key={a.currency}>{money(a.total, a.currency)}</span>) : "-"}</strong><span className="ap-foot">{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</span></div>
         <DayChart title="Requests" days={usage.by_day} foot={sinceText(usage).replace(/^./, (c) => c.toLowerCase())} />
       </div>
       <UsageTable usage={usage} className="ap-admin-users" />
@@ -414,7 +413,7 @@ export default function AdminPage({ onPoolChanged }) {
               <thead><tr><th>Email</th><th>Type</th><th>Joined</th><th>Last seen</th><th>Username and league</th><th>Telegram</th><th><span className="sr-only">Change type</span></th></tr></thead>
               <tbody>
                 {st.recent.map((u) => (
-                  <tr key={u.id}><td>{u.online && <i className="ap-online" title="On the site now" />}<Copy text={u.email} /></td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
+                  <tr key={u.id}><td><span className="ap-user">{u.online && <i className="ap-online" title="On the site now" />}<Copy text={u.email} /></span></td><td><span className={`ap-role ${u.role}`}>{KIND[u.role]}</span></td><td>{when(u.created_at)}</td><td>{u.online ? "now" : when(u.last_seen)}</td>
                     <td>{u.leagues.length ? <span className="ap-admin-leagues">{u.leagues.map((l) => (
                       <span key={l.id} title={l.id}><span className="ap-admin-league">{l.people.length > 0 && <><select value={l.people.find((p) => p.me)?.id ?? ""} onChange={(e) => setYou(u, l, e.target.value)} aria-label={`Who ${u.email} is in ${l.name}`} data-testid={`you-${l.id}`}>
                           {l.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> in </>}{l.name || l.id}

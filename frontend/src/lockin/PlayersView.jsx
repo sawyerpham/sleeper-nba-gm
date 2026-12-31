@@ -82,7 +82,7 @@ export default function PlayersView({ leagueId, data, openPid }) {
       <TagBar filter={filter} searches={`Search ${isPlayers ? "players" : "teams"}, Enter to tag`} pickers={pickers} label={tagLabel} />
       {isPlayers ? (
           <div className="players-scroll">
-            <StatTable className="wv-table">
+            <StatTable className="wv-table players-list">
               <thead><tr>{ps.th("name", "Player")}{ps.th("owner", "Team", "The fantasy team that has him")}{STATS.map(([k, l]) => ps.th(k, l, "Per game this season"))}{ps.th("gp", "GP", "Games played")}{ps.th("age", "Age")}</tr></thead>
               <tbody>{players.map((p) => {
                 const t = teamOf[p.owner];

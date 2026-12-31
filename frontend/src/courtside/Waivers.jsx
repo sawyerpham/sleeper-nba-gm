@@ -11,7 +11,7 @@ const share = (x) => (x != null ? `${x.toFixed(1)}%` : "-");
 const day = (r) => fmt(r, { weekday: "short" });
 
 export default function Waivers({ leagueId, onSelect }) {
-  const w = useGet(`/leagues/${leagueId}/season/waivers`);
+  const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Try again in a minute." } });
   const { th, order } = useOrder(null);
   if (!w) return <Skeleton kind="waivers" label="Loading free agents" />;
   if (w.error) return <div className="sb-empty" data-testid="waivers-error"><h1>Free agents didn't load</h1><p>{w.error}</p></div>;
@@ -42,13 +42,13 @@ export default function Waivers({ leagueId, onSelect }) {
       )}
       <Section title="Best available" note={`${w.claims.length} free agents`}>
         {!w.claims.length ? <p className="sb-quiet">No free agents found.</p> : (
-          <div className="sb-scroll"><table className="sb-table">
+          <div className="sb-scroll sb-claims"><table className="sb-table">
             <thead><tr>{th("name", "Player", { left: true, first: "asc" })}{STATS.map(([k, l]) => th(k, l, { testid: `sort-${k}` }))}
               {th("owned", "Rostered", { tip: "The share of all Sleeper leagues that have him on a roster.", testid: "sort-owned" })}{th("started", "Started", { tip: "The share of all Sleeper leagues that started him this week.", testid: "sort-started" })}
               {th("games_left", "Games left", { tip: `His games this week after a claim lands (${day(w.next_run)} ${timeOf(w.next_run)}).`, testid: "sort-games_left" })}{th("games_next", "Next week", { tip: "Games next week", testid: "sort-games_next" })}</tr></thead>
             <tbody>{claims.map((c) => (
               <tr key={c.player_id}><td><Who sid={c.sleeper_id} name={c.name} team={c.team} pos={c.pos} tag={c.injury_tag} onClick={() => onSelect(c.player_id)} /></td>
-                {STATS.map(([k]) => <td key={k} className={`num ${k === "fp" ? "strong" : ""}`} data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : c.season[k]) : "-"}</td>)}
+                {STATS.map(([k]) => <td key={k} className={`num ${k === "fp" ? "strong" : ""}`} data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : k === "gp" ? c.season.gp : c.season[k]?.toFixed(1) ?? "-") : "-"}</td>)}
                 <td className="num">{share(c.owned)}</td><td className="num">{share(c.started)}</td><td className="num strong">{c.games_left}</td><td className="num strong">{c.games_next}</td></tr>
             ))}</tbody>
           </table></div>

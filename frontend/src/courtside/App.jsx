@@ -76,7 +76,7 @@ function Bar({ app, side }) {
           <button key={id} type="button" aria-current={app.tab === id ? "page" : undefined} onClick={() => app.setTab(id)} data-testid={`tab-${id}`}><Icon name={icon} size={20} /><span>{label}</span></button>
         ))}
       </nav>
-      {app.health && !app.health.ok && <span className="sb-offline" data-testid="health"><Icon name="alert" /> Can't connect</span>}
+      {app.health && !app.health.ok && <span className="sb-offline" data-testid="health"><Icon name="alert" /><span> Can't connect</span></span>}
       <div className="sb-tools" id="sb-tools" />
       <button type="button" className="sb-icon-btn" onClick={() => app.setSettingsOpen(true)} aria-label="Settings" aria-expanded={app.settingsOpen} data-testid="tab-settings"><Icon name="settings" size={18} /></button>
     </header>
@@ -114,7 +114,7 @@ export default function CourtsideApp({ user }) {
           {tab === "home" && <Home app={app} />}
           {tab === "draft" && <Draft leagueId={leagueId} leagueName={app.leagueName} />}
           {tab === "admin" && user.admin && <Admin onPoolChanged={app.refreshHealth} />}
-          {SEASON_VIEWS[tab] && <Season key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} onWeek={() => setTab("season")} onSettings={() => app.setSettingsOpen(true)} />}
+          {SEASON_VIEWS[tab] && <Season key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} ready={app.leaguesReady} onWeek={() => setTab("season")} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
       <Settings app={app} user={user} />
@@ -127,8 +127,10 @@ function WeekPick({ s }) {
   const { data, week, setWeek } = s;
   return (
     <span className="sb-week">
+      <span className="sb-arrows">
       <button type="button" className="sb-icon-btn" disabled={data.week <= 1} onClick={() => setWeek(data.week - 1)} aria-label="Previous week"><Icon name="chevron-left" /></button>
       <button type="button" className="sb-icon-btn" disabled={data.week >= Math.max(...data.weeks)} onClick={() => setWeek(data.week + 1)} aria-label="Next week"><Icon name="chevron-right" /></button>
+      </span>
       {week && <button type="button" className="sb-text-btn" onClick={() => setWeek(null)}>Back to this week</button>}
     </span>
   );
@@ -142,14 +144,14 @@ function Search({ s, leagueId }) {
   return slot && createPortal(<PlayerSearch leagueId={leagueId} onSelect={(p) => s.openPid(p.player_id)} onSelectTeam={s.openTeam} managers={s.data?.teams} onSelectManager={s.openMatchup} recent testId="season-search" />, slot);
 }
 
-function Season({ leagueId, leagueName, view, onWeek, onSettings }) {
+function Season({ leagueId, leagueName, view, onWeek, onSettings, ready }) {
   const s = useSeason(leagueId, onWeek);
   const [picked, setPicked] = useState(null);
   const { shown, forget } = useShownPlan(leagueId, s, picked);
   useEffect(() => { if (view !== "week") { s.clearMatchup(); forget(); setPicked(null); } }, [view]);
   useEffect(() => { if (s.matchup) setPicked(s.matchup.rid); }, [s.matchup]);
   const { data, plan } = s;
-  if (!leagueId) return <div className="sb-empty" data-testid="no-league"><h1>No league chosen</h1><p>Pick a Sleeper league to see your week.</p><button type="button" className="primary" onClick={onSettings}>Open settings</button></div>;
+  if (!leagueId && ready) return <div className="sb-empty" data-testid="no-league"><h1>No league chosen</h1><p>Pick a Sleeper league to see your week.</p><button type="button" className="primary" onClick={onSettings}>Open settings</button></div>;
   if (s.error && !data) return <div className="sb-empty"><h1>This week didn't load</h1><p>{s.error}</p></div>;
   if (!data || !plan) return <><PageHead title={TITLES[view] || "Today"} note={leagueName} /><Skeleton kind={{ week: "week", news: "news", league: "league" }[view] || "waivers"} label="Loading" /></>;
   const weekly = view === "week" || view === "league";

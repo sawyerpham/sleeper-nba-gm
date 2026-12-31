@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "../core/Icon.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 
+const keepOnScreen = (menu) => {
+  const over = menu ? menu.getBoundingClientRect().right - (document.documentElement.clientWidth - 16) : 0;
+  if (over > 0) menu.style.marginLeft = `${-over}px`;
+};
+
 /** A dropdown of tag choices that stays open while you tick them (a native select closes on every pick); a ticked row has
  *  a check and a highlight, and a tap unticks it. Closes on a click outside or Escape. A {head, group} entry in `values`
  *  is a section title whose checkbox ticks or unticks every value in `group` (a dash when only some are). `single`: exactly one
@@ -24,7 +29,7 @@ export function Picker({ title, values, label, has, toggle, setAll, single, test
         {title}{n > 0 && <span className="pl-pick-n">{n}</span>}<Icon name="chevron-down" />
       </button>
       {open && (
-        <ul className="pl-menu" role="listbox" aria-multiselectable={!single} aria-label={title}>
+        <ul className="pl-menu" ref={keepOnScreen} role="listbox" aria-multiselectable={!single} aria-label={title}>
           {values.map((v) => {
             if (v.head) {
               const on = v.group.filter(has).length, all = on === v.group.length;

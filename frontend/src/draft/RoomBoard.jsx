@@ -80,8 +80,8 @@ export default function RoomBoard({ leagueId, rosterSlots, refreshKey, onEditPic
             {(t.top_buys?.length > 0 || t.favorite_teams?.length > 0 || t.lean) && (
               <div className="small muted room-habits">
                 {t.top_buys?.length > 0 && <>Last year: {t.top_buys.map((x) => `${x.name.split(" ").slice(-1)[0]} $${x.price}`).join(", ")}</>}
-                {t.favorite_teams?.length > 0 && <span className="fact">{t.favorite_teams.join("/")} fan</span>}
-                {t.lean && <span className="fact">likes {t.lean}</span>}
+                {t.favorite_teams?.length > 0 && " "}{t.favorite_teams?.length > 0 && <span className="fact">{t.favorite_teams.join("/")} fan</span>}
+                {t.lean && " "}{t.lean && <span className="fact">likes {t.lean}</span>}
               </div>
             )}
           </div>

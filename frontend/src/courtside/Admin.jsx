@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BotSettings, KIND, KindTable, RecentTable, UsageTable, balanceNote, balanceText, money, sinceText, tokens, useDeepSeek, SentMessages, SendTelegram, SiteBannerForm, shortDay, useAdmin, when } from "../core/AdminPage.jsx";
+import { BotSettings, KIND, KindTable, RecentTable, UsageTable, balanceNote, money, sinceText, tokens, useDeepSeek, SentMessages, SendTelegram, SiteBannerForm, shortDay, useAdmin, when } from "../core/AdminPage.jsx";
 import Copy from "../core/Copy.jsx";
 import DataPage from "../core/DataPage.jsx";
 import Icon from "../core/Icon.jsx";
@@ -7,7 +7,7 @@ import Skeleton from "../core/Skeleton.jsx";
 import { Err, Num } from "../core/motion.jsx";
 import { PageHead, Section, Tabs } from "./parts.jsx";
 
-const VIEWS = [["overview", "Activity"], ["users", "Users"], ["messages", "Messages"], ["deepseek", "DeepSeek"], ["data", "Player data"]];
+const VIEWS = [["overview", "Activity"], ["users", "Users"], ["messages", "Messages"], ["deepseek", "DeepSeek"], ["data", "Players"]];
 
 export default function Admin({ onPoolChanged }) {
   const a = useAdmin(), { st, setSt, error } = a;
@@ -45,7 +45,7 @@ function Activity({ st }) {
         <Section title="Last 14 days" note={[`${days.at(-1).n} today`, extra].filter(Boolean).join(", ")}>
           <div className="sb-seriespick" role="group" aria-label="What to chart">{SERIES.map(([k, l]) => <button key={k} type="button" aria-pressed={series === k} onClick={() => setSeries(k)}><span>{l}</span><b>{total(k)}</b></button>)}</div>
           <div className="sb-columns" role="img" aria-label={days.map((d) => `${shortDay(d.day)}: ${d.n}`).join(", ")}>
-            {days.map((d, i) => <span key={d.day} data-tip={`${shortDay(d.day)}: ${d.n}`}><small>{d.n || ""}</small><i className={i === days.length - 1 ? "now" : ""} style={{ height: `${(100 * d.n) / peak}%` }} /><em>{i % 2 ? "" : shortDay(d.day).replace(/^\D+/, (m) => (i === 0 ? m : ""))}</em></span>)}
+            {days.map((d, i) => <span key={d.day} data-tip={`${shortDay(d.day)}: ${d.n}`}><small>{d.n || ""}</small><i className={i === days.length - 1 ? "now" : ""} style={{ height: `calc((100% - 20px) * ${d.n / peak})` }} /><em>{i % 2 ? "" : shortDay(d.day).replace(/^\D+/, (m) => (i === 0 ? m : ""))}</em></span>)}
           </div>
         </Section>
         <Section title="Accounts" note={`${st.users} in total`}>
@@ -65,7 +65,7 @@ function DeepSeek() {
     <div className="sb-ai" data-testid="admin-deepseek">
       <Err>{error}</Err>
       <dl className="sb-stats">
-        <div className="lead"><dt>Balance left</dt><dd data-testid="ai-balance">{balanceText(balance)}</dd><dd className={`sb-stat-note ${balance?.available === false ? "sb-bad" : ""}`}>{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</dd></div>
+        <div className="lead"><dt>Balance left</dt><dd data-testid="ai-balance">{balance?.amounts.length ? balance.amounts.map((b) => <span key={b.currency}>{money(b.total, b.currency)}</span>) : "-"}</dd><dd className={`sb-stat-note ${balance?.available === false ? "sb-bad" : ""}`}>{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</dd></div>
         <div><dt>Requests today</dt><dd><Num>{usage.today.requests}</Num></dd><dd className="sb-stat-note">{usage.today.failed} failed</dd></div>
         <div><dt>Tokens, 30 days</dt><dd>{tokens(usage.month.cached + usage.month.fresh + usage.month.output)}</dd><dd className="sb-stat-note">{ds.model || "No model"}</dd></div>
         <div><dt>Est. cost, 30 days</dt><dd>{money(usage.month.cost)}</dd><dd className="sb-stat-note">{money(usage.today.cost)} today</dd></div>
@@ -73,7 +73,7 @@ function DeepSeek() {
       <div className="sb-activity">
         <Section title="Requests, last 14 days" note={sinceText(usage)}>
           <div className="sb-columns" role="img" aria-label={days.map((d) => `${shortDay(d.day)}: ${d.n}`).join(", ")}>
-            {days.map((d, i) => <span key={d.day} data-tip={`${shortDay(d.day)}: ${d.n} requests, ${money(d.cost)}`}><small>{d.n || ""}</small><i className={i === days.length - 1 ? "now" : ""} style={{ height: `${(100 * d.n) / peak}%` }} /><em>{i % 2 ? "" : shortDay(d.day).replace(/^\D+/, (m) => (i === 0 ? m : ""))}</em></span>)}
+            {days.map((d, i) => <span key={d.day} data-tip={`${shortDay(d.day)}: ${d.n} requests, ${money(d.cost)}`}><small>{d.n || ""}</small><i className={i === days.length - 1 ? "now" : ""} style={{ height: `calc((100% - 20px) * ${d.n / peak})` }} /><em>{i % 2 ? "" : shortDay(d.day).replace(/^\D+/, (m) => (i === 0 ? m : ""))}</em></span>)}
           </div>
         </Section>
         <Section title="By use" note="Last 30 days">{usage.by_kind.length ? <KindTable usage={usage} className="sb-table" /> : <p className="sb-quiet">Nothing yet.</p>}</Section>

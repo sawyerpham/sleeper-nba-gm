@@ -201,8 +201,7 @@ function Board({ leagueId, slots, refresh, onEdit, onMove, onSelect }) {
                 <td key={m.manager_id} className={cls(m)} {...drop(m)}>{p && (
                   <span className="sb-pick" draggable={!!onEdit} onDragStart={(e) => { setDrag(p); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(p.pick_number)); }} onDragEnd={() => { setDrag(null); setOver(null); }}>
                     <button type="button" onClick={() => onSelect(p.player_id)} data-tip={[p.team_abbr, p.pos?.join(" "), p.age && `age ${p.age}`, p.fpg != null && `${p.fpg.toFixed(1)} FP/G`, p.avail != null && `${Math.round(p.avail * 100)}% available`].filter(Boolean).join(", ")}>
-                      <Headshot sleeperId={p.sleeper_id} name={p.player_name} size="sm" /><span>{initialed(p.player_name)}</span></button>
-                    <b className={tone.cls} data-tip={tone.tip}>${p.price}</b>
+                      <span className="who">{initialed(p.player_name)}</span><Headshot sleeperId={p.sleeper_id} name={p.player_name} size="sm" /><b className={tone.cls} data-tip={tone.tip}>${p.price}</b></button>
                     {onEdit && <button type="button" className="edit" onClick={() => onEdit(p)} aria-label={`Edit the pick of ${p.player_name}`} data-testid={`pick-chip-${p.pick_number}`}><Icon name="pencil" /></button>}
                   </span>)}</td>
               );

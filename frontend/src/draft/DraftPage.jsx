@@ -370,8 +370,8 @@ export default function DraftPage({ leagueId, leagueName }) {
             <span className="spacer" />
             <label className="inline small muted"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show players I can't roster</label>
             </>}
-            {view2 === "players" && <label className="inline small muted">top <select value={limit} onChange={(e) => setLimit(Number(e.target.value))}><option>50</option><option>150</option><option>300</option><option>1000</option></select></label>}
-            <button className="ghost" onClick={() => { loadRankings(); loadView(); }} title="Refresh" aria-label="Refresh"><Icon name="refresh" /></button>
+            <span className="toolbar-end">{view2 === "players" && <label className="inline small muted">top <select value={limit} onChange={(e) => setLimit(Number(e.target.value))}><option>50</option><option>150</option><option>300</option><option>1000</option></select></label>}
+            <button className="ghost" onClick={() => { loadRankings(); loadView(); }} title="Refresh" aria-label="Refresh"><Icon name="refresh" /></button></span>
           </div>
           <div className="panel scroll" style={{ padding: "0 4px" }}>
             {view2 === "nba" ? <NbaTeamsTable leagueId={leagueId} refreshKey={refreshKey} onSelectPlayer={setSelected} />

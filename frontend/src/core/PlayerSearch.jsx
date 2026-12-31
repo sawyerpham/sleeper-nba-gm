@@ -37,7 +37,7 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   };
   const [q, setQ] = useState("");
   const [hits, setHits] = useState([]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [answered, setAnswered] = useState("");
   const timer = useRef(null);
   const input = useRef(null);
 
@@ -55,6 +55,7 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
     timer.current = setTimeout(() => {
       api.get("/players" + qs({ q, limit: 12, league_id: leagueId, everything: recent || undefined })).then((rows) => {
         setHits(rows);
+        setAnswered(q);
         if (document.activeElement === input.current) setOpen(true);
       }).catch(() => setHits([]));
     }, 150);
@@ -89,7 +90,7 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
     <div key={idOf(r)} onClick={() => choose(r)} data-testid={`search-result-${r.player_id}`}>
       <Headshot sleeperId={r.sleeper_id} name={r.full_name} size="sm" />
       <span className="search-name" data-press>{r.full_name} <span className="muted"><AbbrTag abbr={r.team_abbr} /> {r.eligibility?.length ? <PosList list={r.eligibility} /> : "no position"}</span></span>
-      {r.drafted_by && <span className="badge">drafted: {r.drafted_by}</span>}
+      {r.drafted_by && <span className="badge">drafted</span>}
       {!recent && !r.has_stats && <span className="badge warn">no stats</span>}{extra}
     </div>
   );
@@ -130,6 +131,7 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
           ))) : rows.map((r) => row(r))}
         </div>
       )}
+      {open && needle && answered === q && !rows.length && <div className="dropdown"><p className="search-none muted small" role="status">No matches</p></div>}
       {q && <ClearSearch input={input} onClear={() => setQ("")} />}
     </div>
   );

@@ -140,7 +140,7 @@ function Frame({ app, side, children }) {
         </div>
         <nav className="ap-nav" aria-label="Pages">{side.map(([id, icon, label]) => item(id, icon, label, app.tab === id, () => app.setTab(id)))}</nav>
         <span className="ap-gap" />
-        {app.health && !app.health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /> Can't connect</span>}
+        {app.health && !app.health.ok && <span className="ap-health" data-testid="health"><Icon name="alert" /><span> Can't connect</span></span>}
         <nav className="ap-nav ap-side-foot" aria-label="Sidebar and settings">
           {!small && (
             <button className="ap-side-toggle" onClick={toggle} aria-expanded={!collapsed} aria-label={`${verb} sidebar`} data-testid="side-toggle" {...sideTip(true, verb)}><Icon name="sidebar" /></button>
@@ -184,7 +184,7 @@ export default function App({ user }) {
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
-        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} onWeek={() => setTab("season")} />}
+        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} ready={app.leaguesReady} onWeek={() => setTab("season")} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
       <SettingsModal app={app} user={user} />
@@ -211,7 +211,7 @@ export function useShownPlan(leagueId, s, focusRid) {
   return { shown: other && other.week === week ? other.plan : s.plan, forget: () => setOther(null) };
 }
 
-function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
+function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onSettings }) {
   const s = useSeason(leagueId, onWeek);
   const [focusRid, setFocusRid] = useState(null);
   const { shown, forget } = useShownPlan(leagueId, s, focusRid);
@@ -227,8 +227,8 @@ function AppleSeason({ leagueId, leagueName, view, demo, onWeek }) {
   });
   const backdrop = useBackdrop(s.close);
   useBackClose(!!s.cur, s.close, s.back);
-  if (!leagueId) return <div className="panel muted" data-testid="no-league">No Sleeper league selected! Pick one in Settings.</div>;
-  if (s.error && !s.data) return <div className="panel error">{s.error}</div>;
+  if (!leagueId && ready) return <div className="ap-empty" data-testid="no-league"><h1>No league chosen</h1><p>Pick a Sleeper league to see your week.</p><button type="button" className="primary" onClick={onSettings}>Open settings</button></div>;
+  if (s.error && !s.data) return <div className="ap-empty"><h1>This week didn't load</h1><p>{s.error}</p></div>;
   if (!s.data || !s.plan) return (
     <div className={`ap-page ap-view-${view}`}>
       <div className="ap-top"><h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1></div>
@@ -353,7 +353,7 @@ function Widgets({ data, plan, shown, open }) {
                   <Headshot sleeperId={r.sid} name={r.name} />
                   <span className="ap-lock-main"><strong>{r.name}</strong>
                     <span>Lock {best && <><PosTag text={best.slot} /> </>}for <Num>{fp(r.x)}</Num> FP</span>
-                    {fpOnly ? <span><Num>{fp(r.slot_w ?? r.w)}</Num> FP expected if you wait</span>
+                    {fpOnly ? <span><Num>{fp(r.slot_w ?? r.w)}</Num> FP if you wait</span>
                       : r.win_lock != null && <span><Num>{pct(r.win_lock)}</Num> locked, <Num>{pct(r.win_wait)}</Num> open</span>}</span>
                   {fpOnly ? <span className={`hub-edge ${Math.abs(g) < 0.5 ? "even" : g > 0 ? "up" : "down"}`}><Num>{`${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} FP`}</Num></span>
                     : r.win_lock != null && <span className={`hub-edge ${Math.abs(e) < 0.015 ? "even" : e > 0 ? "up" : "down"}`} data-tip="Win probability added: win % locked minus win % open"><Num>{`${e >= 0 ? "+" : "−"}${Math.abs(e * 100).toFixed(1)}%`}</Num></span>}
@@ -380,7 +380,8 @@ const MASCOT = String.raw`    /\_/\
    '-...-'`;
 
 /** A call's words (text, or text mixed with tags) with its numbers live. */
-export const liveWords = (x) => [x].flat().map((w, i) => (typeof w === "string" ? <Num key={i}>{w}</Num> : w));
+const keepTimes = (x) => x.replace(/(\d)\s(?=[AP]M\b)/g, "$1\u00a0");
+export const liveWords = (x) => [x].flat().map((w, i) => (typeof w === "string" ? <Num key={i}>{keepTimes(w)}</Num> : w));
 
 /** The Calls list: each call says what to do in white (title, maybe a second line); grey lines under it give the numbers. */
 function Calls({ data, plan }) {

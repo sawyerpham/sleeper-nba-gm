@@ -69,7 +69,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
   const k = extra.keeper;
 
   return (
-    <div className="live-lot-wrap">
+    <div className="live-lot-box"><div className="live-lot-wrap">
     <div className="live-lot" data-testid="live-lot">
       <div className="live-lot-head">
         <Headshot sleeperId={lot.sleeper_id} name={lot.full_name} />
@@ -78,13 +78,14 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
           <div className="live-lot-name" data-press onClick={onOpen} data-tip="Open his full profile on the right." data-testid="on-the-block">
             {lot.full_name} <AbbrTag abbr={lot.team_abbr} />
           </div>
-          <div className="small muted">
-            {row && <><PosList list={row.eligibility} /><span className="fact">age {row.age}</span><span className="fact">{Math.round(row.availability * 100)}% <Term k="avail">avail</Term></span></>}
+          <div className="small muted live-lot-tags">
+            {row && <><span><PosList list={row.eligibility} /></span><span className="fact">age {row.age}</span><span className="fact">{Math.round(row.availability * 100)}% <Term k="avail">avail</Term></span></>}
             {row?.tier != null && <span className={`tier-tag ${row.tier_size >= 3 && row.tier_left <= 2 ? "last" : ""}`} style={tierHue(row.tier)} data-tip={TERMS.tier[1]}>T{row.tier}, {row.tier_left - 1 === 0 ? "last in his tier" : `${row.tier_left - 1} more like him`}</span>}
-            {extra.role && <span className={`role-tag ${extra.role.star ? "star" : ""}`} style={{ marginLeft: 8 }} data-tip={`#${extra.role.rank} on his team by projected FP/G, ${Math.round(extra.role.share * 100)}% of the top 8's production.`}>{extra.role.star ? "★ " : ""}{extra.role.label}</span>}
+            {extra.role && <span className={`role-tag ${extra.role.star ? "star" : ""}`} data-tip={`#${extra.role.rank} on his team by projected FP/G, ${Math.round(extra.role.share * 100)}% of the top 8's production.`}>{extra.role.star ? "★ " : ""}{extra.role.label}</span>}
           </div>
           {inj && <div className="small warn-text" data-testid="live-injury">{inj}</div>}
         </div>
+        <div className="live-lot-nums">
         {band && (
           <div className={`live-big call ${band.cls}`} data-testid="live-call" data-tip={TERMS.live_call[1]}>
             <div className="bid-label">Call</div>
@@ -102,6 +103,7 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
           <div className="live-lot-price" data-testid="live-bid">${bid}</div>
           <div className="live-bid-foot"><span className="clip">{lot.leader || "no bids"}</span>{left != null && <span className={`live-clock ${left <= 3 ? "low" : ""}`}>{left <= 3 ? `Last ${left}s` : `${left}s`}</span>}</div>
         </div>
+        </div>
       </div>
       <div className="live-lot-limits">
         {can && <span className="lim"><span className="bid-label"><Term k="comfort" /> / <Term k="walk" /></span> <strong>${spend.stretch} / ${spend.walk_away}</strong></span>}
@@ -113,13 +115,13 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         <div className="live-card win" data-testid="live-win">
           <div className="live-card-title">If you win at ${price}</div>
           {!me ? "—" : price > me.budget.max_bid ? <div className="warn-text">Over your <Term k="cap">cap</Term> ${me.budget.max_bid}: you can't bid that.</div> : <>
-            <div><strong>${afterMoney}</strong> left for {afterOpen} spot{afterOpen !== 1 ? "s" : ""}{afterOpen > 0 && <span className="fact">${Math.round(afterMoney / afterOpen)}/slot</span>}</div>
+            <div><strong>${afterMoney}</strong> left for {afterOpen} spot{afterOpen !== 1 ? "s" : ""}{afterOpen > 0 && " "}{afterOpen > 0 && <span className="fact">${Math.round(afterMoney / afterOpen)}/slot</span>}</div>
             <div className="muted">{slot ? <>fills <PosTag text={slot} /></> : "no open spot"}{stillNeed.length > 0 && <>, still need {stillNeed.map(([s, n]) => `${s}${n > 1 ? `×${n}` : ""}`).join(" ")}</>}</div>
           </>}
         </div>
         <div className="live-card pass" data-testid="live-pass">
           <div className="live-card-title">Next best players</div>
-          {next.length ? next.map((r) => <div key={r.player_id} className="clip">{r.full_name} <span className="muted">{r.eligibility.join(" ")}</span> <strong>{r.worth != null ? `$${r.worth}` : ""}</strong>{r.fit && <span className="fact"><Term k="fit">Fit</Term> <strong className={`fit-num ${r.fit.score >= 70 ? "hi" : r.fit.score >= 45 ? "mid" : "lo"}`}>{r.fit.score}</strong></span>}</div>)
+          {next.length ? next.map((r) => <div key={r.player_id} className="clip">{r.full_name} <span className="muted">{r.eligibility.join(" ")}</span> <strong>{r.worth != null ? `$${r.worth}` : ""}</strong>{r.fit && " "}{r.fit && <span className="fact"><Term k="fit">Fit</Term> <strong className={`fit-num ${r.fit.score >= 70 ? "hi" : r.fit.score >= 45 ? "mid" : "lo"}`}>{r.fit.score}</strong></span>}</div>)
             : <div className="muted">Nobody else left for that spot.</div>}
         </div>
         <div className="live-card lockin" data-testid="live-lockin">
@@ -154,6 +156,6 @@ export default function LiveLot({ leagueId, lot, row, rankings, managers, onOpen
         );
       }) : <div className="muted small">No bids yet.</div>}
     </div>
-    </div>
+    </div></div>
   );
 }

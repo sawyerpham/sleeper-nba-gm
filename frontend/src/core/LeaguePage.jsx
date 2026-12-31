@@ -111,7 +111,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
         </div>
       </div>
       <table>
-        <thead><tr><th>name</th><th>you</th><th>budget</th><th>spend pace</th><th>aggression</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>You</th><th>Budget</th><th>Spend pace</th><th>Aggression</th><th></th></tr></thead>
         <tbody>
           {rows.map((m, i) => (
             <tr key={m.manager_id} data-testid={`manager-row-${m.manager_id}`}>
@@ -167,32 +167,32 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
         <span className="muted">then just pick each player and the price; empty rows are ignored</span>
       </div>
       <table className="keeper-hist">
-        <thead><tr><th>season</th><th>manager</th><th>player</th><th>cost type</th><th>$ paid (auction) / round (draft)</th><th>pick</th><th></th></tr></thead>
+        <thead><tr><th>Season</th><th>Manager</th><th>Player</th><th>Cost type</th><th>Price or round</th><th>Pick</th><th></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              <td><input type="text" value={r.season} onChange={(e) => update(i, { season: e.target.value })} /></td>
-              <td>
-                <select value={r.manager_id} onChange={(e) => update(i, { manager_id: e.target.value })}>
+              <td data-l="Season"><input type="text" aria-label="Season" value={r.season} onChange={(e) => update(i, { season: e.target.value })} /></td>
+              <td data-l="Manager">
+                <select aria-label="Manager" value={r.manager_id} onChange={(e) => update(i, { manager_id: e.target.value })}>
                   {managers.map((m) => <option key={m.manager_id} value={m.manager_id}>{m.name}</option>)}
                   {!managers.some((m) => m.manager_id === r.manager_id) && <option value={r.manager_id}>{r.manager_id}</option>}
                 </select>
               </td>
-              <td>
-                {r.player_name || <em className="muted">pick a player</em>} <span className="muted small">#{r.player_id || "?"}</span>
+              <td className="keeper-who">
+                <span>{r.player_name || <em className="muted">pick a player</em>} <span className="muted small">#{r.player_id || "?"}</span></span>
                 <PlayerSearch onSelect={(p) => update(i, { player_id: p.player_id, player_name: p.full_name })} testId={`keeper-history-search-${i}`} />
               </td>
-              <td>
-                <select value={r.cost.type} onChange={(e) => update(i, { cost: { ...r.cost, type: e.target.value } })}>
+              <td data-l="Cost type">
+                <select aria-label="Cost type" value={r.cost.type} onChange={(e) => update(i, { cost: { ...r.cost, type: e.target.value } })}>
                   <option value="auction">auction $</option><option value="draft">draft round/pick</option>
                 </select>
               </td>
-              <td>
+              <td data-l={r.cost.type === "auction" ? "Price, $" : "Round"}>
                 {r.cost.type === "auction"
-                  ? <input type="number" value={r.cost.amount ?? ""} onChange={(e) => update(i, { cost: { ...r.cost, amount: Number(e.target.value) } })} />
-                  : <input type="number" value={r.cost.round ?? ""} onChange={(e) => update(i, { cost: { ...r.cost, round: Number(e.target.value) } })} />}
+                  ? <input type="number" aria-label="Price" value={r.cost.amount ?? ""} onChange={(e) => update(i, { cost: { ...r.cost, amount: Number(e.target.value) } })} />
+                  : <input type="number" aria-label="Round" value={r.cost.round ?? ""} onChange={(e) => update(i, { cost: { ...r.cost, round: Number(e.target.value) } })} />}
               </td>
-              <td>{r.cost.type === "draft" && <input type="number" value={r.cost.pick ?? ""} onChange={(e) => update(i, { cost: { ...r.cost, pick: Number(e.target.value) } })} />}</td>
+              <td data-l={r.cost.type === "draft" ? "Pick" : undefined}>{r.cost.type === "draft" && <input type="number" aria-label="Pick" value={r.cost.pick ?? ""} onChange={(e) => update(i, { cost: { ...r.cost, pick: Number(e.target.value) } })} />}</td>
               <td><button className="danger" onClick={() => setRows(rows.filter((_, j) => j !== i))}>remove</button></td>
             </tr>
           ))}

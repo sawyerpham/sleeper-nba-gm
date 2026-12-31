@@ -107,37 +107,35 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <Dialog as="div" label="Keepers and start the draft" className="modal" style={{ minWidth: 820 }} onClick={(e) => e.stopPropagation()} data-testid="start-dialog">
+      <Dialog as="div" label="Keepers and start the draft" className="modal start-draft" onClick={(e) => e.stopPropagation()} data-testid="start-dialog">
         <Title>Keepers &amp; start the draft <span className="badge" data-testid="keepers-entered">{entered} keeper{entered === 1 ? "" : "s"} entered</span></Title>
         {fromSleeper > 0 && <p className="small ok" data-testid="keepers-from-sleeper">{fromSleeper} keeper{fromSleeper === 1 ? "" : "s"} filled in from Sleeper, priced with last year's auction.</p>}
         <p className="small">
           One row per manager{perManager > 1 ? ` (${perManager} each, the league's keeper limit)` : ""}. Find the player, type <strong>last year's price</strong>; this year's price follows the league rule ({ruleText}) and can be overridden. Rows without a player are ignored.
         </p>
         <table>
-          <thead><tr><th>manager</th><th>player</th><th>last year $</th><th>this year $</th><th><Term k="keep_call">keep?</Term></th><th></th></tr></thead>
+          <thead><tr><th>Manager</th><th>Player</th><th>Last year $</th><th>This year $</th><th><Term k="keep_call">Keep?</Term></th><th></th></tr></thead>
           <tbody>
             {rows.map((r, i) => {
-              const m = managers.find((x) => x.manager_id === r.manager_id);
               return (
                 <tr key={i} data-testid={`keeper-row-${i}`} className={r.player_id ? "" : "unrosterable"}>
-                  <td>
-                    <strong>{m?.name || r.manager_id}</strong>
-                    <select value={r.manager_id} onChange={(e) => update(i, { manager_id: e.target.value })} data-testid={`keeper-manager-${i}`} className="small" style={{ marginLeft: 4 }} title="change manager">
-                      {managers.map((x) => <option key={x.manager_id} value={x.manager_id}>{x.manager_id}</option>)}
+                  <td data-l="Manager">
+                    <select aria-label="Manager" value={r.manager_id} onChange={(e) => update(i, { manager_id: e.target.value })} data-testid={`keeper-manager-${i}`}>
+                      {managers.map((x) => <option key={x.manager_id} value={x.manager_id}>{x.name || x.manager_id}</option>)}
                     </select>
                   </td>
-                  <td>
-                    {r.player_name ? <strong data-testid={`keeper-player-${i}`}>{r.player_name} </strong> : null}
+                  <td data-l="Player">
+                    {r.player_name ? <strong data-testid={`keeper-player-${i}`}>{r.player_name}</strong> : null}
                     <PlayerSearch leagueId={leagueId} onSelect={(p) => { update(i, { player_id: p.player_id, player_name: p.full_name }); focus(`keeper-last-${i}`); }} testId={`keeper-search-${i}`} />
                   </td>
-                  <td>
+                  <td data-l="Last year $">
                     <input type="number" min="0" value={r.last_price} placeholder="e.g. 17" onChange={(e) => update(i, { last_price: e.target.value })} data-testid={`keeper-last-${i}`}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); focus(`keeper-search-${i + 1}`); } }} />
                   </td>
-                  <td>
+                  <td data-l="This year $">
                     <input type="number" min="1" value={r.cost} placeholder="auto" onChange={(e) => update(i, { cost: e.target.value, costTouched: true })} data-testid={`keeper-cost-${i}`} />
                     {r.costTouched && r.ev && Number(r.cost) !== r.ev.computed_price && (
-                      <button type="button" className="small" title="use the rule's price" onClick={() => update(i, { cost: String(r.ev.computed_price), costTouched: false })}>rule: ${r.ev.computed_price}</button>
+                      <button type="button" className="small rule-price" title="use the rule's price" onClick={() => update(i, { cost: String(r.ev.computed_price), costTouched: false })}>rule: ${r.ev.computed_price}</button>
                     )}
                   </td>
                   <td><Verdict ev={r.ev} /></td>
@@ -147,7 +145,7 @@ export default function StartDraftDialog({ leagueId, view, keeperSettings, onClo
             })}
           </tbody>
         </table>
-        <div className="row" style={{ marginTop: 8 }}>
+        <div className="row" style={{ marginTop: 16 }}>
           <button onClick={() => setRows([...rows, emptyRow(managers[0]?.manager_id || "m1")])} data-testid="keeper-add">Add extra row</button>
           <button ref={startRef} className="primary" onClick={start} disabled={busy} data-testid="start-confirm">Start draft{entered ? ` with ${entered} keeper${entered === 1 ? "" : "s"}` : " (no keepers)"}</button>
           <button onClick={onClose}>Cancel (Esc)</button>

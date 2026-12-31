@@ -62,7 +62,7 @@ export default function EditPickDialog({ leagueId, view, pick, minBid = 1, onClo
     <div className="modal-backdrop" onClick={onClose}>
       <Dialog as="form" label="Edit pick" className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save} data-testid="edit-pick-dialog">
         <Title>Pick #{pick.pick_number}: {pick.player_name} <span className="muted small"><AbbrTag abbr={pick.team_abbr} />{pick.is_keeper && <span className="fact">keeper</span>}</span></Title>
-        <div className="grid2">
+        <div className="grid2 edit-pick">
           <label>Drafted by
             <select value={managerId} onChange={(e) => { setManagerId(e.target.value); setSlot(""); }} data-testid="edit-pick-manager">
               {managers.map((m) => <option key={m.manager_id} value={m.manager_id}>{m.name} (${m.budget.remaining} left, max ${Math.max(minBid, maxFor(m))})</option>)}

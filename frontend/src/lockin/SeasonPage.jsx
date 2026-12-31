@@ -39,7 +39,7 @@ export const useMedia = (q) => useSyncExternalStore(
   (cb) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
   () => window.matchMedia(q).matches);
 const useNarrow = () => useMedia(NARROW);
-export const useThin = () => useMedia("(max-width: 999px)");
+export const useThin = () => useMedia("(max-width: 1199px)");
 /** Phone width: matches the 699px breakpoint in scorebook/layout.css. */
 export const useMobile = () => useMedia("(max-width: 699px)");
 
@@ -48,7 +48,7 @@ export function TeamName({ t, cls = "", record = true, rank = true, trend = true
   const run = streak && t.results ? t.results.match(/(.)\1*$/)?.[0] : null;   // "LWWWW" -> "WWWW", shown as 4W
   return (
     <span className={`team-name-tag ${mine ? "is-me" : ""}`}>
-      {t.avatar && <img className="pic team-avatar" src={t.avatar} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      <Headshot src={t.avatar} name={t.name} size="team-avatar" />
       <span className="team-name-lines">
         <span className={cls}>{t.name}</span>
         {(rec || (t.user && t.user !== t.name)) && <span className="small muted team-sub">
@@ -261,7 +261,7 @@ function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
         const { played, live, dead, upcoming, out, sits, exp, tip, pace } = gameFacts(g, i, { games, today, lockDate, lockable, benched, stuck, hurt, day, team, full: graph });
-        const at = timeOf(g.tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a");
+        const at = timeOf(g.tip).replace(":00", "").replace(/\sPM/, "p").replace(/\sAM/, "a");
         return (
           <span key={g.date} data-press={onOpen && g.event ? "" : undefined} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
             style={lane?.xs ? { left: lane.left(lane.xs.get(tipMs(g)) ?? 0), ...(lane.scale < 1 && { width: `${(100 * lane.scale) / 16}rem` }) } : undefined}
@@ -355,8 +355,8 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, stu
         <div className="mu-id clickable" onClick={() => open(r.sid)} data-testid={`open-${r.sid}`}>
         <TeamHeadshot sid={r.sid} name={r.name} team={p.team} tip={injuryTip(p.injury_tag, p.injury_note)} />
         <div className="mu-who">
-          <div className="mu-name"><span className="mu-nm" data-clip={r.name}>{r.name}</span><InjuryTag tag={p.injury_tag} note={p.injury_note} /></div>
-          <div className="small muted mu-sub" data-clip={p.nick && nicks ? `“${p.nick}”` : undefined}>{!p.team && <>{p.retired ? "Retired" : "FA"} </>}<PosList list={r.pos} />
+          <div className="mu-name"><span className="mu-nm" data-clip={r.name}>{r.name}</span></div>
+          <div className="small muted mu-sub" data-clip={p.nick && nicks ? `“${p.nick}”` : undefined}><InjuryTag tag={p.injury_tag} note={p.injury_note} />{!p.team && <>{p.retired ? "Retired" : "FA"} </>}<PosList list={r.pos} />
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
@@ -495,10 +495,10 @@ export function WeekView({ data, plan, shown, open, openGame, onShow, focus, pil
       <div className="mu-head">
         <div className="mu-team">
           <TeamName t={left} cls="mc-name" mine={leftRid === plan.roster_id} />
-          <span className="mu-score">{hasMax(shown) && <span className="mu-exp-total"><Num key={shown.roster_id}>{shown.expected}</Num></span>}<span className="mc-points"><Num key={shown.roster_id}>{fp(shown.points)}</Num></span></span>
+          <span className="mu-score">{hasMax(shown) && <span className="mu-exp-total"><Num key={shown.roster_id}>{fp(shown.expected)}</Num></span>}<span className="mc-points"><Num key={shown.roster_id}>{fp(shown.points)}</Num></span></span>
         </div>
         {!thin && <div className="mu-team right">
-          {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{hasMax(o) && <span className="mu-exp-total"><Num key={shown.roster_id}>{o.expected}</Num></span>}</span>}
+          {o && <span className="mu-score"><span className="mc-points"><Num key={shown.roster_id}>{fp(o.points)}</Num></span>{hasMax(o) && <span className="mu-exp-total"><Num key={shown.roster_id}>{fp(o.expected)}</Num></span>}</span>}
           {right ? <TeamName t={right} cls="mc-name" /> : <span className="mc-name">no opponent</span>}
         </div>}
       </div>
@@ -597,8 +597,7 @@ function TeamsReport({ leagueId, open, refreshKey }) {
                 <span className={`health-${h.group} ${h.starter ? "tr-starter" : ""}`}>{h.name}</span>
                 {h.role && <span className={`role-tag ${h.role.star ? "star" : ""}`}
                   data-tip={h.role.shared_with ? `Shares the #1 option with ${h.role.shared_with.name} (${h.role.shared_with.fpg} projected FP/G)` : undefined}>{h.role.label.replace(" option", "").replace("Role player", "RP")}</span>}
-                <InjuryTag tag={h.status} />
-                <span className="muted small">{[h.body, h.note].filter(Boolean).join(" ")}</span></div>))}</div>
+                <span className="muted small tr-why"><InjuryTag tag={h.status} />{[h.body, h.note].filter(Boolean).join(" ")}</span></div>))}</div>
           </div>
         </div>
       ))}
@@ -773,7 +772,7 @@ function AiBrief({ leagueId }) {
   if (!b?.team && !b?.nba) return null;
   return (
     <div className="panel" data-testid="ai-brief">
-      <Title>AI daily report</Title>
+      <Title>Daily report</Title>
       {b.team && <div className="wr-recap"><SubLabel>Your team</SubLabel><p className={hang(b.team)}>{b.team}</p></div>}
       {b.nba && <div className="wr-recap"><SubLabel>Around the NBA</SubLabel><p className={hang(b.nba)}>{b.nba}</p></div>}
     </div>
@@ -837,7 +836,7 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
 /** The best free agent at each position last week and the others whose minutes and points grew, each with a premium
  *  account's reason why. Numbers: the 3 weeks before -> the last 7 days. */
 function FreeToWatch({ players, weakest, onSelect }) {
-  const change = (label, was, now) => now != null && <span className="fw-stat"><small>{label}</small>{was != null && <span className="muted">{was} →</span>}<strong>{now}</strong></span>;
+  const change = (label, was, now) => now != null && <span className="fw-stat"><small>{label}</small>{was != null && <><span className="muted">{was}</span><span className="muted" aria-label="to">→</span></>}<strong>{now}</strong></span>;
   return (
     <div className="panel waivers" data-testid="free-to-watch">
       <Title>Free agents to watch</Title>
@@ -860,7 +859,7 @@ function FreeToWatch({ players, weakest, onSelect }) {
 }
 
 export function WaiversView({ leagueId, onSelect }) {
-  const w = useGet(`/leagues/${leagueId}/season/waivers`);
+  const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Free agents didn't load. Try again in a minute." } });
   const [sort, setSort] = useState(null);
   if (!w) return <div className="panel waivers"><Skeleton kind="waivers" label="Loading free agents" /></div>;
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
@@ -871,8 +870,8 @@ export function WaiversView({ leagueId, onSelect }) {
     const x = val(a, sort.k), y = val(b, sort.k);
     return x == null || y == null ? (x == null) - (y == null) : sort.dir * (x - y);
   });
-  const th = (k, label, tip, cls = "num") => (
-    <th className={`${cls} clickable`} data-tip={tip} aria-sort={sort?.k === k ? (sort.dir === 1 ? "descending" : "ascending") : undefined} onClick={() => setSort(sort?.k !== k ? { k, dir: 1 } : sort.dir === 1 ? { k, dir: -1 } : null)} data-testid={`sort-${k}`}>
+  const th = (k, label, tip, short) => (
+    <th className="num clickable" data-tip={tip} data-short={short} aria-sort={sort?.k === k ? (sort.dir === 1 ? "descending" : "ascending") : undefined} onClick={() => setSort(sort?.k !== k ? { k, dir: 1 } : sort.dir === 1 ? { k, dir: -1 } : null)} data-testid={`sort-${k}`}>
       {label}{sort?.k === k && (sort.dir === 1 ? " ▲" : " ▼")}</th>);
   const until = untilText(Math.max(0, Math.round((Date.parse(w.next_run) - Date.now()) / 60000)));
   const runDay = fmt(w.next_run, { weekday: "short" });
@@ -893,20 +892,20 @@ export function WaiversView({ leagueId, onSelect }) {
         )}
       </div>
       {w.claims.length ? (
-        <StatTable className="wv-table">
+        <StatTable className="wv-table wv-claims">
           <thead><tr><th>Player</th>
             {STATS.map(([k, l]) => th(k, l))}
-            {th("owned", "Rostered", "The share of all Sleeper leagues that have him on a roster.")}
-            {th("started", "Started", "The share of all Sleeper leagues that started him this week.")}
-            {th("games_left", "Games this week", `His games this week after a claim lands (${runDay} ${timeOf(w.next_run)}).`)}
-            {th("games_next", "Games next week")}
+            {th("owned", "Rostered", "The share of all Sleeper leagues that have him on a roster.", "Rost.")}
+            {th("started", "Started", "The share of all Sleeper leagues that started him this week.", "Start")}
+            {th("games_left", "Games this week", `His games this week after a claim lands (${runDay} ${timeOf(w.next_run)}).`, "This wk")}
+            {th("games_next", "Games next week", undefined, "Next wk")}
 </tr></thead>
           <tbody>{claims.map((c) => (
             <tr key={c.player_id} className="clickable" onClick={() => onSelect(c.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={c.sleeper_id} name={c.name} />
                 <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><AbbrTag abbr={c.team} link /> <PosList list={c.pos} /></div>
                 </div></div></td>
-              {STATS.map(([k]) => <td key={k} className="num" data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : c.season[k]) : <span className="muted">-</span>}</td>)}
+              {STATS.map(([k]) => <td key={k} className="num" data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : k === "gp" ? c.season.gp : c.season[k]?.toFixed(1) ?? "-") : <span className="muted">-</span>}</td>)}
               <td className="num"><strong>{c.owned != null ? `${c.owned.toFixed(1)}%` : "-"}</strong></td>
               <td className="num">{c.started != null ? `${c.started.toFixed(1)}%` : "-"}</td>
               <td className="num"><strong>{c.games_left}</strong></td><td className="num"><strong>{c.games_next}</strong></td></tr>))}</tbody>

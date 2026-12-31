@@ -62,8 +62,10 @@ export default function News({ leagueId, open, refreshKey }) {
   );
 }
 
+const plainName = (name = "") => name.normalize("NFD").replace(/\p{M}/gu, "").replace(/[.']/g, "").replace(/ (Jr|Sr|II|III|IV)$/, "").toLowerCase();
+
 export function Note({ n, open, owner, plain }) {
-  const title = n.headline.startsWith(`${n.name} - `) ? n.headline.slice(n.name.length + 3) : n.headline;
+  const [lead, ...rest] = n.headline.split(" - "), title = rest.length && plainName(lead) === plainName(n.name) ? rest.join(" - ") : n.headline;
   return (
     <article className={`sb-note-item ${plain ? "plain" : ""}`}>
       <time dateTime={n.published || undefined}>{plain ? n.published && fmt(n.published, { month: "short", day: "numeric" }) : timeOf(n.published)}</time>
@@ -77,7 +79,7 @@ export function Note({ n, open, owner, plain }) {
             <InjuryTag tag={n.injury_tag} note={n.injury_note} />
             {n.team && <span><TeamLink abbr={n.team} /></span>}
             {n.pos?.length > 0 && <span><PosList list={n.pos} /></span>}
-            {n.role && <span>{n.role.label}</span>}
+            {n.role && <span className="hide-s">{n.role.label}</span>}
             {owner && n.owner && <span>{n.owner}</span>}
           </div>
         )}

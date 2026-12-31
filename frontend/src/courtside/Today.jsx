@@ -70,7 +70,7 @@ function Side({ t, team, mine, right }) {
       <div className="sb-side-team">
         <Headshot src={team.avatar} name={team.name} />
         <div><h2>{mine && <i className="sb-poss" aria-label="Your team" role="img" />}{team.name}</h2>
-          <p>{[team.user !== team.name && team.user, recordOf(team), team.rank != null && `${ordinal(team.rank)} place`].filter(Boolean).join(", ")}</p></div>
+          <p>{team.user !== team.name && <span>{team.user}</span>}<span>{[recordOf(team), team.rank != null && `${ordinal(team.rank)} place`].filter(Boolean).join(", ")}</span></p></div>
       </div>
       <div className="sb-score"><Num key={t.roster_id}>{fp(t.points)}</Num></div>
       <dl>
@@ -185,7 +185,7 @@ function Slate({ data, s }) {
   const title = date > data.today ? `NBA games, ${dayName(date)}` : "NBA games";
   return (
     <Section title={title} className="sb-slate" data-testid="slate"
-      tools={mobile && <button type="button" className="sb-text-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{open ? "Hide" : `Show ${list.length}`}</button>}>
+      tools={mobile && list.length > 0 && <button type="button" className="sb-text-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{open ? "Hide" : `Show ${list.length}`}</button>}>
       {(!mobile || open) && groups.map((group) => (
         <div key={group.key} className="sb-tip">
           <h3>{group.key}</h3>
@@ -203,7 +203,7 @@ function Slate({ data, s }) {
   );
 }
 
-const hour = (tip) => timeOf(tip).replace(":00", "").replace(" PM", "p").replace(" AM", "a");
+const hour = (tip) => timeOf(tip).replace(":00", "").replace(/\sPM/, "p").replace(/\sAM/, "a");
 
 function Cell({ g, i, r, p, data, starter, stuck, openGame }) {
   const locked = isLocked(r);

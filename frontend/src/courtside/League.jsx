@@ -45,7 +45,7 @@ function Standings({ data, onPick }) {
   return (
     <Section title="Standings" data-testid="standings">
       <table className="sb-table sb-standings">
-        <thead><tr>{th("rank", "#", { testid: "sort-rank" })}<th>Team</th><th>Record</th><th className="hide-s">Streak</th>{th("pf", "PF", { tip: "Points for", testid: "sort-pf" })}{th("pa", "PA", { tip: "Points against", testid: "sort-pa" })}{th("diff", "Difference", { testid: "sort-diff" })}{th("faab", "FAAB", { tip: "FAAB left this season", testid: "sort-faab" })}</tr></thead>
+        <thead><tr>{th("rank", "#", { testid: "sort-rank" })}<th>Team</th><th>Record</th><th className="hide-s">Streak</th>{th("pf", "PF", { tip: "Points for", testid: "sort-pf" })}{th("pa", "PA", { tip: "Points against", testid: "sort-pa" })}{th("diff", "Diff", { tip: "Points for minus points against", testid: "sort-diff" })}{th("faab", "FAAB", { tip: "FAAB left this season", testid: "sort-faab" })}</tr></thead>
         <tbody>{rows.map((t) => {
           const d = diff(t), n = place.get(t.roster_id);
           return (
@@ -85,13 +85,13 @@ function Matchups({ data, leagueId, onPick }) {
         const ask = askOf(pair), p = ask && (plans[ask.url] ?? peek(ask.url));
         const win = (m) => (p?.win_chance == null ? null : m.roster_id === ask.rid ? p.win_chance : 1 - p.win_chance);
         return (
-          <div key={pair.map((m) => m.roster_id).join()} className="sb-pair">
+          <div key={pair.map((m) => m.roster_id).join()} className={`sb-pair ${over ? "over" : ""}`}>
             {pair.map((m) => {
               const t = team[m.roster_id] || {}, other = pair.find((x) => x !== m), w = win(m), exp = p && (m.roster_id === ask.rid ? p.expected : p.opponent?.expected);
               return (
                 <button key={m.roster_id} type="button" className={over && other && (m.points || 0) < (other.points || 0) ? "lost" : ""} onClick={() => onPick(m.roster_id)}>
                   <Manager t={t} mine={!!t.is_user} />
-                  <span className="exp">{exp != null && Math.abs(exp - (m.points || 0)) >= 0.005 && <Num>{fp(exp)}</Num>}</span>
+                  {!over && <span className="exp">{exp != null && Math.abs(exp - (m.points || 0)) >= 0.005 && <Num>{fp(exp)}</Num>}</span>}
                   <b><Num>{fp(m.points || 0)}</Num></b>
                   {!over && <small>{w != null && <Num>{pct(w)}</Num>}</small>}
                 </button>

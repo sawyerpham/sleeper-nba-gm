@@ -175,7 +175,7 @@ export default function SettingsPage({ leagueId }) {
 
         <div className="panel">
           <Title>Scoring</Title>
-          <div className="row">
+          <div className="base-scoring">
             {BASE_KEYS.map((k) => <label key={k} className="inline">{k} <Num value={s.scoring.base[k]} onChange={(v) => setDeep("scoring", { base: { ...s.scoring.base, [k]: v ?? 0 } })} data-testid={`base-${k}`} /></label>)}
           </div>
           <Title>Per-game bonuses <span className="muted small">(a game can earn more than one)</span></Title>

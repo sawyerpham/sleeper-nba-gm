@@ -15,5 +15,5 @@ export function PosList({ list }) {
 }
 
 export function PosTag({ text, className = "" }) {
-  return <span className={`${posClass(text)} ${className}`}>{text}</span>;
+  return <span className={`${posClass(text) || "muted"} ${className}`}>{text}</span>;
 }

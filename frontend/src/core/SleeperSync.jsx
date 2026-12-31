@@ -71,7 +71,7 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
           </div>
         ))}
       </div>
-      {log.length > 15 && <button className="small ghost" onClick={() => setShowAll(!showAll)}>{showAll ? "Show less" : `Show all ${log.length}`}</button>}
+      {log.length > 15 && <button className="small ghost activity-more" onClick={() => setShowAll(!showAll)}>{showAll ? "Show less" : `Show all ${log.length}`}</button>}
     </div>
   );
 }

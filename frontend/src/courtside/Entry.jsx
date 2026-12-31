@@ -55,12 +55,12 @@ export function SignIn({ error: initial }) {
             <p>For Sleeper lock-in leagues. We email you a link, so there is no password.</p>
             <label htmlFor="login-email">Email</label>
             <input ref={field} id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
+            <Err as="p" className="sb-bad" field={field}>{error}</Err>
             <Consent checked={agreed} onChange={setAgreed} />
             <button type="submit" className="primary" disabled={busy || !email.trim()} data-testid="login-submit"><Swap>{busy ? "Sending…" : "Email me a link"}</Swap></button>
             <button type="button" onClick={demo} disabled={busy} data-testid="login-demo">Try the demo</button>
           </>
         )}
-        <Err as="p" className="sb-bad" field={field}>{error}</Err>
       </form>
       <Sample />
     </main>

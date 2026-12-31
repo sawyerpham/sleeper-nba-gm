@@ -330,6 +330,7 @@ export function RosterStatus({ injuries, onOpenPid }) {
   return (
     <div className="sec" data-testid="team-injuries"><Title className="sp-head">Roster status</Title>{[["q", "help", "Questionable"], ["out", "minuscircle", "Out"]].map(([g, icon, title]) => {
       const list = injuries.filter((h) => h.group === g);
+      if (!list.length) return null;
       return (
         <section key={g} className={`tp-inj health-box-${g}`}>
           <SubLabel className={`health-${g}`}><Icon name={icon} /> {title}</SubLabel>
@@ -342,7 +343,7 @@ export function RosterStatus({ injuries, onOpenPid }) {
           ))}
         </section>
       );
-    })}</div>
+    })}{!injuries.length && <p className="small muted">Nobody is hurt.</p>}</div>
   );
 }
 

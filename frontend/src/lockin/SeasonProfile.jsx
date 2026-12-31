@@ -6,7 +6,6 @@ import { api, getKeep, peek, qs } from "../api.js";
 import { PosTag } from "../core/Pos.jsx";
 import TeamLink, { TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import { fmt, tipInfo, todayIso } from "./tz.js";
-import DragScroll from "../core/DragScroll.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
 import StatTable from "../core/StatTable.jsx";
 import { hang } from "../core/hang.js";
@@ -111,7 +110,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
         </div>
       </div>
       {sea.news.length > 0 && (
-        <DragScroll className="sec news-scroll">
+        <div className="sec">
           <Title className="sp-head">Latest news</Title>
           {sea.news.map((n, i) => (
             <div key={i} className="news-item small">
@@ -119,7 +118,7 @@ export function SeasonSummary({ sea, onOpenGame, onOpenMatchup }) {
               {n.story && n.story !== n.headline && <div className={`muted ${hang(n.story)}`}>{n.story}</div>}
             </div>
           ))}
-        </DragScroll>
+        </div>
       )}
     </div>
   );
@@ -246,8 +245,8 @@ export const KIND = { drafted: "Drafted", keeper: "Keeper", claimed: "Claimed", 
 export function SeasonHistory({ sea }) {
   const what = (a) => {
     const by = a.team || "?", price = a.price != null ? ` for $${a.price}` : "";
-    return a.kind === "keeper" ? `kept by ${by}${price}` : a.kind === "drafted" ? `drafted by ${by}${price}${a.season ? ` (${a.season})` : ""}`
-      : a.kind === "claimed" ? `claimed by ${by}${price}` : a.kind === "traded to" ? `traded to ${by}` : a.kind === "dropped" ? `dropped by ${by}` : `added by ${by}`;
+    return a.kind === "keeper" ? `by ${by}${price}` : a.kind === "drafted" ? `by ${by}${price}${a.season ? ` (${a.season})` : ""}`
+      : a.kind === "claimed" ? `by ${by}${price}` : a.kind === "traded to" ? `to ${by}` : `by ${by}`;
   };
   if (!sea.acquired?.length) return <div className="small muted sec">No transactions this season: he hasn't been drafted, kept or moved.</div>;
   return (

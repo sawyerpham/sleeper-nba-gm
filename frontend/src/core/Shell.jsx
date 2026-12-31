@@ -65,6 +65,7 @@ export function useAppState() {
   }, []);
 
   const [leagueName, setLeagueName] = useState("");
+  const [leaguesReady, setLeaguesReady] = useState(false);
   // The chosen league is per browser (localStorage), the leagues are per account: on a new device (or after
   // switching accounts) pick one of the account's own leagues, a Sleeper one first, instead of the import form.
   useEffect(() => {
@@ -77,7 +78,8 @@ export function useAppState() {
       }
       if (!cur && leagueId) setLeagueId("");
       setLeagueName(cur?.name || "");
-    }).catch(() => {});
+      setLeaguesReady(true);
+    }).catch(() => setLeaguesReady(true));
   }, [leagueId, tab]);
 
 
@@ -92,7 +94,7 @@ export function useAppState() {
     return () => clearInterval(t);
   }, [refreshHealth]);
 
-  return { tab, setTab, goTab, settingsOpen, setSettingsOpen, leagueId, setLeagueId, leagueName, health, refreshHealth };
+  return { tab, setTab, goTab, settingsOpen, setSettingsOpen, leagueId, setLeagueId, leagueName, leaguesReady, health, refreshHealth };
 }
 
 /** Ask for the account's email again, then delete the account and everything kept for it, and go back to sign-in. */
@@ -117,9 +119,9 @@ export function SettingsModal({ app, user }) {
   return (
     <div className="modal-backdrop" {...backdrop} data-testid="settings-modal">
       <Dialog className="modal settings-modal" label="Settings">
-        <button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button>
+        <header className="settings-head"><h2>Settings</h2><button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button></header>
       <div className="panel section-card" data-testid="section-account"><Title>Account</Title>
-        <p className="settings-account">{user.demo ? "You're in the demo" : <>Signed in as <strong>{user.email}</strong></>}
+        <p className="settings-account">{user.demo ? "You're in the demo" : <span>Signed in as <strong>{user.email}</strong></span>}
           <button className="small" onClick={signOut} data-testid="sign-out"><Icon name="log-out" /> {user.demo ? "Exit demo" : "Sign out"}</button></p>
         {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, settings and sign-in history for good. Backups are gone 14 days later.
           <button className="small danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></p>}

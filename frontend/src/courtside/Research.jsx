@@ -65,13 +65,13 @@ export default function Research({ leagueId, data, openPid }) {
 }
 
 function Players({ all, teamOf, openPid, keep }) {
-  const { th, order } = useOrder(null);
+  const { th, order, sort } = useOrder(null);
   const [limit, setLimit] = useState(PAGE);
   const ranked = [...all].sort((a, b) => (b.season?.fp ?? -1) - (a.season?.fp ?? -1)), rank = new Map(ranked.map((p, i) => [p.sleeper_id, i + 1]));
   const rows = order(ranked.filter(keep), (p, k) => (k === "name" ? p.name : k === "age" ? p.age : k === "owner" ? teamOf[p.owner]?.name ?? null : p.season?.[k]));
   return (
     <div className="sb-results">
-      <p className="sb-foot">{rows.length} players, ranked by FP/G</p>
+      <p className="sb-foot">{rows.length} players{!sort && ", ranked by FP/G"}</p>
       <div className="sb-scroll"><table className="sb-table">
         <thead><tr><th className="num">#</th>{th("name", "Player", { left: true, first: "asc" })}{th("owner", "Fantasy team", { left: true, first: "asc" })}{STATS.map(([k, l]) => th(k, l, { tip: "Per game this season" }))}{th("gp", "GP", { tip: "Games played" })}{th("age", "Age")}</tr></thead>
         <tbody>{rows.slice(0, limit).map((p) => {
@@ -92,12 +92,12 @@ function Players({ all, teamOf, openPid, keep }) {
 }
 
 function Teams({ all, keep }) {
-  const { th, order } = useOrder(null);
+  const { th, order, sort } = useOrder(null);
   const ranked = [...all].sort((a, b) => winPct(b) - winPct(a) || b.diff - a.diff), rank = new Map(ranked.map((r, i) => [r.abbr, i + 1]));
   const rows = order(ranked.filter(keep), (r, k) => (k === "name" ? NAME[r.abbr] : k === "wins" ? winPct(r) : r[k]));
   return (
     <div className="sb-results">
-      <p className="sb-foot">{rows.length} teams, ranked by record</p>
+      <p className="sb-foot">{rows.length} teams{!sort && ", ranked by record"}</p>
       <div className="sb-scroll"><table className="sb-table">
         <thead><tr><th className="num">#</th>{th("name", "Team", { left: true, first: "asc" })}{th("wins", "W-L")}{th("pts", "PPG", { tip: "Points per game" })}{th("pts_allowed", "Opp PPG", { tip: "Points allowed per game" })}{th("diff", "Diff", { tip: "Point differential per game" })}
           {th("fp", "FP/G", { tip: "Fantasy points its players score per game, your league's scoring" })}{th("fp_allowed", "FP allowed", { tip: "Fantasy points its opponents' players score against it per game: high is a good matchup" })}{TEAM_STATS.map(([k, l]) => th(k, l, { tip: "Per game this season" }))}{th("games_week", "Games", { tip: "Games this fantasy week" })}</tr></thead>

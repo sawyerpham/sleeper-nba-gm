@@ -36,7 +36,7 @@ export default function CardDrawer({ s, leagueId }) {
   const key = c.pid || c.team || c.game?.game.event || `${c.game?.game.date}-${c.game?.team}`;
   return (
     <div className="sb-veil" {...backdrop}>
-      <Dialog className={`sb-drawer ${c.game ? "wide" : ""}`} label={c.pid ? "Player" : c.game ? "Game" : "Team"} data-testid="card-sheet">
+      <Dialog className="sb-drawer" label={c.pid ? "Player" : c.game ? "Game" : "Team"} data-testid="card-sheet">
         <nav className="sb-drawer-nav">
           <button type="button" className="sb-icon-btn" onClick={s.back} disabled={!s.back} aria-label="Back" data-testid="side-back"><Icon name="chevron-left" /></button>
           <button type="button" className="sb-icon-btn" onClick={s.forward} disabled={!s.forward} aria-label="Forward" data-testid="side-forward"><Icon name="chevron-right" /></button>
@@ -213,7 +213,7 @@ function Team({ abbr, s, leagueId }) {
       ))}</div>}
       {tab === "stats" && <div className="sb-scroll"><table className="sb-table" data-testid="team-stats">
         <thead><tr><th>Player</th>{TEAM_STATS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
-        <tbody>{t.stats.map((r) => <tr key={r.sleeper_id}><td><Who sid={r.sleeper_id} name={r.name} pos={r.pos} size="sm" onClick={() => s.openPid(r.player_id)} /></td>{r.gp ? TEAM_STATS.map(([k]) => <td key={k} className="num">{r[k] ?? "-"}</td>) : <td className="num" colSpan={TEAM_STATS.length}>No games yet</td>}</tr>)}</tbody>
+        <tbody>{t.stats.map((r) => <tr key={r.sleeper_id}><td><Who sid={r.sleeper_id} name={r.name} pos={r.pos} size="sm" onClick={() => s.openPid(r.player_id)} /></td>{r.gp ? TEAM_STATS.map(([k]) => <td key={k} className="num">{one(r[k])}</td>) : <td className="sb-dim" colSpan={TEAM_STATS.length}>No games yet</td>}</tr>)}</tbody>
       </table></div>}
       {tab === "news" && (!news ? <Skeleton kind="notes" /> : news.length ? news.map((n, i) => <Note key={i} n={n} open={s.openPid} />) : <p className="sb-quiet">No recent notes on this team's players.</p>)}
     </div>

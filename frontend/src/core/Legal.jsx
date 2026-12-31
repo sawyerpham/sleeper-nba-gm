@@ -13,12 +13,12 @@ function Privacy() {
       <div className="legal-table"><table>
         <thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">For how long</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Your email, when you joined, when you were last here, and which terms you agreed to and when</th><td>To sign you in</td><td>Until you delete your account</td></tr>
-          <tr><th scope="row">Your display settings, chosen leagues, watched players and draft room entries</th><td>To show your league your way</td><td>Until you remove the league or your account</td></tr>
-          <tr><th scope="row">League data from Sleeper: managers' names, pictures, rosters, picks and moves</th><td>To work out matchups, waivers and drafts</td><td>Until nobody here uses that league. Saved copies of Sleeper's public answers can stay longer</td></tr>
-          <tr><th scope="row">Your Telegram chat number and name, and your alert settings, if you link Telegram</th><td>To send the alerts you choose</td><td>The chat until you unlink it, the settings until you delete your account</td></tr>
-          <tr><th scope="row">The text of alerts sent to you, and a record of sign-ins, league lookups and syncs</th><td>To limit misuse and fix problems</td><td>90 days</td></tr>
-          <tr><th scope="row">Your IP address when you ask for a sign-in link</th><td>To stop someone sending floods of emails</td><td>Up to 2 days</td></tr>
+          <tr><th scope="row">Your email, when you joined, when you were last here, and which terms you agreed to and when</th><td data-l="Why">To sign you in</td><td data-l="How long">Until you delete your account</td></tr>
+          <tr><th scope="row">Your display settings, chosen leagues, watched players and draft room entries</th><td data-l="Why">To show your league your way</td><td data-l="How long">Until you remove the league or your account</td></tr>
+          <tr><th scope="row">League data from Sleeper: managers' names, pictures, rosters, picks and moves</th><td data-l="Why">To work out matchups, waivers and drafts</td><td data-l="How long">Until nobody here uses that league. Saved copies of Sleeper's public answers can stay longer</td></tr>
+          <tr><th scope="row">Your Telegram chat number and name, and your alert settings, if you link Telegram</th><td data-l="Why">To send the alerts you choose</td><td data-l="How long">The chat until you unlink it, the settings until you delete your account</td></tr>
+          <tr><th scope="row">The text of alerts sent to you, and a record of sign-ins, league lookups and syncs</th><td data-l="Why">To limit misuse and fix problems</td><td data-l="How long">90 days</td></tr>
+          <tr><th scope="row">Your IP address when you ask for a sign-in link</th><td data-l="Why">To stop someone sending floods of emails</td><td data-l="How long">Up to 2 days</td></tr>
         </tbody>
       </table></div>
       <p>We don't ask for your name, birthday, location, phone number, payment details or Sleeper password. The people who run the app can see your email, your leagues, when you were last here and the alerts sent to you.</p>
