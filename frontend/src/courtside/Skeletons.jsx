@@ -10,6 +10,7 @@ import { BOX_COLS, TEAM_TABS, useMedia, useMobile } from "../lockin/SeasonPage.j
 import { BOX } from "./Cards.jsx";
 import { STATS as PLAYER_STATS, TEAM_STATS, VIEWS, saved } from "./Research.jsx";
 import { LEGEND } from "./Today.jsx";
+import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN } from "../core/pickups.js";
 import { STATS as WAIVER_STATS } from "./Waivers.jsx";
 import { PageHead, Section, ShotClock, Tabs } from "./parts.jsx";
 
@@ -186,6 +187,12 @@ const Waivers = () => (
       <div className="sb-scroll sb-claims"><table className="sb-table">
         <thead><tr><th>Player</th>{[...WAIVER_STATS.map(([, l]) => l), "Rostered", "Started", "Games left", "Next week"].map((l) => <th key={l} className="num">{l}</th>)}</tr></thead>
         <tbody>{many(12, (i) => <tr><td><Person i={i} /></td>{cells(1, "0.00", "num strong")}{cells(8)}{cells(2, "00.0%")}{cells(2, "0", "num strong")}</tr>)}</tbody>
+      </table></div>
+    </Section>
+    <Section title="Recent pickups" note={PICKUPS_NOTE}>
+      <div className="sb-scroll sb-claims"><table className="sb-table sb-pickups">
+        <thead><tr><th>Player</th><th>Manager</th>{PICKUP_COLS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
+        <tbody>{many(PICKUPS_SHOWN, (i) => <tr><td><Person i={i} /></td><td><Mgr i={i + 2} /><small><T w={11} /></small></td>{cells(PICKUP_COLS.length)}</tr>)}</tbody>
       </table></div>
     </Section>
   </div>

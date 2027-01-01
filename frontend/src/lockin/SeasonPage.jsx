@@ -4,6 +4,7 @@ import GameStatus from "../core/GameStatus.jsx";
 import { GLIDE_END, gliding } from "../core/glide.js";
 import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
+import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, droppedText, pickupText, pickupValue } from "../core/pickups.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { usePremium } from "../core/skel.jsx";
 import { createPortal } from "react-dom";
@@ -20,7 +21,7 @@ import { fmt, timeOf, tipInfo, todayIso } from "./tz.js";
 import { canStart, isLocked, reseat, swapSteps } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
 import { hang } from "../core/hang.js";
-import StatTable from "../core/StatTable.jsx";
+import StatTable, { useSort } from "../core/StatTable.jsx";
 import { Num } from "../core/motion.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
@@ -861,6 +862,31 @@ function FreeToWatch({ players, weakest, onSelect }) {
   );
 }
 
+function Pickups({ rows, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const { th, order } = useSort();
+  const sorted = order(rows, pickupValue), shown = open ? sorted : sorted.slice(0, PICKUPS_SHOWN);
+  const tone = (p, k) => (k !== "change" || !p.change ? "" : p.change > 0 ? "good-text" : "warn-text");
+  return (
+    <div className="panel waivers" data-testid="pickups">
+      <div className="wv-head"><Title>Recent pickups</Title><span className="small muted">{PICKUPS_NOTE}</span></div>
+      {!rows.length ? <div className="muted">No one has picked up a player yet.</div> : <>
+        <StatTable className="wv-table wv-pickups">
+          <thead><tr>{th("name", "Player")}{th("owner", "Manager")}{PICKUP_COLS.map(([k, l]) => th(k, l))}</tr></thead>
+          <tbody>{shown.map((p) => (
+            <tr key={p.id} className="clickable" onClick={() => onSelect(p.player_id)}>
+              <td><div className="wv-player"><Headshot sleeperId={p.sleeper_id} name={p.name} />
+                <div><strong>{p.name}</strong><InjuryTag tag={p.injury_tag} /><div className="small muted"><AbbrTag abbr={p.team} link /> <PosList list={p.pos} /></div></div></div></td>
+              <td className="players-owner"><TeamName t={p.manager} mine={p.manager.is_user} /><div className="small muted">{[fmt(p.when, { month: "short", day: "numeric" }), droppedText(p)].filter(Boolean).join(", ")}</div></td>
+              {PICKUP_COLS.map(([k]) => <td key={k} className={`num ${tone(p, k)}`}>{pickupText(p, k)}</td>)}</tr>
+          ))}</tbody>
+        </StatTable>
+        {rows.length > PICKUPS_SHOWN && <button type="button" className="small ghost activity-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show fewer" : `Show all ${rows.length}`}</button>}
+      </>}
+    </div>
+  );
+}
+
 export function WaiversView({ leagueId, onSelect }) {
   const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Free agents didn't load. Try again in a minute." } });
   const [sort, setSort] = useState(null);
@@ -915,6 +941,7 @@ export function WaiversView({ leagueId, onSelect }) {
         </StatTable>
       ) : <div className="muted">No free agents found.</div>}
     </div>
+    <Pickups rows={w.pickups || []} onSelect={onSelect} />
     </>
   );
 }

@@ -75,18 +75,18 @@ export default function NotifyPage() {
   return (
     <div className="panel" data-testid="notify-settings">
       <Title>Telegram</Title>
-      <p><TelegramLink st={st} reload={reload} /></p>
+      <p data-setting="telegram"><TelegramLink st={st} reload={reload} /></p>
       <Title>What to send</Title>
       {st?.prefs ? (
         <div className="notify-kinds">
           {KINDS.map(([k, label, before, lead, after]) => (
-            <label key={k} className="inline notify-kind"><input type="checkbox" checked={st.prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} data-testid={`notify-${k}`} />
+            <label key={k} className="inline notify-kind" data-setting={`notify-${k}`}><input type="checkbox" checked={st.prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} data-testid={`notify-${k}`} />
               <span><strong>{label}</strong> <span className="small muted">— {before}{lead && <>{before && " "}
                 <input type="number" className="notify-lead" min={0} max={240} step={5} value={st.prefs[lead]} disabled={!st.prefs[k]}
                   onChange={(e) => set({ [lead]: Math.max(0, Math.min(240, Math.round(Number(e.target.value) || 0))) })}
                   aria-label={`${label}: minutes before the tip`} data-testid={`notify-${lead}`} /> {after}</>}</span></span></label>
           ))}
-          <label className="inline notify-wpa small">Lock calls only when locking adds at least
+          <label className="inline notify-wpa small" data-setting="notify-wpa">Lock calls only when locking adds at least
             <input type="number" min={0} max={100} step={1} value={st.prefs.lock_min_wpa} disabled={!st.prefs.lock}
               onChange={(e) => set({ lock_min_wpa: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })} data-testid="notify-lock-wpa" aria-label="Minimum win chance added" />
             points of win chance <span className="muted">(0 = every lock call; the card's WPA)</span></label>

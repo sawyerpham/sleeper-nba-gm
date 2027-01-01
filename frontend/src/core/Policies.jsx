@@ -13,7 +13,7 @@ export function Consent({ checked, onChange }) {
 
 export function About() {
   return (
-    <p className="about-app small muted" data-testid="about">Run by {OWNER}. Not affiliated with the NBA, Sleeper or ESPN.{" "}
+    <p className="about-app small muted" data-setting="about" data-testid="about">Run by {OWNER}. Not affiliated with the NBA, Sleeper or ESPN.{" "}
       <span><Out to="/privacy">Privacy</Out> <Out to="/terms">Terms</Out> <a href={`mailto:${CONTACT}`}>Contact</a></span></p>
   );
 }

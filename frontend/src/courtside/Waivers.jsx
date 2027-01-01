@@ -1,14 +1,38 @@
+import { useState } from "react";
+import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, droppedText, pickupText, pickupValue } from "../core/pickups.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import useGet from "../core/useGet.js";
 import { untilText } from "../lockin/SeasonPage.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
-import { Section, Who, signed, useOrder } from "./parts.jsx";
+import { Manager, More, Section, Who, signed, useOrder } from "./parts.jsx";
 
 export const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];
 const OWN = ["owned", "started", "games_left", "games_next"];
 const share = (x) => (x != null ? `${x.toFixed(1)}%` : "-");
 const day = (r) => fmt(r, { weekday: "short" });
+
+function Pickups({ rows, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const { th, order } = useOrder(null);
+  const sorted = order(rows, pickupValue), shown = open ? sorted : sorted.slice(0, PICKUPS_SHOWN);
+  const tone = (p, k) => (k !== "change" || !p.change ? "" : p.change > 0 ? "sb-good" : "sb-bad");
+  return (
+    <Section title="Recent pickups" note={PICKUPS_NOTE} data-testid="pickups">
+      {!rows.length ? <p className="sb-quiet">No one has picked up a player yet.</p> : <>
+        <div className="sb-scroll sb-claims"><table className="sb-table sb-pickups">
+          <thead><tr>{th("name", "Player", { left: true, first: "asc" })}{th("owner", "Manager", { left: true, first: "asc" })}{PICKUP_COLS.map(([k, l]) => th(k, l, { testid: `pickup-sort-${k}` }))}</tr></thead>
+          <tbody>{shown.map((p) => (
+            <tr key={p.id}><td><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} /></td>
+              <td><Manager t={p.manager} mine={p.manager.is_user} /><small>{[fmt(p.when, { month: "short", day: "numeric" }), droppedText(p)].filter(Boolean).join(", ")}</small></td>
+              {PICKUP_COLS.map(([k]) => <td key={k} className={`num ${tone(p, k)}`}>{pickupText(p, k)}</td>)}</tr>
+          ))}</tbody>
+        </table></div>
+        <More all={rows.length} shown={PICKUPS_SHOWN} open={open} onToggle={() => setOpen(!open)} noun="pickups" />
+      </>}
+    </Section>
+  );
+}
 
 export default function Waivers({ leagueId, onSelect }) {
   const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Try again in a minute." } });
@@ -54,6 +78,7 @@ export default function Waivers({ leagueId, onSelect }) {
           </table></div>
         )}
       </Section>
+      <Pickups rows={w.pickups || []} onSelect={onSelect} />
     </div>
   );
 }

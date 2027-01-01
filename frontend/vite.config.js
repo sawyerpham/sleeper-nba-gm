@@ -42,7 +42,7 @@ const hoverOnlyWithMouse = {
   },
 };
 
-const SWATCH = ["page", "panel-2", "muted", "text", "you", "board", "board-you"];
+const SWATCH = ["primary", "secondary", "tertiary"];
 
 const colorsCss = () => {
   const ID = "/__colors.css";
@@ -55,9 +55,8 @@ const colorsCss = () => {
   const sheet = [
     rule(":root", colors),
     ...Object.entries(themes).flatMap(([id, theme]) => [
-      rule(`:root[data-theme="${id}"]`, theme.colors),
       ...Object.entries(theme.choices).flatMap(([color, choice]) => {
-        const all = { ...colors, ...theme.colors, ...choice.colors };
+        const all = { ...colors, ...choice.colors };
         return [rule(`:root[data-theme="${id}"][data-color="${color}"]`, choice.colors), rule(`[data-swatch="${id}-${color}"]`, Object.fromEntries(SWATCH.map((name) => [name, all[name]])))];
       }),
     ]),

@@ -20,7 +20,7 @@ function Link({ path }) {
   const off = () => { setError(""); api.del(path).then(() => { setUrl(""); setOn(false); }).catch((e) => setError(e.message)); };
   if (on === null) return error ? <Err>{error}</Err> : <Skeleton kind="inline" label="Checking the widget link" />;
   return (
-    <div className="widget-link" data-testid="widget-link">
+    <div className="widget-link" data-setting="widget-link" data-testid="widget-link">
       <p className="small muted">This league's Today calls and matchup. Anyone who has the link can read them, nothing else.</p>
       {url && <p data-testid="widget-url"><Copy text={url} /><span className="small muted"> Copy it now: it's shown only once.</span></p>}
       {on && !url && <p className="small">Your link is on.</p>}

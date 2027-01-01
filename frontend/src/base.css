@@ -28,12 +28,12 @@ html:root[data-theme] {
 :root[data-theme] button:is(.ap-lock, .wr-tile) { background: var(--panel-2); border-color: var(--border-inner); }   /* tiles that happen to be buttons */
 :root[data-theme] button:hover { filter: none; background: color-mix(in srgb, var(--text) 12%, transparent); }
 :root[data-theme] button:active:not(:disabled) { transform: scale(0.97); }
-:root[data-theme] button.primary { background: var(--primary); color: var(--on-primary); }
-:root[data-theme] button.primary:hover { background: color-mix(in srgb, var(--primary) 88%, var(--black)); }
+:root[data-theme] button.primary { background: var(--action); color: var(--on-action); }
+:root[data-theme] button.primary:hover { background: color-mix(in srgb, var(--action) 88%, var(--black)); }
 :root[data-theme] button.ghost { background: transparent; }
 :root[data-theme] button.small { border-radius: 4px; }
 :root[data-theme] button.small:not(.icon-btn, :has(> svg:only-child)) { padding: 4px 12px; }
-:root[data-theme] :is(input, select, textarea):focus { border-color: var(--primary); }
+:root[data-theme] :is(input, select, textarea):focus { border-color: var(--text); }
 :root[data-theme] :is(input, select, textarea) { border-radius: 4px; border-color: var(--border-inner); }
 :root[data-theme] header.top { background: var(--header); border-bottom: 1px solid var(--border); }
 :root[data-theme] header.top nav { background: var(--panel-2); border-radius: 4px; }
@@ -44,7 +44,7 @@ html:root[data-theme] {
 :root[data-theme] .matchup .mu-team { background: var(--panel-2); border: 1px solid var(--border-inner);  }
 :root[data-theme] :is(.mu-card, .sec, .sp-game, .game-chip, .sp-stat) { border-radius: 4px; border-color: var(--border-inner); }
 :root[data-theme] .panel.matchup { background: var(--panel); }
-:root[data-theme] .game-chip.today { background: var(--primary-soft); border-color: transparent; }
+:root[data-theme] .game-chip.today { background: var(--today); border-color: transparent; }
 :root[data-theme] .game-chip.dead { border-color: transparent; }
 :root[data-theme] .game-chip.sits { border: 1px dashed var(--muted); }
 :root[data-theme] .modal { background: var(--panel-solid); border-radius: 4px; border-color: var(--border-inner); box-shadow: none; }
@@ -54,7 +54,7 @@ html:root[data-theme] {
 .wv-table tbody td:first-child .wv-player[data-rank]::before { content: attr(data-rank); }   /* a fixed rank (Research), not the row's place in the current sort */
 :root[data-theme] :is(.wv-table) thead th { border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
 :root[data-theme] .wv-table tbody td:first-child .wv-player::before { font-weight: 600; font-size: var(--fs-xs); }
-:root[data-theme] .wv-next { background: var(--primary-soft); color: var(--info-t); }
+:root[data-theme] .wv-next { background: var(--ink-soft); color: var(--info-t); }
 :root[data-theme] :is(.wv-meter) { height: 6px; border-radius: 4px; }
 :root[data-theme] .tr-team { border-radius: 4px; padding: 9px 8px; }
 :root[data-theme] .tr-counts span { padding: 1px 9px; border-radius: 4px; }
@@ -75,7 +75,7 @@ html:root[data-theme] {
 :root[data-theme] table.depth-grid th { background: transparent; border: 0; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
 :root[data-theme] table.depth-grid td { border: 0; background: transparent; padding: 4px 10px; }
 :root[data-theme] table.depth-grid td:nth-child(2) { font-weight: 600; }
-:root[data-theme] .dg-cell.self { background: var(--primary-soft); color: var(--info-t); }
+:root[data-theme] .dg-cell.self { background: var(--ink-soft); color: var(--info-t); }
 /* Every grey surface gets the panels' hairline edge (--border-inner), not only the panels. :where keeps this weak, so an
    element's own coloured or state border still wins. Buttons, avatars and tiny badges stay borderless. */
 :root[data-theme] :where(.week-nav, .ap-who, .chips, .profile-tabs, header.top nav, .block-bar, .mu-card, .sp-stat, .lm-card, .bid-cell,

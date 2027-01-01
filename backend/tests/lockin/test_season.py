@@ -883,3 +883,25 @@ def test_sleepers_own_locks_decide_the_score(fixture_world, monkeypatch):
     service._picks.clear()
     assert points() == [fp(40), fp(20)]   # refused, after a restart: the last good answer stands
     assert service.locks_age("L1", 1).total_seconds() < 60 and service.locks_age("L1", 2) is None
+
+
+def test_pickups_split_a_players_games_at_the_day_he_was_added(fixture_world):
+    from datetime import datetime
+
+    from app.lockin.service import ET, pickups
+
+    scoring = make_session(fixture_world).league.scoring
+    low, high = {"pts": 5, "sp": 600}, {"pts": 20, "sp": 1800}
+    row = lambda day, game, stats: {"player_id": "9", "date": day, "game_id": game, "stats": stats}
+    rows = [row("2026-10-25", "old", high), row("2026-11-20", "b1", low), row("2026-11-30", "a1", high),
+            row("2026-12-02", "a2", high), row("2026-12-03", "live", low)]
+    at = lambda day: int(datetime(2026, 11, day, 3, tzinfo=ET).timestamp() * 1000)
+    moves = [{"transaction_id": "1", "type": "free_agent", "adds": {"8": 2}, "drops": None, "status_updated": at(28)},
+             {"transaction_id": "2", "type": "trade", "adds": {"9": 2}, "drops": {"9": 1}, "status_updated": at(29)},
+             {"transaction_id": "3", "type": "waiver", "adds": {"9": 1}, "drops": {"7": 1}, "settings": {"waiver_bid": 6}, "status_updated": at(30)}]
+    teams = [{"roster_id": 1, "name": "me", "is_user": True}, {"roster_id": 2, "name": "rival", "is_user": False}]
+    claim, add = pickups(moves, rows, {"old", "b1", "a1", "a2"}, scoring, teams, lambda sid: {"sleeper_id": sid, "name": f"P{sid}"})
+    assert (claim["manager"]["name"], claim["bid"], claim["claimed"], claim["dropped"]) == ("me", 6, True, ["P7"])
+    assert (claim["before"]["gp"], claim["before"]["min"], claim["after"]["gp"], claim["after"]["min"]) == (1, 10, 2, 30)
+    assert claim["change"] == round(claim["after"]["fp"] - claim["before"]["fp"], 1) > 0
+    assert (add["manager"]["name"], add["bid"], add["claimed"], add["before"], add["after"], add["change"]) == ("rival", None, False, None, None, None)

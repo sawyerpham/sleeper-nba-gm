@@ -7,6 +7,7 @@ import LeaguePage from "./LeaguePage.jsx";
 import NotifyPage from "./NotifyPage.jsx";
 import WidgetLink from "./WidgetLink.jsx";
 import Icon from "./Icon.jsx";
+import { SettingsSearchBox, useSettingsSearch } from "./SettingsSearch.jsx";
 import { About } from "./Policies.jsx";
 import { signOut } from "./Auth.jsx";
 import ThemePicker from "./ThemePicker.jsx";
@@ -115,32 +116,39 @@ export function SettingsModal({ app, user }) {
   const backdrop = useBackdrop(close);
   useBackClose(app.settingsOpen, close);
   const nicks = useUiPref("nicknames");
+  const sections = {
+    account: "Account", appearance: "Appearance", timezone: "Time zone",
+    ...(user.telegram && { notify: "Notifications" }),
+    ...(!user.demo && app.leagueId && { widget: "Phone widget" }),
+    ...(!user.demo && { league: "League" }),
+  };
+  const search = useSettingsSearch({ sections, user, leagueId: app.leagueId, open: app.settingsOpen });
   if (!app.settingsOpen) return null;
   return (
     <div className="modal-backdrop" {...backdrop} data-testid="settings-modal">
       <Dialog className="modal settings-modal" label="Settings">
-        <header className="settings-head"><h2>Settings</h2><button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button></header>
-      <div className="panel section-card" data-testid="section-account"><Title>Account</Title>
+        <header className="settings-head"><h2>Settings</h2><SettingsSearchBox search={search} /><button className="small settings-close" onClick={close} aria-label="Close settings" data-testid="settings-close"><Icon name="x" /></button></header>
+      <div className="panel section-card" data-setting="account" data-testid="section-account"><Title>Account</Title>
         <p className="settings-account">{user.demo ? "You're in the demo" : <span>Signed in as <strong>{user.email}</strong></span>}
-          <button className="small" onClick={signOut} data-testid="sign-out"><Icon name="log-out" /> {user.demo ? "Exit demo" : "Sign out"}</button></p>
+          <button className="small" onClick={signOut} data-setting="sign-out" data-testid="sign-out"><Icon name="log-out" /> {user.demo ? "Exit demo" : "Sign out"}</button></p>
         {user.kind !== "owner" && !user.demo && <p className="settings-account small muted">Deleting your account removes your leagues, settings and sign-in history for good. Backups are gone 14 days later.
-          <button className="small danger" onClick={deleteAccount} data-testid="delete-account">Delete account</button></p>}
+          <button className="small danger" onClick={deleteAccount} data-setting="delete-account" data-testid="delete-account">Delete account</button></p>}
         <About />
       </div>
-      <div className="panel section-card" data-testid="section-appearance"><Title>Appearance</Title>
+      <div className="panel section-card" data-setting="appearance" data-testid="section-appearance"><Title>Appearance</Title>
         <ThemePicker />
-        <label className="inline"><input type="checkbox" checked={nicks} onChange={(e) => setUiPref("nicknames", e.target.checked)} data-testid="nicks" /> Player nicknames</label>
+        <label className="inline" data-setting="nicknames"><input type="checkbox" checked={nicks} onChange={(e) => setUiPref("nicknames", e.target.checked)} data-testid="nicks" /> Player nicknames</label>
       </div>
-      <div className="panel section-card" data-testid="section-timezone"><Title>Time zone</Title>
+      <div className="panel section-card" data-setting="timezone" data-testid="section-timezone"><Title>Time zone</Title>
         <TimeZonePicker />
       </div>
-      {user.telegram && <div className="panel section-card" data-testid="section-notify"><Title>Notifications</Title>
+      {user.telegram && <div className="panel section-card" data-setting="notify" data-testid="section-notify"><Title>Notifications</Title>
         <NotifyPage />
       </div>}
-      {!user.demo && app.leagueId && <div className="panel section-card" data-testid="section-widget"><Title>Phone widget</Title>
+      {!user.demo && app.leagueId && <div className="panel section-card" data-setting="widget" data-testid="section-widget"><Title>Phone widget</Title>
         <WidgetLink leagueId={app.leagueId} />
       </div>}
-      {!user.demo && <div className="panel section-card" data-testid="section-league"><Title>League</Title>
+      {!user.demo && <div className="panel section-card" data-setting="league" data-testid="section-league"><Title>League</Title>
         <LeaguePage leagueId={app.leagueId} setLeagueId={app.setLeagueId} />
       </div>}
       </Dialog>

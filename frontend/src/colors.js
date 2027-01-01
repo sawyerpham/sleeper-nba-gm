@@ -10,23 +10,42 @@
 
 const use = (name) => `var(--${name})`;
 const fade = (color, percent) => `color-mix(in srgb, ${color.startsWith("#") ? color : use(color)} ${percent}%, transparent)`;
+const mix = (color, percent, other) => `color-mix(in srgb, ${use(color)} ${percent}%, ${use(other)})`;
+const palette = ({ primary, secondary, tertiary, text }) => ({ primary, secondary, tertiary, text, "board-you": tertiary[1] });
 
 export default {
+  ...palette({
+    primary: ["#f0e5d0", "#1d1812"],
+    secondary: ["#b4552d", "#dd8158"],
+    tertiary: ["#1f4cb8", "#8fb0ff"],
+    text: ["#251d14", "#f1e8d9"],
+  }),
+  "primary-lighter": [mix("primary", 20, "white"), mix("text", 9, "primary")],
+  "primary-light": [mix("primary", 45, "white"), mix("text", 5, "primary")],
+  "primary-dark": [mix("text", 5, "primary"), mix("primary", 70, "black")],
+  "secondary-light": [fade("secondary", 19), fade("secondary", 22)],
+  "secondary-lighter": [mix("secondary", 14, "primary"), mix("secondary", 12, "primary")],
+  "secondary-dark": [mix("secondary", 48, "black"), mix("secondary", 24, "primary")],
+  "tertiary-light": [fade("tertiary", 12), fade("tertiary", 20)],
+  action: use("tertiary"),
+  "section-line": use("secondary"),
+  "on-action": [use("primary-lighter"), use("primary")],
+
   // ---------- Base colors: most of the colors further down are made from these ----------
   white: "#ffffff", // The app's white: text and icons on colored squares
   black: "#000000", // The app's black: what an image is masked with
   shade: "#06060e", // Almost black: every shadow, and the dimming behind an open window
-  primary: use("text"), // The ink: main buttons, links, the selected tab
   red: ["#b3352b", "#ec8379"], // The app's red: the live dot, and the red tints and text below
   green: ["#2c7a48", "#80c698"], // The app's green: the green tints and text below
   yellow: ["#9a6400", "#e2b65c"], // The app's yellow: the "maybe" tints below
   purple: use("muted"), // The lock-in card in the draft room
 
   // ---------- Page, boxes and lines ----------
-  page: ["#f8f8f6", "#141413"], // Behind everything; also the phone browser's own bar
-  "panel-solid": ["#ffffff", "#1c1c1b"], // Grey 1: menus and windows, where nothing may show through
+  page: use("primary"), // Behind everything; also the phone browser's own bar
+  "panel-solid": use("primary-light"), // Grey 1: menus and windows, where nothing may show through
   panel: use("page"), // The big boxes and the sidebar
-  "panel-2": ["#efefec", "#262625"], // Grey 2: a tile inside a box, fields and plain buttons
+  "panel-2": [use("primary-dark"), use("primary-lighter")], // Grey 2: a tile inside a box, fields and plain buttons
+  sidebar: use("secondary-lighter"),
   header: use("page"), // The sticky bar on top of a page
   border: [fade("text", 13), fade("text", 13)], // Lines around buttons and menus, and between table rows
   "border-inner": use("border"), // The fainter edge around boxes and tiles
@@ -37,16 +56,13 @@ export default {
   progress: fade("text", 16), // The empty part of a progress bar
 
   // ---------- Scoreboard ----------
-  board: "#1a1b1d",
-  "board-text": "#f3f3f5",
-  "board-muted": "#a2a4aa",
-  "board-off": "#393b40",
-  "board-you": "#7fb0ff",
+  board: use("secondary-dark"),
+  "board-text": [use("primary"), use("text")],
+  "board-muted": [mix("primary", 74, "board"), mix("text", 78, "board")],
+  "board-off": [mix("primary", 20, "board"), mix("text", 20, "board")],
 
   // ---------- Text ----------
-  text: ["#191917", "#edede9"], // Normal text
-  muted: ["#63635e", "#a3a39d"], // Grey text: labels, times, records, anything less important
-  "on-primary": ["#ffffff", "#191917"], // Text and icons on top of a main button
+  muted: mix("text", 76, "primary"), // Grey text: labels, times, records, anything less important
 
   // ---------- Meaning: good, maybe, bad ----------
   ok: use("green"), // Solid green: a good number, a win, a locked game, the "copied" check
@@ -62,13 +78,14 @@ export default {
   "even-t": ["#825400", use("yellow")], // Text of a yellow tag
   bad: fade("red", 12), // Background of a red tag (OUT), and of injury news
   "bad-t": use("red"), // Text of a red tag
-  "primary-soft": fade("text", 9), // Background of today's row or game
+  "ink-soft": fade("text", 9),
+  today: use("secondary-light"),
   "info-t": use("text"), // Text of a plain tag, prices
 
   // ---------- Yours: the color picked in Settings ----------
-  you: ["#2b4aa8", "#8fb0f5"],
-  "you-t": ["#2b4aa8", "#a6c0f8"],
-  "you-soft": [fade("you", 12), fade("you", 20)],
+  you: use("tertiary"),
+  "you-t": [use("tertiary"), mix("tertiary", 80, "text")],
+  "you-soft": use("tertiary-light"),
   "you-row": [fade("you", 12), fade("you", 22)],
 
   // ---------- Tags and badges ----------
@@ -123,10 +140,10 @@ export default {
   // ---------- Draft room ----------
   "user-card": [fade("you", 7), fade("you", 8)], // Your own team's card: background
   "user-b": [fade("you", 45), fade("you", 40)], // Your own team's card: edge
-  "bid-bg": ["#191917", "#f1f1ed"], // The box with the current bid
-  "bid-text": ["#ffffff", "#191917"], // The bid and its clock
-  "bid-muted": ["#c6c6c0", "#55554f"], // The small words in that box
-  "bid-low": ["#ffa79d", "#b3352b"], // The clock when time is almost up
+  "bid-bg": use("board"),
+  "bid-text": use("board-text"),
+  "bid-muted": use("board-muted"),
+  "bid-low": "#ffa79d",
   "price-steal": "#2b4aa8", // A sold price, white on this: a steal
   "price-fair": "#2c7a48", // A fair price
   "price-over": "#b3352b", // Overpaid
@@ -134,58 +151,20 @@ export default {
 
   // ---------- Home map ----------
   "map-bg": use("page"), // Behind the map
-  "map-line": use("text"), // Borders, city dots and the flying line; other countries and states are the same color, fainter
-  "map-disc": ["#ffffff", "#edede9"], // Inside of a team's circle
+  "map-line": use("secondary"),
+  "map-disc": [use("primary-lighter"), use("text")], // Inside of a team's circle
 };
 
-const yours = (light, dark, darkText) => ({ you: [light, dark], "you-t": [light, darkText] });
+const choices = {
+  blue: { name: "Sand", colors: {} },
+  plum: { name: "Plum", colors: palette({ primary: ["#f6e5ea", "#1e141b"], secondary: ["#7c2f66", "#cf86ba"], tertiary: ["#006478", "#5fcbe0"], text: ["#27151f", "#f3e6ec"] }) },
+  teal: { name: "Mint", colors: palette({ primary: ["#dcefe8", "#0e1a18"], secondary: ["#0f6b66", "#4fb3aa"], tertiary: ["#a81c62", "#ff93c0"], text: ["#10211f", "#e2f0ec"] }) },
+  cobalt: { name: "Cobalt", colors: palette({ primary: ["#e2ecf9", "#0f1622"], secondary: ["#1f4cb8", "#7fa6f5"], tertiary: ["#a84300", "#ffa25c"], text: ["#131b2a", "#e5ecf8"] }) },
+  orange: { name: "Orange", colors: palette({ primary: ["#fbeedb", "#1d150e"], secondary: ["#b5510f", "#e58e50"], tertiary: ["#1b3c8c", "#93b2ff"], text: ["#281b10", "#f5e9da"] }) },
+  lagoon: { name: "Lagoon", colors: palette({ primary: ["#e0ebef", "#10181c"], secondary: ["#0b6670", "#5bbac5"], tertiary: ["#5a2fb5", "#bda2ff"], text: ["#132024", "#e3edf0"] }) },
+};
 
 export const themes = {
-  scorebook: {
-    name: "Scorebook",
-    colors: {},
-    choices: {
-      blue: { name: "Ink blue", colors: {} },
-      plum: { name: "Plum", colors: {
-        page: ["#f9f5f8", "#161215"], "panel-solid": ["#ffffff", "#1f1a1e"], "panel-2": ["#f1e9ee", "#2a2328"],
-        text: ["#1e171c", "#efe8ed"], muted: ["#675c64", "#aa9ea7"],
-        ...yours("#86326f", "#e39fd0", "#ecb8de"),
-      } },
-      teal: { name: "Teal", colors: {
-        page: ["#f3f8f7", "#101514"], "panel-solid": ["#ffffff", "#181f1e"], "panel-2": ["#e5eeec", "#202a28"],
-        text: ["#141b1a", "#e6eeec"], muted: ["#586663", "#98a7a4"],
-        ...yours("#0c6763", "#74cbc3", "#93d8d1"),
-      } },
-    },
-  },
-  courtside: {
-    name: "Courtside",
-    colors: {
-      page: ["#f7f7f8", "#121314"],
-      "panel-solid": ["#ffffff", "#1a1b1d"],
-      "panel-2": ["#eeeef0", "#242629"],
-      board: ["#1a1b1d", "#1e2023"],
-      text: ["#17181a", "#ececee"],
-      muted: ["#5f6167", "#a0a2a8"],
-      "on-primary": ["#ffffff", "#17181a"],
-      you: ["#1d56c9", "#7fb0ff"],
-      "you-t": ["#1d56c9", "#9cc2ff"],
-      "price-steal": "#1d56c9",
-    },
-    choices: {
-      cobalt: { name: "Cobalt", colors: {} },
-      orange: { name: "Orange", colors: {
-        page: ["#faf7f4", "#151210"], "panel-solid": ["#ffffff", "#1e1916"], "panel-2": ["#f2ece6", "#29231f"],
-        text: ["#1c1714", "#f0ebe6"], muted: ["#685e56", "#aba097"],
-        ...yours("#a8460a", "#ff9c5b", "#ffb482"),
-        board: ["#2a1b12", "#2b1e16"], "board-muted": "#bba99c", "board-off": "#513b2e", "board-you": "#ff9c5b",
-      } },
-      teal: { name: "Teal", colors: {
-        page: ["#f4f8f8", "#101415"], "panel-solid": ["#ffffff", "#181e1f"], "panel-2": ["#e6eeee", "#20292a"],
-        text: ["#141a1b", "#e7eeee"], muted: ["#586466", "#99a6a8"],
-        ...yours("#0a6670", "#66cdd6", "#8fdce3"),
-        board: ["#0e2a2e", "#122b2e"], "board-muted": "#9db4b7", "board-off": "#2b4d52", "board-you": "#66cdd6",
-      } },
-    },
-  },
+  scorebook: { name: "Scorebook", first: "blue", choices },
+  courtside: { name: "Courtside", first: "cobalt", choices },
 };

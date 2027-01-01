@@ -1435,6 +1435,19 @@ def _last_season_draft(fetch: Fetch, prev_lid: str | None, sid: str) -> list[dic
              "when": draft_picks(fetch, draft_id)[0].get("start_time"), "season": prev.get("season")}]
 
 
+def season_moves(session, fetch: Fetch, view: dict) -> list[dict]:
+    lid = session.league.sleeper_league_id
+    moves = []
+    for w in range(1, view["week"] + 1):
+        url = f"{SLEEPER}/v1/league/{lid}/transactions/{w}"
+        if w == view["week"]:
+            moves += fetch(url, LIVE_TTL) or []
+            continue
+        over = (_week_ended_days(fetch, session.league.roster_season.split("-")[0], w) or 0) >= 1
+        moves += fetch_final(fetch, url, DAY_TTL, lambda ts: over and not any(t.get("status") == "pending" for t in ts)) or []
+    return sorted((t for t in moves if t.get("status") == "complete"), key=lambda t: t.get("status_updated") or 0)
+
+
 def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
     """How he changed hands this season: the draft (auction price, keeper flag) from Sleeper's draft picks, then every
     completed transaction in order: waiver claims (FAAB bid), free-agent pickups, trades (to whom) and drops."""
@@ -1452,17 +1465,9 @@ def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
                 out += _last_season_draft(fetch, league.get("previous_league_id"), sid)
             out.append({"kind": "keeper" if pk.get("is_keeper") else "drafted", "team": team.get(pk.get("roster_id")),
                         "price": int(amount) if amount else None, "when": drafted_at})
-    moves = []
-    for w in range(1, view["week"] + 1):
-        url = f"{SLEEPER}/v1/league/{lid}/transactions/{w}"
-        if w == view["week"]:
-            moves += fetch(url, LIVE_TTL) or []
-            continue
-        over = (_week_ended_days(fetch, session.league.roster_season.split("-")[0], w) or 0) >= 1
-        moves += fetch_final(fetch, url, DAY_TTL, lambda ts: over and not any(t.get("status") == "pending" for t in ts)) or []
-    for t in sorted(moves, key=lambda t: t.get("status_updated") or 0):
+    for t in season_moves(session, fetch, view):
         adds, drops = t.get("adds") or {}, t.get("drops") or {}
-        if t.get("status") != "complete" or sid not in adds and sid not in drops:
+        if sid not in adds and sid not in drops:
             continue
         if sid in adds:
             bid = (t.get("settings") or {}).get("waiver_bid") if t.get("type") == "waiver" else None
@@ -1753,6 +1758,12 @@ def top_free_agents(session, fetch: Fetch, view: dict, week: int) -> list[dict]:
             for pos, sid in best_by_position([(sid, elig[sid]) for sid in sorted(avg, key=lambda s: -avg[s]["fp"])])]
 
 
+def per_game(games: list[tuple[float, float]]) -> dict | None:
+    if not games:
+        return None
+    return {"min": round(sum(m for m, _ in games) / len(games)), "fp": round(sum(f for _, f in games) / len(games), 1), "gp": len(games)}
+
+
 RISE_MIN = 4   # minutes a game a free agent must have gained to be on the rise
 
 
@@ -1766,8 +1777,7 @@ def form(rows: list[dict], done: set, scoring, today: date) -> dict[str, dict]:
         st = e.get("stats") or {}
         if st.get("sp") and e.get("game_id") in done and e["date"] >= month:
             games.setdefault(str(e["player_id"]), ([], []))[e["date"] < week].append((st["sp"] / 60, score(st)))
-    avg = lambda gs: {"min": round(sum(m for m, _ in gs) / len(gs)), "fp": round(sum(f for _, f in gs) / len(gs), 1), "gp": len(gs)} if gs else None
-    return {sid: {**avg(new), "was": avg(old)} for sid, (new, old) in games.items() if new}
+    return {sid: {**per_game(new), "was": per_game(old)} for sid, (new, old) in games.items() if new}
 
 
 def on_the_rise(now: dict[str, dict], free: set[str], mine: list[str]) -> dict:
@@ -1787,6 +1797,37 @@ def free_to_watch(top: list[dict], rising: list[tuple[str, dict]], now: dict[str
     for sid, f in rising:
         out.setdefault(sid, {**who(sid, f), "best": None, "week_fp": None})["rising"] = True
     return list(out.values())
+
+
+PICKUP_KINDS = ("waiver", "free_agent")
+PICKUP_BEFORE_DAYS = 21
+
+
+def pickups(moves: list[dict], rows: list[dict], done: set, scoring, teams: list[dict], who: Callable[[str], dict | None]) -> list[dict]:
+    made = [(sid, rid, t) for t in reversed(moves) if t.get("type") in PICKUP_KINDS for sid, rid in (t.get("adds") or {}).items()]
+    added = {sid for sid, _, _ in made}
+    score = scorer(scoring)
+    games: dict[str, list[tuple[str, float, float]]] = {}
+    for e in rows:
+        sid, st = str(e.get("player_id")), e.get("stats") or {}
+        if sid in added and st.get("sp") and e.get("game_id") in done:
+            games.setdefault(sid, []).append((e["date"], st["sp"] / 60, score(st)))
+    team = {t["roster_id"]: {k: t.get(k) for k in ("roster_id", "name", "user", "avatar", "is_user")} for t in teams}
+    out = []
+    for sid, rid, t in made:
+        player = who(sid)
+        if player is None or rid not in team:
+            continue
+        day = datetime.fromtimestamp(t["status_updated"] / 1000, ET).date()
+        start, picked = (day - timedelta(days=PICKUP_BEFORE_DAYS)).isoformat(), day.isoformat()
+        before = per_game([(m, f) for d, m, f in games.get(sid, []) if start <= d < picked])
+        after = per_game([(m, f) for d, m, f in games.get(sid, []) if d >= picked])
+        dropped = [who(s) for s, r in (t.get("drops") or {}).items() if r == rid]
+        out.append({**player, "id": f"{t['transaction_id']}-{sid}", "manager": team[rid], "when": t["status_updated"],
+                    "claimed": t["type"] == "waiver", "bid": (t.get("settings") or {}).get("waiver_bid") if t["type"] == "waiver" else None,
+                    "dropped": [p["name"] for p in dropped if p], "before": before, "after": after,
+                    "change": round(after["fp"] - before["fp"], 1) if before and after else None})
+    return out
 
 
 def waivers(session, fetch: Fetch, view: dict) -> dict:
@@ -1850,6 +1891,8 @@ def waivers(session, fetch: Fetch, view: dict) -> dict:
     return {"faab_left": budget - (me.get("faab_used") or 0), "claims": out, "budget": budget if faab else None,
             "type": waiver["type"], "next_run": run.isoformat(),
             "runs": [next_waiver_run(now_w, [d], lg.waiver_hour).isoformat() for d in lg.waiver_days],
+            "pickups": pickups(season_moves(session, fetch, view), stat_rows, done, lg.scoring, view["teams"],
+                               lambda sid: who(sid, {}) if sid in by_sid else None),
             "weakest": [who(sid, f) for sid, f in rise["weakest"] if sid in by_sid],
             "watch": free_to_watch(top_free_agents(session, fetch, view, last) if last else [],
                                    [(sid, f) for sid, f in rise["rising"] if sid in by_sid], now, who)}

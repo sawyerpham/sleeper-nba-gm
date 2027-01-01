@@ -60,7 +60,7 @@ export function useDraftRoom(leagueId, leagueName) {
   const goToManager = (id) => {
     const el = document.querySelector(`[data-testid="manager-card-${id}"]`) || document.getElementById("room");
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    el?.animate([{ outline: "3px solid var(--primary)", outlineOffset: "3px" }, { outline: "3px solid transparent", outlineOffset: "3px" }], 1600);
+    el?.animate([{ outline: "3px solid var(--text)", outlineOffset: "3px" }, { outline: "3px solid transparent", outlineOffset: "3px" }], 1600);
   };
 
   const loadView = useCallback(() => api.get(`/leagues/${leagueId}/draft`).then(setView), [leagueId]);

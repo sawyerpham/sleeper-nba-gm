@@ -8,11 +8,10 @@ function last(key) {
 
 const FIRST = Object.keys(themes)[0];
 export const colorKey = (theme) => `${theme}_color`;
-const firstColor = (theme) => Object.keys(themes[theme].choices)[0];
 
 function known(prefs) {
   const out = { ...prefs, theme: Object.hasOwn(themes, prefs.theme) ? prefs.theme : FIRST };
-  for (const id of Object.keys(themes)) if (!Object.hasOwn(themes[id].choices, out[colorKey(id)])) out[colorKey(id)] = firstColor(id);
+  for (const id of Object.keys(themes)) if (!Object.hasOwn(themes[id].choices, out[colorKey(id)])) out[colorKey(id)] = themes[id].first;
   return out;
 }
 

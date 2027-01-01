@@ -1,5 +1,5 @@
 html:root[data-theme][data-theme="scorebook"] {
-  --rule: 1px solid var(--text);
+  --rule: 1px solid var(--section-line);
 
   & body { background: var(--page); font-weight: 450; letter-spacing: 0; }
   & :is(h2, h3, strong, .player-name) { letter-spacing: 0; }
@@ -20,7 +20,7 @@ html:root[data-theme][data-theme="scorebook"] {
   & :is(input, select, textarea):focus { border-color: var(--text); }
   & .price-box input { background: none; border: 0; }
   & button:not(.primary, .on, .active) { border-color: transparent; }
-  & button.primary:hover { background: color-mix(in srgb, var(--primary) 86%, var(--page)); }
+  & button.primary:hover { background: color-mix(in srgb, var(--action) 86%, var(--text)); }
   & button.danger { background: none; }
   & button.danger:hover { background: var(--bad); }
   & .gp-watch { padding: 4px 0; background: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
@@ -52,13 +52,16 @@ html:root[data-theme][data-theme="scorebook"] {
   & .team-ranks :is(.team-ranks-row, .team-ranks-head) strong { padding: 0; background: none; }
   & .pos-c { font-weight: 500; }
 
-  & .ap-side::before { inset: 0; border: 0; border-right: var(--hair); border-radius: 0; background: var(--page); }
+  & .ap-side::before { inset: 0; border: 0; border-right: var(--hair); border-radius: 0; background: var(--sidebar); }
   & .ap .ap-nav button { position: relative; overflow: visible; border-radius: 8px; font-size: var(--fs-base); color: var(--muted); }
   & .ap .ap-nav button:hover { color: var(--text); }
   & .ap .ap-nav button.active { font-weight: 600; color: var(--text); background: none; }
   & .ap :is(.ap-brand-icon, .ap-league-btn, .ap-side-toggle) { border-radius: 8px; }
   & .ap .ap-nav button.active::before { content: ""; position: absolute; left: -6px; top: calc(50% - 5px); width: 7px; height: 10px; background: var(--you); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   & .ap .ap-side-foot button.active::before { content: none; }
+  & .ap:not(.mini) .ap-nav button.active::before { content: none; }
+  & .ap:not(.mini) .ap-nav button.active .ap-side-label { position: relative; }
+  & .ap:not(.mini) .ap-nav button.active .ap-side-label::after { content: ""; position: absolute; inset: auto -4px -6px; height: 6px; background: var(--you); mask: url(/pen/underline.svg) center / 100% 100% no-repeat; }
   & .ap-league-name strong { font-weight: 600; }
   & .ap .ap-league-menu button.active { background: none; color: var(--text); }
   & .ap-health { border-radius: 8px; }
@@ -95,7 +98,7 @@ html:root[data-theme][data-theme="scorebook"] {
   & .ap :is(.ap-game, .ap-lock, .wr-tile, .fw-card, .ap-row):hover { background: var(--hover); }
 
   & :is(td, .panel td) { border-bottom: var(--hair); }
-  & :is(.panel, .ap-page) thead th { border-bottom: 1px solid color-mix(in srgb, var(--text) 40%, transparent); }
+  & :is(.panel, .ap-page) thead th { border-bottom: var(--rule); }
   & tbody tr:last-child :is(td, th) { border-bottom-color: transparent; }
   & :is(.log-break td, .depth-grid td, .keeper-hist td) { border-bottom: 0; }
   & tr.yours td:first-child { position: relative; }
@@ -145,9 +148,12 @@ html:root[data-theme][data-theme="scorebook"] {
   & .matchup .mc-points { font-weight: 500; letter-spacing: -0.05em; }
   & .matchup .mu-head { margin-bottom: 4px; }
   & .game-chip { border: 1px solid transparent; border-radius: 6px; background: none; }
-  & .game-chip.today { background: var(--panel-2); border-color: transparent; }
-  & .game-chip.locked { border-color: var(--ok); background: none; }
-  & .game-chip.pick { border-color: color-mix(in srgb, var(--text) 45%, transparent); background: var(--panel-2); }
+  & .game-chip.today { background: var(--today); border-color: transparent; }
+  & .game-chip.locked { border-color: transparent; background: none; }
+  & .game-chip.locked .gch-fp { position: relative; margin-block: 5px; }
+  & .game-chip.locked .gch-lockbadge { opacity: 0; pointer-events: none; }
+  & .game-chip.locked .gch-fp::after { content: ""; position: absolute; inset: -5px -11px; background: var(--you); mask: url(/pen/circle.svg) center / 100% 100% no-repeat; pointer-events: none; }
+  & .game-chip.pick { border-color: color-mix(in srgb, var(--secondary) 45%, transparent); background: var(--today); }
   & .game-chip.sits { border: 1px dashed var(--muted); }
   & .game-chip.openable:hover { box-shadow: none; background: var(--hover); }
   & .gch-day { font-weight: 500; }
@@ -193,7 +199,7 @@ html:root[data-theme][data-theme="scorebook"] {
   & .profile-tabs { gap: 24px; padding: 0; border: 0; border-bottom: var(--hair); border-radius: 0; background: none; box-shadow: none; }
   & .profile-tabs button { padding: 10px 0; border-radius: 0; background: none; font-size: var(--fs-sm); font-weight: 500; box-shadow: none; }
   & .profile-tabs button:hover { color: var(--text); background: none; }
-  & .profile-tabs button.active { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--text); }
+  & .profile-tabs button.active { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--action); }
   & :is(.news-tabs, .players-tabs) { grid-template-columns: repeat(3, max-content); }
   & .chips { padding: 2px; border: 0; border-radius: 8px; }
   & .chips .chip { border-radius: 6px; }
@@ -311,7 +317,6 @@ html:root[data-theme][data-theme="scorebook"] {
   & .tm-neighbor { opacity: 0.16; }
   & .tm-lead { opacity: 0.5; }
   & .tm-disc { stroke-width: 1.4; filter: none; }
-  & :is(.tm-arc, .tm-ring) { display: none; }
 
   & :is(.ap-center, .ap-scroll, .news-list, .news-teams, .ap-sheet > .panel)[data-scrolled] { mask-image: none; -webkit-mask-image: none; }
   & :is(.ap-center, .ap-scroll, .news-list, .news-teams, .ap-sheet > .panel)[data-scrolled]::before { content: none; }

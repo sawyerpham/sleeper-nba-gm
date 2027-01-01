@@ -517,9 +517,12 @@ def test_display_settings_are_saved_on_the_account(app):
     changed = {"nicknames": True, "theme": "courtside", "scorebook_color": "plum", "courtside_color": "orange", "side_collapsed": True, "timezone": "Asia/Manila"}
     assert c.put("/api/auth/ui", json=changed).json() == changed
     assert c.get("/api/auth/me").json()["ui"] == changed
+    for color in ("blue", "plum", "teal", "cobalt", "orange", "lagoon"):
+        both = {"scorebook_color": color, "courtside_color": color}
+        assert both.items() <= c.put("/api/auth/ui", json=both).json().items()
     assert c.put("/api/auth/ui", json={"timezone": "Mars/Olympus"}).status_code == 422
     assert c.put("/api/auth/ui", json={"theme": "navy"}).status_code == 422
-    assert c.put("/api/auth/ui", json={"theme": "courtside", "courtside_color": "plum"}).status_code == 422
+    assert c.put("/api/auth/ui", json={"theme": "courtside", "courtside_color": "navy"}).status_code == 422
 
 
 def test_an_account_saved_with_a_deleted_theme_gets_scorebook():

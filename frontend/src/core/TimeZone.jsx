@@ -41,7 +41,7 @@ export default function TimeZonePicker() {
   if (picked && !common.has(picked) && !all.includes(picked)) all.unshift(picked);
   return (
     <>
-      <label className="inline">Time zone <select value={picked} onChange={(e) => setUiPref("timezone", e.target.value)} data-testid="timezone">
+      <label className="inline" data-setting="timezone-pick">Time zone <select value={picked} onChange={(e) => setUiPref("timezone", e.target.value)} data-testid="timezone">
         <option value="">Automatic{device && ` (${words(device)})`}</option>
         <optgroup label="Common">{COMMON.map(([z, label]) => <option key={z} value={z}>{label}</option>)}</optgroup>
         {all.length > 0 && <optgroup label="All">{all.map((z) => <option key={z} value={z}>{words(z)}</option>)}</optgroup>}

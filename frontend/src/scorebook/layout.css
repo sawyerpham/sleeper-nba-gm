@@ -16,11 +16,15 @@
 :root[data-theme] .ap button.ap-league-btn { border: 0; box-shadow: none; display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; height: 100%; overflow: hidden; white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: transparent; color: var(--text); text-align: left; }
 :root[data-theme] .ap button.ap-league-btn:hover { background: var(--hover); }
 .ap-league-name { min-width: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; }
+:root[data-theme] .ap:not(.mini) button.ap-league-btn { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr); align-content: center; align-items: center; gap: 0 4px; }
+.ap:not(.mini) .ap-league-name { display: contents; }
+.ap:not(.mini) .ap-league-name strong { grid-column: 1 / -1; }
+.ap:not(.mini) .ap-league-btn > .icon { color: var(--muted); font-size: var(--fs-sm); }
 .ap-league-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; margin: 0; padding: 4px; list-style: none; max-height: 50svh; overflow-y: auto; border-radius: var(--radius); background: var(--panel-solid); border: 1px solid var(--border-inner);  }
 :root[data-theme] .ap .ap-league-menu button { border: 0; box-shadow: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 4px; background: transparent; color: var(--text); text-align: left; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme] .ap .ap-league-menu button:hover { background: var(--hover); }
 .ap .ap-league-menu button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-:root[data-theme] .ap .ap-league-menu button.active { font-weight: 600; color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, transparent); }
+:root[data-theme] .ap .ap-league-menu button.active { font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--text) 16%, transparent); }
 .ap-brand-text strong { font-size: var(--fs-base); font-weight: 700; }
 .ap-brand-text small { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-nav { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 10px; }
@@ -62,7 +66,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-matchups { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ap-center, html:has(.ap-view-week) { overflow-anchor: none; }   /* WeekView holds the strip in place itself */
 .ap-matchups > div { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border-inner); border-radius: 4px; background: var(--panel-2); }
-.ap-matchups > div.on { background: var(--primary-soft); }
+.ap-matchups > div.on { background: var(--ink-soft); }
 :root[data-theme] .ap-matchups button { flex: 1; min-width: 0; padding: 6px 8px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; }
 :root[data-theme] .ap-matchups button:hover { background: var(--hover); color: var(--text); }
 :root[data-theme] .ap-matchups button.on { background: var(--badge); color: var(--text); }
@@ -102,9 +106,9 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-check-ins li > span { color: var(--muted); font-weight: 600; }
 .ap-ring { flex: none; width: 66px; height: 66px; }
 .ap-ring circle { fill: none; stroke-width: 9; }
-.ap-ring .trk { stroke: color-mix(in srgb, var(--primary) 18%, transparent); }
+.ap-ring .trk { stroke: color-mix(in srgb, var(--text) 18%, transparent); }
 .ap-ring.yours .trk { stroke: color-mix(in srgb, var(--you) 18%, transparent); } .ap-ring.yours .val { stroke: var(--you); }
-.ap-ring .val { stroke: var(--primary); stroke-linecap: round; transition: stroke-dasharray 0.6s cubic-bezier(0.32, 0.72, 0, 1); }
+.ap-ring .val { stroke: var(--text); stroke-linecap: round; transition: stroke-dasharray 0.6s cubic-bezier(0.32, 0.72, 0, 1); }
 
 .ap-pair { flex: none; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
 .ap-pair > .panel { min-height: 0; overflow: visible; padding: 14px 6px 6px; }
@@ -134,7 +138,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-win { position: absolute; left: calc(100% + 6px); top: 50%; width: 9px; height: 11px; transform: translateY(-50%); background: var(--text); clip-path: polygon(100% 0, 100% 100%, 0 50%); }
 .ap-team.lost strong, .ap-team.lost b { color: var(--muted); font-weight: 500; }
 .ap-meta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 62px; }
-@keyframes ap-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25%, 75% { box-shadow: 0 0 0 3px var(--primary), 0 0 18px var(--primary); } 50% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes ap-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25%, 75% { box-shadow: 0 0 0 3px var(--text), 0 0 18px var(--text); } 50% { box-shadow: 0 0 0 0 transparent; } }
 .ap-flash { animation: ap-flash 1.2s ease-in-out 1; }
 .ap-game-status { font-size: var(--fs-md); }
 
@@ -203,7 +207,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
   .ap-check-ins li { gap: 6px; font-size: var(--fs-xs); }
   .ap-ring { width: 48px; height: 48px; }
   .ap-widget .ap-num { font-size: var(--fs-4xl); }
-  .ap .ap-st-head { display: grid; grid-template-columns: 26px repeat(4, minmax(0, 1fr)); gap: 10px; padding-inline: 12px; } .ap .ap-st-head > span { display: none; } .ap .ap-st-head.ap-st-head button { min-height: 44px; justify-content: flex-start; } .ap .ap-st-head button::before { content: none; } .ap .ap-st-head button.on { background: var(--primary-soft); }
+  .ap .ap-st-head { display: grid; grid-template-columns: 26px repeat(4, minmax(0, 1fr)); gap: 10px; padding-inline: 12px; } .ap .ap-st-head > span { display: none; } .ap .ap-st-head.ap-st-head button { min-height: 44px; justify-content: flex-start; } .ap .ap-st-head button::before { content: none; } .ap .ap-st-head button.on { background: var(--ink-soft); }
   .ap .ap-st-row { grid-template-columns: 26px repeat(4, minmax(0, 1fr)); grid-template-areas: "rank team team team team" "rank pf pa diff faab"; gap: 6px 10px; padding: 10px 12px; }
   .ap-st-row > :nth-child(1) { grid-area: rank; } .ap .ap-st-row > button.ap-st-team { grid-area: team; min-width: 0; }
   .ap-st-pf { grid-area: pf; } .ap-st-pa { grid-area: pa; } .ap-st-diff { grid-area: diff; } .ap-st-row > .ap-st-faab { grid-area: faab; }
@@ -262,7 +266,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-st-head .num { font-size: inherit; }
 .ap .ap-st-head button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; border-radius: var(--radius); cursor: pointer; user-select: none; }
 .ap .ap-st-head button:hover { background: var(--panel-2); color: var(--text); }
-.ap .ap-st-head button.on { background: var(--primary-soft); color: var(--text); }
+.ap .ap-st-head button.on { background: var(--ink-soft); color: var(--text); }
 /* the arrow's space is always there (both sides, to stay centred), so labels don't move when the sort changes */
 .ap-st-head button::before { content: ""; width: 9px; } .ap-st-head button i { width: 9px; font-style: normal; font-size: 9px; }
 .ap-st-faab { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
@@ -301,7 +305,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-admin-total { display: flex; align-items: baseline; gap: 8px; } .ap-admin-total .ap-num { font-size: var(--fs-4xl); }
 .ap-admin-bars { display: flex; height: 110px; padding-top: 18px; margin-top: 8px; border-bottom: 1px solid var(--border); }
 .ap-admin-bars span { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 1px; cursor: default; }
-.ap-admin-bars i { display: block; flex: none; width: 100%; max-width: 24px; min-height: 4px; border-radius: 4px 4px 0 0; background: var(--primary); } .ap-admin-bars span:hover i { filter: brightness(1.2); }
+.ap-admin-bars i { display: block; flex: none; width: 100%; max-width: 24px; min-height: 4px; border-radius: 4px 4px 0 0; background: var(--secondary); } .ap-admin-bars span:hover i { filter: brightness(1.2); }
 .ap-admin-bars span:last-child { align-items: flex-end; } .ap-admin-bars small { margin-top: -18px; font-size: var(--fs-xs); font-weight: 600; line-height: 18px; }
 .ap-admin-axis { display: flex; justify-content: space-between; margin: 4px 0 8px; font-size: var(--fs-xs); color: var(--muted); }
 @media (max-width: 1199px) { .ap-admin-top { grid-template-columns: minmax(0, 1fr); } .ap-admin-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -318,7 +322,7 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ap-role.premium { background: color-mix(in srgb, var(--role-premium) 24%, transparent); }
 .ap-banner { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px 10px 14px; font-weight: 600;
-  background: color-mix(in srgb, var(--primary) 18%, var(--panel)); border-bottom: 1px solid var(--border-inner); }
+  background: var(--sidebar); border-bottom: 1px solid var(--border-inner); }
 .ap-banner > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 :root[data-theme] .ap-banner .ap-banner-x { flex: none; padding: 4px; border: 0; box-shadow: none; background: none; color: var(--muted); }
 .ap-admin-sent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }

@@ -2,16 +2,47 @@
 
 How the app's look is put together and where to change it. Back to the [README](../README.md).
 
+## Three colors
+
+The whole site is built from three distinct colors, set at the top of `frontend/src/colors.js`, each as light mode then dark mode.
+`primary` and `secondary` are a pair that go together and make up nearly all of the page. `tertiary` is used least and contrasts
+with both, so it is where the eye goes: what to press and what is yours.
+
+| Element | Color |
+| --- | --- |
+| Page, tables, tiles, menus, windows, search and fields, plain buttons | `primary` and its shades |
+| Scorebook's sidebar, Courtside's top bar (`sidebar`) | `secondary-lighter` |
+| Scoreboard, final score, toasts, the draft room's bid box (`board`) | `secondary-dark` |
+| Section lines and table header lines (`section-line`) | `secondary` |
+| Charts, progress bars, the borders on the Home map | `secondary` |
+| Today and what plays next (`today`), selected words | `secondary-light` |
+| Main buttons, chosen filters and days, ticked boxes, the line under the open tab (`action`) | `tertiary` |
+| Pen marks: the circle on a locked score, the underline on the open page | `tertiary` |
+| Your name, your matchup, the win chance ring, the possession arrow (`you`) | `tertiary` |
+| Your row in a table | `tertiary-light` |
+| The line flying between teams on Home, the logo's rim, what to do now, the lock dot | `tertiary` |
+
+A shade is named after its color: `primary-light`, `primary-lighter`, `primary-dark`, `secondary-light`, `secondary-lighter`,
+`secondary-dark`, `tertiary-light`. They are mixed from the three, so they follow when one changes. Add a shade there instead of
+writing a new color. Before giving something `tertiary`, ask whether it should be one of the first things seen; if not, it is
+`secondary`.
+
+`text` is set beside the three. Grey text and faint lines are mixed from it and `primary`. Colors that carry a meaning stay outside
+the three, so they never change with the theme: red, green and yellow for bad, good and doubtful, the divisions, and the draft
+room's price colors. Avoid a red or green `tertiary`, since it colors names that sit beside good and bad numbers.
+
 ## Picking and changing colors
 
-Settings > Appearance picks a theme and one of its three colors, both saved on the account. They are `themes` at the end of
-`frontend/src/colors.js`: Scorebook uses the colors listed above it, Courtside lists the ones it changes, and each of a theme's
-`choices` lists what that color changes, as light then dark. Editing a value there changes it everywhere. A new choice also needs
-its id in `UI_CHOICES` in `backend/app/auth.py`. The page carries both as `data-theme` and `data-color`. An account saved with a
-theme that no longer exists gets Scorebook.
+Settings > Appearance picks a theme and one of six palettes: Sand, Plum, Mint, Cobalt, Orange or Lagoon. Both themes offer all six
+and each remembers its own pick, saved on the account. They are `choices` at the end of `colors.js`, each written with
+`palette({ ... })`; Sand is the one at the top of the file. A theme's `first` is its palette until someone picks. The picker shows
+each palette's three colors, wider for the ones used more. Sand's saved id is `blue` and Mint's is `teal`, from older palettes, so
+accounts saved with those ids keep working.
 
-In both themes `primary` is ink, for main buttons and what is selected, and `you`, the color picked in Settings, means what is
-yours: your name, your card in the draft room, and the win chance ring while your own matchup is open.
+The dark `tertiary` is also used on Courtside's scoreboard, which is always dark. Editing a value changes it everywhere.
+`node src/colors.check.mjs` fails if a palette is too faint to read. A new palette also needs its id in `UI_COLORS` in
+`backend/app/auth.py`. The page carries both as `data-theme` and `data-color`. An account saved with a theme that no longer exists
+gets Scorebook.
 
 ## Logo
 
@@ -21,14 +52,14 @@ The logo is a hoop sketched in pen: an ink net under a rim in the `you` color. I
 - Browser tab: `frontend/public/favicon.svg`, with slightly thicker lines. It follows the system's light or dark mode.
 - iPhone home screen and link preview: `apple-touch-icon.png` and `preview.png` in `frontend/public/`.
 
-The last three are pictures and always use Scorebook's ink blue.
+The last three are pictures and always use a blue rim.
 
 ## Scorebook
 
 Scorebook (`frontend/src/scorebook/`) looks like the page a scorer keeps courtside, in light and dark. Rules replace boxes: a
-section starts under a dark line and its rows, matchups included, are split by faint ones. Buttons are ink, player positions and
-plain tags are grey text, and red, green and yellow are left for bad, good and doubtful. The small possession arrow points at the
-open page and at your row. Numbers are in Geist Mono, no text is heavier than 600, and the win chance ring has 24 ticks, like a
+section starts under a `section-line` and its rows, matchups included, are split by faint ones. Player positions and
+plain tags are grey text, and red, green and yellow are left for bad, good and doubtful. The open page has a pen underline, a locked
+score has a pen circle, and the small possession arrow points at your row (and at the open page when the sidebar is collapsed). Numbers are in Geist Mono, no text is heavier than 600, and the win chance ring has 24 ticks, like a
 shot clock.
 
 ## Courtside
@@ -40,6 +71,9 @@ chart, the bidding panels) with Scorebook; `.sb-old` in `courtside.css` restyles
 their colored name, never by a bar on the row's edge.
 
 ## Shared by both
+
+The pen circle and underline are `circle.svg` and `underline.svg` in `frontend/public/pen/`, used as CSS masks so they take the
+theme's `primary`.
 
 Every game in the lineup shows its estimated FP without hovering, on its own line under the score. While the game is live it is
 the live finish estimate, green with ▲ when at or above the pregame projection and red with ▼ when below.
@@ -53,6 +87,15 @@ bold, and the hover highlight is a pill as wide as the icon and its label.
 Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` names a box that holds a list or table, `Label`
 names a single number (`SubLabel` is the same look for a part inside a box). Their look is `.box-title` and `.box-label` in
 `styles.css`.
+
+## Settings search
+
+The search bar at the top of Settings works the same in both themes (`core/SettingsSearch.jsx`). A menu under it lists the matches
+with their path, such as Appearance › Theme, or just Appearance for a whole section. Picking one opens its section, and its league if it is a league setting, then scrolls to the setting and highlights it briefly. Enter picks the first
+result and Escape clears the text.
+
+A new setting needs an entry in `core/settingsIndex.js` and the same id in `data-setting` on its element.
+`node src/core/settingsIndex.check.mjs` fails if an entry points at nothing.
 
 ## Loading placeholders
 

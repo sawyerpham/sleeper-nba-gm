@@ -200,10 +200,11 @@ def known_zone(name: str) -> str:
     return name
 
 
+UI_COLORS = ("blue", "plum", "teal", "cobalt", "orange", "lagoon")
 UI_CHOICES = {
     "theme": ("scorebook", "courtside"),
-    "scorebook_color": ("blue", "plum", "teal"),
-    "courtside_color": ("cobalt", "orange", "teal"),
+    "scorebook_color": UI_COLORS,
+    "courtside_color": UI_COLORS,
 }
 
 

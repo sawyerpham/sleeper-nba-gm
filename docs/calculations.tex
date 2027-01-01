@@ -232,6 +232,11 @@ the season is skipped. Games after he lands: his team's games this week and next
 \sleeper{\api{settings.waiver_budget}, \api{waiver_budget_used}, \api{waiver_bid_min}, \api{waiver_type}
 (0 rolling, 1 reverse standings, 2 FAAB), \api{daily_waivers}, \api{reserve}, rosters (to find free agents), news text.}
 
+Recent pickups lists every completed waiver claim and free-agent add, newest first. ``Before'' is the player's FP and minutes
+per game over the 21 days before the pickup; ``since'' is every finished game from the pickup's Eastern date on, even if he was
+later dropped or traded. Change is since minus before, blank when either has no games.
+\sleeper{\api{transactions} (\api{type}, \api{status}, \api{adds}, \api{drops}, \api{settings.waiver_bid}, \api{status_updated}), \api{stats/nba/{year}/{week}}.}
+
 \section{News flags}
 Injury flag: a RotoWire tag such as ``(ankle)'' (not ``(rest)'' or ``(personal)''), or an injury word
 (injur, illness, sore, sprain, strain, tear, torn, surgery, fracture, concussion, achilles, ``out indefinitely'').

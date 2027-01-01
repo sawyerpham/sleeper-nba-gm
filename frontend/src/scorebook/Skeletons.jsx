@@ -1,5 +1,6 @@
 import Icon from "../core/Icon.jsx";
 import { RANK_STATS, TABS } from "../core/PlayerSidebar.jsx";
+import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN } from "../core/pickups.js";
 import SearchInput from "../core/SearchInput.jsx";
 import shared, { Averages, DepthChart, DRAFT_PICKERS, DraftRankings, FantasyTeam, KindRows, OrderBar, Pickers, RecentRows, Stats, TableWho, UsageRows } from "../core/SharedSkeletons.jsx";
 import StatTable from "../core/StatTable.jsx";
@@ -190,6 +191,13 @@ const Waivers = () => {
       <StatTable className="wv-table wv-claims">
         <thead><tr><th>Player</th>{CLAIMS.map((l) => <th key={l} className="num clickable">{l}</th>)}{[["Rostered", "Rost."], ["Started", "Start"], ["Games this week", "This wk"], ["Games next week", "Next wk"]].map(([l, s]) => <th key={l} className="num clickable" data-short={s}>{l}</th>)}</tr></thead>
         <tbody>{many(12, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td>{cells(9)}{cells(2, "00.0%")}{cells(2, "0")}</tr>)}</tbody>
+      </StatTable>
+    </div>
+    <div className="panel waivers">
+      <div className="wv-head"><Title>Recent pickups</Title><span className="small muted">{PICKUPS_NOTE}</span></div>
+      <StatTable className="wv-table wv-pickups">
+        <thead><tr><th className="clickable">Player</th><th className="clickable">Manager</th>{PICKUP_COLS.map(([k, l]) => <th key={k} className="num clickable">{l}</th>)}</tr></thead>
+        <tbody>{many(PICKUPS_SHOWN, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td><td className="players-owner"><FantasyTeam i={i + 2} /><div className="small muted"><T w={11} /></div></td>{cells(PICKUP_COLS.length)}</tr>)}</tbody>
       </StatTable>
     </div>
   </>

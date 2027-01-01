@@ -86,7 +86,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
   };
 
   return (
-    <div className="panel" data-testid="managers-section">
+    <div className="panel" data-setting="managers" data-testid="managers-section">
       <Title>Managers ({rows.length})</Title>
       <div className="grid2" style={{ marginBottom: 8 }}>
         <div>
@@ -94,7 +94,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
           <textarea rows="3" style={{ width: "100%" }} value={names} onChange={(e) => setNames(e.target.value)} placeholder={"Bob\nTimmy\nOwen\n…"} data-testid="bulk-names" />
           <button onClick={applyNames} disabled={!names.trim()} data-testid="bulk-names-apply">Apply names</button>
         </div>
-        <div>
+        <div data-setting="managers-bulk">
           <div className="small muted">Set every manager at once:</div>
           <div className="row">
             <label className="inline">budget $<input type="number" value={allBudget} onChange={(e) => setAllBudget(e.target.value)} placeholder="200" data-testid="bulk-budget" /></label>
@@ -110,7 +110,7 @@ function ManagersEditor({ leagueId, managers, draftStatus, reload }) {
           )}
         </div>
       </div>
-      <table>
+      <table data-setting="managers-table">
         <thead><tr><th>Name</th><th>You</th><th>Budget</th><th>Spend pace</th><th>Aggression</th><th></th></tr></thead>
         <tbody>
           {rows.map((m, i) => (
@@ -159,7 +159,7 @@ function KeeperHistoryEditor({ leagueId, history, managers, reload }) {
     }
   };
   return (
-    <div className="panel" data-testid="keepers-section">
+    <div className="panel" data-setting="keeper-history" data-testid="keepers-section">
       <Title>Keeper history (prior seasons) <span className="muted small">— what each keeper cost in that season; this year's keepers and their prices are entered when you start the draft</span></Title>
       <div className="row small" style={{ marginBottom: 6 }}>
         season <input type="text" value={season} onChange={(e) => setSeason(e.target.value)} style={{ width: 100, minWidth: 0 }} />
@@ -228,7 +228,7 @@ function LeagueBody({ league, onDeleted }) {
       <ManagersEditor leagueId={leagueId} managers={doc.managers} draftStatus={doc.draft.status} reload={loadDoc} />
       <KeeperHistoryEditor leagueId={leagueId} history={doc.keepers.history} managers={doc.managers} reload={loadDoc} />
       <SettingsPage leagueId={leagueId} />
-      <div className="row"><button ref={button} className="danger" onClick={remove} data-testid={`delete-league-${leagueId}`}>Delete this league</button><Err as="span" field={button}>{error}</Err></div>
+      <div className="row" data-setting="delete-league"><button ref={button} className="danger" onClick={remove} data-testid={`delete-league-${leagueId}`}>Delete this league</button><Err as="span" field={button}>{error}</Err></div>
     </>
   );
 }
@@ -237,7 +237,7 @@ function LeagueBody({ league, onDeleted }) {
 function LeagueSection({ league, onDeleted }) {
   const [open, setOpen] = useState(false);
   return (
-    <details className="panel panel-toggle" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={`league-section-${league.league_id}`}>
+    <details className="panel panel-toggle" data-league={league.league_id} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={`league-section-${league.league_id}`}>
       <summary><Title>{league.name || league.league_id}</Title></summary>
       {open && <LeagueBody league={league} onDeleted={onDeleted} />}
     </details>
