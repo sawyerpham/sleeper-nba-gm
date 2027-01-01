@@ -12,7 +12,7 @@ html:root[data-theme] {
   --font-ui: Geist, system-ui, sans-serif; --font-display: var(--font-ui);
   --font-num: "Geist Mono", ui-monospace, Menlo, monospace; --font-code: var(--font-num);
   --radius: 8px; --hair: 1px solid var(--border); --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  color-scheme: light dark; font-synthesis-weight: none;
+  font-synthesis-weight: none;
 }
 :root[data-theme] body { background: var(--page); letter-spacing: 0; }
 :root[data-theme] body::before { display: none; }

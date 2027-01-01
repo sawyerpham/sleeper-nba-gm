@@ -12,7 +12,7 @@ import { startEarly } from "./api.js";
 import { SEASON_VIEWS, startingTab, useAppState } from "./core/Shell.jsx";
 import keyboardClicks from "./core/keyboardClicks.js";
 import { shake } from "./core/motion.jsx";
-import { savedLook, useUiPref } from "./core/uiPrefs.js";
+import { showLook, useUiPref } from "./core/uiPrefs.js";
 
 // Today's lineup is asked for while the sign-in check is still on its way, when this page opens on a season tab (a refusal just
 // means the check fails too, and the sign-in form shows).
@@ -39,7 +39,7 @@ document.addEventListener("scroll", (e) => {
 document.addEventListener("invalid", (e) => shake(e.target), true);
 
 keyboardClicks();
-savedLook();
+showLook();
 
 function Site({ courtside, user }) {
   const app = useAppState(), Theme = courtside ? CourtsideApp : ScorebookApp;

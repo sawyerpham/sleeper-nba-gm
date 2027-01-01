@@ -1,0 +1,13 @@
+{
+  "Alucard":           ["#fffbeb", "#644ac9", "#de5735", "#1f1f1f"],
+  "Catppuccin Frappe": ["#303446", "#8caaee", "#e78284", "#c6d0f5"],
+  "Catppuccin Latte":  ["#eff1f5", "#1e66f5", "#df8e1d", "#4c4f69"],
+  "Cobalt":            ["#0f1622", "#7fa6f5", "#ffa25c", "#e5ecf8"],
+  "Dracula":           ["#282a36", "#bd93f9", "#ff5555", "#f8f8f2"],
+  "Graphite":          ["#151516", "#a4abb7", "#ff8abb", "#ececed"],
+  "Nord":              ["#2e3440", "#81a1c1", "#ebcb8b", "#d8dee9"],
+  "Ristretto":         ["#2c2525", "#f38d70", "#f9cc6c", "#e6d9db"],
+  "Rose Pine":         ["#191724", "#c4a7e7", "#f6c177", "#e0def4"],
+  "Rose Pine Dawn":    ["#faf4ed", "#907aa9", "#ea9d34", "#575279"],
+  "Tokyo Night":       ["#1a1b26", "#7aa2f7", "#f7768e", "#a9b1d6"]
+}

@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import notify
-from app.accounts import TERMS_VERSION, UI_DEFAULTS, Accounts, RateLimited
+from app.accounts import TERMS_VERSION, UI_COLORS, UI_DEFAULTS, Accounts, RateLimited
 from app.auth import get_ui
 from app.core.services.app_state import AppState
 from app.main import create_app
@@ -512,33 +512,39 @@ def test_display_settings_are_saved_on_the_account(app):
     on; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    first = {"nicknames": True, "theme": "scorebook", "color": "blue", "side_collapsed": False, "timezone": ""}
+    first = {"nicknames": True, "theme": "scorebook", "color": UI_DEFAULTS["color"], "side_collapsed": False, "timezone": ""}
     assert c.get("/api/auth/me").json()["ui"] == first
-    changed = {"nicknames": True, "theme": "courtside", "color": "orange", "side_collapsed": True, "timezone": "Asia/Manila"}
+    changed = {"nicknames": True, "theme": "courtside", "color": UI_COLORS[-1], "side_collapsed": True, "timezone": "Asia/Manila"}
     assert c.put("/api/auth/ui", json=changed).json() == changed
     assert c.get("/api/auth/me").json()["ui"] == changed
-    for color in ("blue", "plum", "teal", "cobalt", "orange", "lagoon"):
+    for color in UI_COLORS:
         assert c.put("/api/auth/ui", json={"color": color}).json()["color"] == color
     assert c.put("/api/auth/ui", json={"timezone": "Mars/Olympus"}).status_code == 422
     assert c.put("/api/auth/ui", json={"theme": "navy"}).status_code == 422
     assert c.put("/api/auth/ui", json={"color": "navy"}).status_code == 422
-    old_page = {"theme": "courtside", "scorebook_color": "plum", "courtside_color": "orange"}
-    assert c.put("/api/auth/ui", json=old_page).json()["color"] == "orange"
+    old_page = {"theme": "courtside", "scorebook_color": UI_COLORS[0], "courtside_color": UI_COLORS[1]}
+    assert c.put("/api/auth/ui", json=old_page).json()["color"] == UI_COLORS[1]
 
 
 def test_an_account_saved_with_a_deleted_theme_gets_scorebook():
     for saved in ('{"theme": "navy", "gradient": false}', '{"x_theme": true}', '{"theme": "default"}', "{}"):
         ui = get_ui({"ui": saved})
-        assert (ui["theme"], ui["color"]) == ("scorebook", "blue")
+        assert (ui["theme"], ui["color"]) == ("scorebook", UI_DEFAULTS["color"])
         assert not {"gradient", "x_theme"} & ui.keys()
 
 
+def test_an_account_saved_with_a_deleted_color_gets_the_default():
+    assert UI_DEFAULTS["color"] in UI_COLORS
+    for saved in ('{"color": "deleted"}', '{"theme": "courtside", "courtside_color": "deleted"}'):
+        assert get_ui({"ui": saved})["color"] == UI_DEFAULTS["color"]
+
+
 def test_an_account_saved_with_a_color_per_theme_keeps_the_one_it_was_using():
-    saved = '"scorebook_color": "plum", "courtside_color": "orange"'
-    for theme, color in (("scorebook", "plum"), ("courtside", "orange")):
+    saved = f'"scorebook_color": "{UI_COLORS[0]}", "courtside_color": "{UI_COLORS[1]}"'
+    for theme, color in (("scorebook", UI_COLORS[0]), ("courtside", UI_COLORS[1])):
         ui = get_ui({"ui": f'{{"theme": "{theme}", {saved}}}'})
         assert ui["color"] == color and "scorebook_color" not in ui
-    assert get_ui({"ui": f'{{"theme": "courtside", "color": "teal", {saved}}}'})["color"] == "teal"
+    assert get_ui({"ui": f'{{"theme": "courtside", "color": "{UI_COLORS[0]}", {saved}}}'})["color"] == UI_COLORS[0]
 
 
 def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):

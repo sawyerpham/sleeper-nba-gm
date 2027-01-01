@@ -1,4 +1,5 @@
-import { choices, themes } from "../colors.js";
+import { Fragment } from "react";
+import { choices, themes, tones } from "../colors.js";
 import ThemePicture from "./ThemePicture.jsx";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
 
@@ -31,11 +32,19 @@ export default function ThemePicker() {
       </fieldset>
       <fieldset className="theme-pick" data-setting="theme-color" data-testid="theme-color">
         <legend>Color</legend>
-        {Object.entries(choices).map(([id, { name }]) => (
-          <Choice key={id} group="theme-color" id={id} name={name} on={color === id} pick={() => setUiPref("color", id)} testid={`color-${id}`}>
-            <span className="theme-swatch" data-swatch={id} aria-hidden="true">{SHOWN.map((part) => <i key={part} style={{ background: `var(--${part})` }} />)}</span>
-          </Choice>
-        ))}
+        {Object.entries(tones).map(([tone, label]) => {
+          const inTone = Object.entries(choices).filter(([, choice]) => choice.tone === tone);
+          return inTone.length > 0 && (
+            <Fragment key={tone}>
+              <span className="theme-tone">{label}</span>
+              {inTone.map(([id, { name }]) => (
+                <Choice key={id} group="theme-color" id={id} name={name} on={color === id} pick={() => setUiPref("color", id)} testid={`color-${id}`}>
+                  <span className="theme-swatch" data-swatch={id} aria-hidden="true">{SHOWN.map((part) => <i key={part} style={{ background: `var(--${part})` }} />)}</span>
+                </Choice>
+              ))}
+            </Fragment>
+          );
+        })}
       </fieldset>
     </>
   );

@@ -1,53 +1,48 @@
 // Every color in the app. Change one here and it changes everywhere it is used.
 //
-//   name: "#hex"                      one color, the same in light and dark mode
-//   name: ["#light", "#dark"]         light mode first, then dark mode
+//   name: "#hex"                      a color
 //   use("name")                       the same as another color in this file, and follows it when it changes
 //   fade("name", 20)                  another color at 20% strength, so what is behind it shows through
 //
 // In the CSS a color is var(--name). `node src/colors.check.mjs` fails if a color is written anywhere but here.
 // Not here: the pictures (favicon, apple-touch-icon, preview.png) and the team and college logos.
 
+import palettes from "./palettes.json" with { type: "json" };
+
 const use = (name) => `var(--${name})`;
 const fade = (color, percent) => `color-mix(in srgb, ${color.startsWith("#") ? color : use(color)} ${percent}%, transparent)`;
 const mix = (color, percent, other) => `color-mix(in srgb, ${use(color)} ${percent}%, ${use(other)})`;
-const palette = ({ primary, secondary, tertiary, text }) => ({ primary, secondary, tertiary, text, "board-you": tertiary[1] });
+const PARTS = ["primary", "secondary", "tertiary", "text"];
+const palette = (hexes) => Object.fromEntries(PARTS.map((part, i) => [part, hexes[i]]));
 
-export default {
-  ...palette({
-    primary: ["#f0e5d0", "#1d1812"],
-    secondary: ["#b4552d", "#dd8158"],
-    tertiary: ["#1f4cb8", "#8fb0ff"],
-    text: ["#251d14", "#f1e8d9"],
-  }),
-  "primary-lighter": [mix("primary", 20, "white"), mix("text", 9, "primary")],
-  "primary-light": [mix("primary", 45, "white"), mix("text", 5, "primary")],
-  "primary-dark": [mix("text", 5, "primary"), mix("primary", 70, "black")],
-  "secondary-light": [fade("secondary", 19), fade("secondary", 22)],
-  "secondary-lighter": [mix("secondary", 14, "primary"), mix("secondary", 12, "primary")],
-  "secondary-dark": [mix("secondary", 48, "black"), mix("secondary", 24, "primary")],
-  "tertiary-light": [fade("tertiary", 12), fade("tertiary", 20)],
+const dark = {
+  "primary-lighter": mix("text", 9, "primary"),
+  "primary-light": mix("text", 5, "primary"),
+  "secondary-light": fade("secondary", 22),
+  "secondary-lighter": mix("secondary", 12, "primary"),
+  "secondary-dark": mix("secondary", 24, "primary"),
+  "tertiary-light": fade("tertiary", 20),
   action: use("tertiary"),
   "section-line": use("secondary"),
-  "on-action": [use("primary-lighter"), use("primary")],
+  "on-action": use("primary"),
 
   // ---------- Base colors: most of the colors further down are made from these ----------
   white: "#ffffff", // The app's white: text and icons on colored squares
   black: "#000000", // The app's black: what an image is masked with
   shade: "#06060e", // Almost black: every shadow, and the dimming behind an open window
-  red: ["#b3352b", "#ec8379"], // The app's red: the live dot, and the red tints and text below
-  green: ["#2c7a48", "#80c698"], // The app's green: the green tints and text below
-  yellow: ["#9a6400", "#e2b65c"], // The app's yellow: the "maybe" tints below
+  red: "#ec8379", // The app's red: the live dot, and the red tints and text below
+  green: "#80c698", // The app's green: the green tints and text below
+  yellow: "#e2b65c", // The app's yellow: the "maybe" tints below
   purple: use("muted"), // The lock-in card in the draft room
 
   // ---------- Page, boxes and lines ----------
   page: use("primary"), // Behind everything; also the phone browser's own bar
   "panel-solid": use("primary-light"), // Grey 1: menus and windows, where nothing may show through
   panel: use("page"), // The big boxes and the sidebar
-  "panel-2": [use("primary-dark"), use("primary-lighter")], // Grey 2: a tile inside a box, fields and plain buttons
+  "panel-2": use("primary-lighter"), // Grey 2: a tile inside a box, fields and plain buttons
   sidebar: use("secondary-lighter"),
   header: use("page"), // The sticky bar on top of a page
-  border: [fade("text", 13), fade("text", 13)], // Lines around buttons and menus, and between table rows
+  border: fade("text", 13), // Lines around buttons and menus, and between table rows
   "border-inner": use("border"), // The fainter edge around boxes and tiles
   "input-bg": use("panel-2"), // Inside of search bars, text fields, dropdowns and plain buttons
   "input-border": use("border"), // Edge of text fields and dropdowns
@@ -57,9 +52,10 @@ export default {
 
   // ---------- Scoreboard ----------
   board: use("secondary-dark"),
-  "board-text": [use("primary"), use("text")],
-  "board-muted": [mix("primary", 74, "board"), mix("text", 78, "board")],
-  "board-off": [mix("primary", 20, "board"), mix("text", 20, "board")],
+  "board-you": use("tertiary"),
+  "board-text": use("text"),
+  "board-muted": mix("text", 78, "board"),
+  "board-off": mix("text", 20, "board"),
 
   // ---------- Text ----------
   muted: mix("text", 76, "primary"), // Grey text: labels, times, records, anything less important
@@ -75,7 +71,7 @@ export default {
   good: fade("green", 12), // Background of a green tag
   "good-t": use("green"), // Text of a green tag
   even: fade("yellow", 13), // Background of a yellow tag
-  "even-t": ["#825400", use("yellow")], // Text of a yellow tag
+  "even-t": use("yellow"), // Text of a yellow tag
   bad: fade("red", 12), // Background of a red tag (OUT), and of injury news
   "bad-t": use("red"), // Text of a red tag
   "ink-soft": fade("text", 9),
@@ -84,16 +80,16 @@ export default {
 
   // ---------- Yours: the color picked in Settings ----------
   you: use("tertiary"),
-  "you-t": [use("tertiary"), mix("tertiary", 80, "text")],
+  "you-t": mix("tertiary", 80, "text"),
   "you-soft": use("tertiary-light"),
-  "you-row": [fade("you", 12), fade("you", 22)],
+  "you-row": fade("you", 22),
 
   // ---------- Tags and badges ----------
   badge: "transparent", // Background of a plain tag: team codes (SAS), roles (#2 option)
   "badge-text": use("muted"), // Text of a plain tag
   sleeper: use("badge"), // Draft room: background of a "from Sleeper" badge
   "sleeper-t": use("muted"), // Draft room: text of that badge
-  "tier-text": ["0% 34%", "0% 68%"], // Draft room tiers (T1, T2...): text, as saturation and lightness
+  "tier-text": "0% 68%", // Draft room tiers (T1, T2...): text, as saturation and lightness
   "tier-bg": "0% 50% / 0.12", // Draft room tiers: background, the same way, then its strength
 
   // ---------- NBA conferences and divisions ----------
@@ -102,12 +98,12 @@ export default {
   "conf-west": "transparent", // West tag: background
   "conf-west-t": use("muted"), // West tag: text
   // Each division's color: its tag (background and text are made from it) and its teams' rings on the Home map.
-  atlantic: ["#6f5aa8", "#a796d8"], // BOS, BKN, NYK, PHI, TOR
-  central: ["#b0672a", "#d99a66"], // CHI, CLE, DET, IND, MIL
-  southeast: ["#a84a78", "#d688ae"], // ATL, CHA, MIA, ORL, WAS
-  northwest: ["#3f7f55", "#83bb95"], // DEN, MIN, OKC, POR, UTA
-  pacific: ["#2f7d8c", "#7bbac6"], // GSW, LAC, LAL, PHX, SAC
-  southwest: ["#8f7420", "#cdb364"], // DAL, HOU, MEM, NOP, SAS
+  atlantic: "#a796d8", // BOS, BKN, NYK, PHI, TOR
+  central: "#d99a66", // CHI, CLE, DET, IND, MIL
+  southeast: "#d688ae", // ATL, CHA, MIA, ORL, WAS
+  northwest: "#83bb95", // DEN, MIN, OKC, POR, UTA
+  pacific: "#7bbac6", // GSW, LAC, LAL, PHX, SAC
+  southwest: "#cdb364", // DAL, HOU, MEM, NOP, SAS
 
   // ---------- Player positions ----------
   "pos-PG": use("muted"), // Point guard
@@ -133,13 +129,13 @@ export default {
 
   // ---------- Admin page: account types, in the Accounts ring and the Users table ----------
   "role-user": use("muted"), // User
-  "role-premium": ["#2f7d8c", "#7bbac6"], // Premium
+  "role-premium": "#7bbac6", // Premium
   "role-admin": use("text"), // Admin
   "role-owner": use("you"), // Owner
 
   // ---------- Draft room ----------
-  "user-card": [fade("you", 7), fade("you", 8)], // Your own team's card: background
-  "user-b": [fade("you", 45), fade("you", 40)], // Your own team's card: edge
+  "user-card": fade("you", 8), // Your own team's card: background
+  "user-b": fade("you", 40), // Your own team's card: edge
   "bid-bg": use("board"),
   "bid-text": use("board-text"),
   "bid-muted": use("board-muted"),
@@ -152,17 +148,86 @@ export default {
   // ---------- Home map ----------
   "map-bg": use("page"), // Behind the map
   "map-line": use("secondary"),
-  "map-disc": [use("primary-lighter"), use("text")], // Inside of a team's circle
+  "map-disc": use("text"), // Inside of a team's circle
 };
 
-export const choices = {
-  blue: { name: "Sand", colors: {} },
-  plum: { name: "Plum", colors: palette({ primary: ["#f6e5ea", "#1e141b"], secondary: ["#7c2f66", "#cf86ba"], tertiary: ["#006478", "#5fcbe0"], text: ["#27151f", "#f3e6ec"] }) },
-  teal: { name: "Mint", colors: palette({ primary: ["#dcefe8", "#0e1a18"], secondary: ["#0f6b66", "#4fb3aa"], tertiary: ["#a81c62", "#ff93c0"], text: ["#10211f", "#e2f0ec"] }) },
-  cobalt: { name: "Cobalt", colors: palette({ primary: ["#e2ecf9", "#0f1622"], secondary: ["#1f4cb8", "#7fa6f5"], tertiary: ["#a84300", "#ffa25c"], text: ["#131b2a", "#e5ecf8"] }) },
-  orange: { name: "Orange", colors: palette({ primary: ["#fbeedb", "#1d150e"], secondary: ["#b5510f", "#e58e50"], tertiary: ["#1b3c8c", "#93b2ff"], text: ["#281b10", "#f5e9da"] }) },
-  lagoon: { name: "Lagoon", colors: palette({ primary: ["#e0ebef", "#10181c"], secondary: ["#0b6670", "#5bbac5"], tertiary: ["#5a2fb5", "#bda2ff"], text: ["#132024", "#e3edf0"] }) },
+const light = {
+  "primary-lighter": mix("primary", 20, "white"),
+  "primary-light": mix("primary", 45, "white"),
+  "secondary-light": fade("secondary", 19),
+  "secondary-lighter": mix("secondary", 14, "primary"),
+  "secondary-dark": mix("secondary", 48, "black"),
+  "tertiary-light": fade("tertiary", 12),
+  "on-action": use("primary-lighter"),
+  red: "#b3352b",
+  green: "#2c7a48",
+  yellow: "#9a6400",
+  "panel-2": mix("text", 5, "primary"),
+  "board-text": use("primary"),
+  "board-muted": mix("primary", 74, "board"),
+  "board-off": mix("primary", 20, "board"),
+  "board-you": mix("tertiary", 45, "white"),
+  "even-t": "#825400",
+  "you-t": use("tertiary"),
+  "you-row": fade("you", 12),
+  "tier-text": "0% 34%",
+  atlantic: "#6f5aa8",
+  central: "#b0672a",
+  southeast: "#a84a78",
+  northwest: "#3f7f55",
+  pacific: "#2f7d8c",
+  southwest: "#8f7420",
+  "role-premium": "#2f7d8c",
+  "user-card": fade("you", 7),
+  "user-b": fade("you", 45),
+  "map-disc": use("primary-lighter"),
 };
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const luminance = (hex) => channels(hex).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+export const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const blend = (a, b, percent) => `#${channels(a).map((v, i) => Math.round((v * percent + channels(b)[i] * (100 - percent)) / 100).toString(16).padStart(2, "0")).join("")}`;
+
+export function hexOf(colors, name) {
+  const value = colors[name], alias = value.match(/^var\(--([\w-]+)\)$/), mixed = value.match(/^color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, var\(--([\w-]+)\)\)$/);
+  if (alias) return hexOf(colors, alias[1]);
+  return mixed ? blend(hexOf(colors, mixed[1]), hexOf(colors, mixed[3]), +mixed[2]) : value;
+}
+export function highlighted(colors, surface) {
+  const [, color, percent] = colors[colors.today.match(/--([\w-]+)/)[1]].match(/var\(--([\w-]+)\) (\d+)%/);
+  return blend(hexOf(colors, color), hexOf(colors, surface), +percent);
+}
+
+export const READABLE = 4.5;
+export const MARK = 3;
+const SURFACES = ["page", "panel-solid", "panel-2", "sidebar"];
+const ON_TODAY = ["muted", "ok", "danger"];
+const TEXT_ON = { "you-t": SURFACES, muted: SURFACES, ok: SURFACES, danger: SURFACES, q: SURFACES, "board-muted": ["board"], "board-you": ["board"], "bid-low": ["board"] };
+const TEXT_STEPS = Array.from({ length: 26 }, (_, i) => i * 4);
+
+function readable(colors) {
+  const out = { ...colors };
+  for (const [name, surfaces] of Object.entries(TEXT_ON)) {
+    const behind = [...surfaces.map((surface) => hexOf(colors, surface)), ...(ON_TODAY.includes(name) ? ["page", "panel-solid"].map((surface) => highlighted(colors, surface)) : [])];
+    const toward = hexOf(colors, surfaces[0] === "board" ? "board-text" : "text"), from = hexOf(colors, name);
+    const least = ["ok", "danger", "q"].includes(name) ? MARK : READABLE, reads = (hex) => behind.every((surface) => contrast(hex, surface) >= least);
+    if (!reads(from)) out[name] = TEXT_STEPS.map((percent) => blend(toward, from, percent)).find(reads) ?? toward;
+  }
+  const onAction = (name) => contrast(hexOf(colors, name), hexOf(colors, "action"));
+  if (onAction("on-action") < READABLE) out["on-action"] = use(["white", "shade"].sort((a, b) => onAction(b) - onAction(a))[0]);
+  return out;
+}
+
+const HALF_BRIGHT = 0.18;
+const toneOf = ([page]) => (luminance(page) > HALF_BRIGHT ? "light" : "dark");
+const looks = { dark, light: { ...dark, ...light } };
+
+export const choices = Object.fromEntries(Object.entries(palettes)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([name, hexes]) => [name.toLowerCase(), { name, tone: toneOf(hexes), colors: readable({ ...looks[toneOf(hexes)], ...palette(hexes) }) }]));
+export const tones = { dark: "Dark", light: "Light" };
+export const DEFAULT_COLOR = "cobalt";
+export default choices[DEFAULT_COLOR].colors;
 
 export const themes = {
   scorebook: { name: "Scorebook" },

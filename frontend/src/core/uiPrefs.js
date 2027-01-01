@@ -1,27 +1,24 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api.js";
-import { choices, themes } from "../colors.js";
+import { DEFAULT_COLOR, choices, themes } from "../colors.js";
 
 function last(key) {
   try { return localStorage.getItem(key) || ""; } catch { return ""; }
 }
 
-const oneOf = (options, id) => (Object.hasOwn(options, id) ? id : Object.keys(options)[0]);
-const known = (prefs) => ({ ...prefs, theme: oneOf(themes, prefs.theme), color: oneOf(choices, prefs.color) });
+const oneOf = (options, id, otherwise) => (Object.hasOwn(options, id) ? id : otherwise);
+const known = (prefs) => ({ ...prefs, theme: oneOf(themes, prefs.theme, Object.keys(themes)[0]), color: oneOf(choices, prefs.color, DEFAULT_COLOR) });
 
 let prefs = known({ nicknames: true, theme: last("da.theme"), color: last("da.color") || last(`da.${last("da.theme")}_color`), side_collapsed: false, timezone: "" });
 const listeners = new Set();
 
-function showLook() {
+export function showLook() {
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
   root.dataset.color = prefs.color;
+  root.dataset.tone = choices[prefs.color].tone;
   const page = getComputedStyle(root).getPropertyValue("--page").trim();
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = page; });
-}
-export function savedLook() {
-  showLook();
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showLook);
+  document.querySelector('meta[name="theme-color"]').content = page;
 }
 
 export function loadUiPrefs(ui) {

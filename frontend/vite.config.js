@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import colors, { choices } from "./src/colors.js";
+import colors, { choices, hexOf } from "./src/colors.js";
 
 const target = process.env.DA_API_TARGET || "http://127.0.0.1:8000";
 
@@ -46,25 +46,19 @@ const SWATCH = ["primary", "secondary", "tertiary"];
 
 const colorsCss = () => {
   const ID = "/__colors.css";
-  const pick = (value, mode) => [value].flat().at(-mode);
-  const vars = (set, mode) => Object.entries(set).map(([name, value]) => `--${name}: ${pick(value, mode)};`).join("\n");
-  const rule = (selector, set) => {
-    const [day, night] = [0, 1].map((mode) => `${selector} {\n${vars(set, mode)}\n}`);
-    return Object.keys(set).length ? `${day}\n@media (prefers-color-scheme: dark) {\n${night}\n}` : "";
-  };
+  const rule = (selector, set) => `${selector} {\n${Object.entries(set).map(([name, value]) => `--${name}: ${value};`).join("\n")}\n}`;
   const sheet = [
     rule(":root", colors),
     ...Object.entries(choices).flatMap(([id, choice]) => {
-      const all = { ...colors, ...choice.colors };
-      return [rule(`:root[data-color="${id}"]`, choice.colors), rule(`[data-swatch="${id}"]`, Object.fromEntries(SWATCH.map((name) => [name, all[name]])))];
+      const own = Object.fromEntries(Object.entries(choice.colors).filter(([name, value]) => value !== colors[name]));
+      return [rule(`:root[data-color="${id}"]`, own), rule(`[data-swatch="${id}"]`, Object.fromEntries(SWATCH.map((name) => [name, choice.colors[name]])))];
     }),
   ].join("\n");
-  const bar = (mode) => { let v = pick(colors.page, mode), m; while ((m = v.match(/^var\(--(.+)\)$/))) v = pick(colors[m[1]], mode); return v; };
   return {
     name: "colors",
     resolveId: (id) => (id === "virtual:colors.css" ? ID : undefined),
     load: (id) => (id === ID ? sheet : undefined),
-    transformIndexHtml: () => ["light", "dark"].map((m, i) => ({ tag: "meta", attrs: { name: "theme-color", content: bar(i), media: `(prefers-color-scheme: ${m})` } })),
+    transformIndexHtml: () => [{ tag: "meta", attrs: { name: "theme-color", content: hexOf(colors, "page") } }],
   };
 };
 

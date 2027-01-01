@@ -120,7 +120,7 @@ function LockOrWait({ data, plan, open }) {
                 {lock != null && wait != null ? (
                   <span className="sb-track">
                     <i className="line" />
-                    <i className={`gap ${gain > 0 ? "up" : "down"}`} style={{ left: at(Math.min(lock, wait)), right: `calc(100% - ${at(Math.max(lock, wait))})` }} />
+                    <i className="gap" style={{ left: at(Math.min(lock, wait)), right: `calc(100% - ${at(Math.max(lock, wait))})` }} />
                     <i className="wait" style={{ left: at(wait) }} /><i className="lock" style={{ left: at(lock) }} />
                     <small style={{ left: at(lock) }} className={lock < wait ? "before" : "after"}><Num>{say(lock)}</Num><span className="sr-only"> if you lock, </span></small>
                     <small style={{ left: at(wait) }} className={lock < wait ? "after" : "before"}><Num>{say(wait)}</Num><span className="sr-only"> if you wait, </span></small>

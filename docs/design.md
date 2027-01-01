@@ -4,7 +4,7 @@ How the app's look is put together and where to change it. Back to the [README](
 
 ## Three colors
 
-The whole site is built from three distinct colors, set at the top of `frontend/src/colors.js`, each as light mode then dark mode.
+The whole site is built from three distinct colors, listed in `frontend/src/palettes.json`.
 `primary` and `secondary` are a pair that go together and make up nearly all of the page. `tertiary` is used least and contrasts
 with both, so it is where the eye goes: what to press and what is yours.
 
@@ -22,7 +22,7 @@ with both, so it is where the eye goes: what to press and what is yours.
 | Your row in a table | `tertiary-light` |
 | The line flying between teams on Home, the logo's rim, what to do now, the lock dot | `tertiary` |
 
-A shade is named after its color: `primary-light`, `primary-lighter`, `primary-dark`, `secondary-light`, `secondary-lighter`,
+A shade is named after its color: `primary-light`, `primary-lighter`, `secondary-light`, `secondary-lighter`,
 `secondary-dark`, `tertiary-light`. They are mixed from the three, so they follow when one changes. Add a shade there instead of
 writing a new color. Before giving something `tertiary`, ask whether it should be one of the first things seen; if not, it is
 `secondary`.
@@ -33,31 +33,48 @@ room's price colors. Avoid a red or green `tertiary`, since it colors names that
 
 ## Picking and changing colors
 
-Settings > Appearance picks a theme and, separately, one of six palettes: Sand, Plum, Mint, Cobalt, Orange or Lagoon. A theme is
-only a layout. The palette stays the same when the theme changes, and both are saved on the account. The palettes are `choices` at the end of `colors.js`, each written with
-`palette({ ... })`; Sand is the one at the top of the file. The first one is used until someone picks. The picker shows
-each palette's three colors, wider for the ones used more, and each theme as a small picture of its loading placeholder
-(`core/ThemePicture.jsx`), drawn in the current palette. Redraw it if Today's layout changes. Sand's saved id is `blue` and Mint's is `teal`, from older palettes, so
-accounts saved with those ids keep working.
+The palettes are a plain list in `frontend/src/palettes.json`. To change a color, edit its hex there. To add a palette, add an entry;
+to remove one, delete it. Its card in Settings, its CSS, the settings search and the backend's check all read that list, so
+nothing else needs editing. Restart the backend after adding, renaming or removing one.
 
-The dark `tertiary` is also used on Courtside's scoreboard, which is always dark. Editing a value changes it everywhere.
-`node src/colors.check.mjs` fails if a palette is too faint to read. A new palette also needs its id in `UI_COLORS` in
-`backend/app/auth.py`. The page carries both as `data-theme` and `data-color`. An account saved with a theme that no longer exists
-gets Scorebook.
+```json
+"Cobalt": ["#0f1622", "#7fa6f5", "#ffa25c", "#e5ecf8"]
+```
+
+The four colors are always `primary`, `secondary`, `tertiary`, `text`.
+
+- **Dark or light** is worked out from how bright `primary` is (`toneOf` in `colors.js`). Settings lists the dark palettes, then the
+  light ones, each from A to Z whatever the order in the file. A light palette also gets the darker reds, greens, yellows and
+  division colors in `light` in `colors.js`. The system's own light or dark setting is never used.
+- **Small text that would be hard to read** is moved toward the palette's text color until it can be read (`readable` in
+  `colors.js`): your name, grey text, the scoreboard's text and the good and bad numbers. Buttons, dots and charts keep the exact hex.
+- **The default** is `DEFAULT_COLOR` in `colors.js` and `UI_DEFAULTS` in `backend/app/accounts.py`, both `cobalt`. Change both together.
+
+Run `node src/colors.check.mjs` from `frontend` after a change: it fails if a palette is missing a color or its text is too faint.
+
+A palette is saved on the account as its name in lower case, so renaming or deleting one puts the people using it back on the
+default. `blue`, `plum`, `teal`, `orange` and `lagoon` were used by deleted palettes: a new one with such a name would come back for
+accounts that still have it saved.
+
+Settings > Appearance picks a theme and, separately, a palette. A theme is only a layout. The palette stays the same when the theme
+changes, and both are saved on the account. The page carries both as `data-theme` and `data-color`, and `data-tone` is `dark` or `light`. The picker shows each palette's
+first three colors, wider for the ones used more, and each theme as a small picture of its loading placeholder
+(`core/ThemePicture.jsx`), drawn in the current palette. Redraw it if Today's layout changes. An account saved with a theme that no
+longer exists gets Scorebook.
 
 ## Logo
 
 The logo is a hoop sketched in pen: an ink net under a rim in the `you` color. It is the same drawing everywhere:
 
 - In the app (both themes, sign-in and the legal pages): `frontend/src/core/Logo.jsx`. Its rim follows the color picked in Settings.
-- Browser tab: `frontend/public/favicon.svg`, with slightly thicker lines. It follows the system's light or dark mode.
+- Browser tab: `frontend/public/favicon.svg`, with slightly thicker lines. Its colors follow the browser's own light or dark tabs, so it can be seen on both.
 - iPhone home screen and link preview: `apple-touch-icon.png` and `preview.png` in `frontend/public/`.
 
 The last three are pictures and always use a blue rim.
 
 ## Scorebook
 
-Scorebook (`frontend/src/scorebook/`) looks like the page a scorer keeps courtside, in light and dark. Rules replace boxes: a
+Scorebook (`frontend/src/scorebook/`) looks like the page a scorer keeps courtside. Rules replace boxes: a
 section starts under a `section-line` and its rows, matchups included, are split by faint ones. Player positions and
 plain tags are grey text, and red, green and yellow are left for bad, good and doubtful. The open page has a pen underline, a locked
 score has a pen circle, and the small possession arrow points at your row (and at the open page when the sidebar is collapsed). Numbers are in Geist Mono, no text is heavier than 600, and the win chance ring has 24 ticks, like a

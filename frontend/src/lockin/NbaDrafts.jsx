@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { qs } from "../api.js";
+import { choices } from "../colors.js";
 import useGet from "../core/useGet.js";
 import Icon from "../core/Icon.jsx";
 import { useUiPref } from "../core/uiPrefs.js";
@@ -20,15 +21,9 @@ export const STATS = [["gp", "GP"], ["min", "MIN"], ["pts", "PTS"], ["reb", "REB
 // The classes whose college numbers are missing or cut short: ESPN's college seasons start at 2001-02.
 const collegeNote = (year) => (year < 2002 ? "No college stats this far back. Conferences are the colleges' 2001-02 ones." : year < 2005 ? "College stats start with the 2001-02 season." : "");
 
-/** The logo of a college (its dark-mode version on a dark page) or a country's flag, from ESPN's small-size image service. */
 function OriginLogo({ path, size = "" }) {
-  const url = (p) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/${p}.png&h=88&w=88`, x = useUiPref("theme") === "x";   // the X theme is always dark
-  return (
-    <picture>
-      {path.startsWith("ncaa") && <source media={x ? "all" : "(prefers-color-scheme: dark)"} srcSet={url(path.replace("/500/", "/500-dark/"))} />}
-      <img className={`pic ${size}`} src={url(path)} alt="" loading="lazy" />
-    </picture>
-  );
+  const dark = choices[useUiPref("color")].tone === "dark", file = dark && path.startsWith("ncaa") ? path.replace("/500/", "/500-dark/") : path;
+  return <img className={`pic ${size}`} src={`https://a.espncdn.com/combiner/i?img=/i/teamlogos/${file}.png&h=88&w=88`} alt="" loading="lazy" />;
 }
 
 const POS = ["PG", "SG", "SF", "PF", "C"];
@@ -83,7 +78,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners }
     if (kind === "owner") return owners.label({ kind, value });
     if (kind === "conf") return value !== "other" ? value : Number(year || years[0]) < 2002 ? "Other colleges" : "Below Division I";
     if (kind === "team") return <>{TEAM_NAME[value] && <img className="pic sm pl-logo" src={teamLogo(value)} alt="" />}{teamName(value)}</>;
-    return <>{logos[value] && <OriginLogo path={logos[value]} size="sm" />}{value}</>;
+    return <>{logos[value] && <OriginLogo path={logos[value]} size="sm pl-logo" />}{value}</>;
   };
   return (
     <div data-testid="nba-drafts">

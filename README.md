@@ -73,8 +73,8 @@ Every page has a phone layout. Telegram sends each injury, swap and lock call on
 
 ![The lineup in the Scorebook theme, in light mode](docs/scorebook.png)
 
-**Courtside** (above) and **Scorebook** (here) are two separate layouts, not just colors. Each has three accent colors,
-light and dark mode. See [docs/design.md](docs/design.md).
+**Courtside** (above) and **Scorebook** (here) are two separate layouts, not just colors. Both come in the
+same dark and light colors. See [docs/design.md](docs/design.md).
 
 ## How it works
 
@@ -97,7 +97,7 @@ light and dark mode. See [docs/design.md](docs/design.md).
 
 - **Backend:** FastAPI. Accounts and past seasons' game logs are in SQLite; leagues and cached pulls are JSON files. The
   same process serves the built frontend, so one container runs the whole app.
-- **Frontend:** React 19 with Vite and plain CSS, no UI library. Every color comes from one file, `colors.js`.
+- **Frontend:** React 19 with Vite and plain CSS, no UI library. The palettes are a plain list in `palettes.json`; every other color is in `colors.js`.
 - **Data:** Sleeper for rosters, projections, box scores and injuries; ESPN for tip times and live games; stats.nba.com
   for game logs. All live requests share one cache that stays under 80% of Sleeper's call limit, refreshing every 5
   seconds on a quiet site and slower as more people use it.
@@ -142,7 +142,7 @@ The full results and how to rerun them are in [docs/engine.md](docs/engine.md#me
 
 - 460 backend tests run offline against captured API responses.
 - Script checks replay every lineup swap the app can suggest to confirm each step is legal, and fail if a color is
-  defined outside `colors.js` or text is too faint to read.
+  defined outside `colors.js` and `palettes.json` or text is too faint to read.
 - A Playwright script runs a full mock auction draft in the browser (`npm run e2e`, run by hand).
 - GitHub Actions runs `ruff`, the tests, the checks and both builds on every push, then deploys `main` if they pass.
 
@@ -216,7 +216,7 @@ frontend/src/
   core/      sign-in, settings, search, player card, shared parts
   draft/     the Draft tab          lockin/     the season views and lineup swaps
   scorebook/ the Scorebook theme    courtside/  the Courtside theme
-  colors.js  every color in the app
+  palettes.json  the colors people can pick    colors.js  every other color, mostly mixed from those
 shared/nba_fantasy_shared/   models, providers, name matching, scoring, storage
 docs/        engine.md (the math)   design.md (the themes)   calculations.tex   screenshots
 ```

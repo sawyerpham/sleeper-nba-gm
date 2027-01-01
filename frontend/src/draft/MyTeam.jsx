@@ -16,7 +16,7 @@ export default function MyTeam({ leagueId, rosterSlots, refreshKey }) {
   return (
     <div className="my-team" data-testid="my-team">
       <div className="my-team-head">
-        <span className="live-card-title" style={{ color: "var(--you)" }}>My team</span>
+        <span className="live-card-title" style={{ color: "var(--you-t)" }}>My team</span>
         <span><strong>${b.remaining}</strong> <span className="muted">left</span><span className="fact"><Term k="cap">cap</Term> ${b.max_bid}</span><span className="fact">{b.open_mandatory} open</span></span>
       </div>
       <div className="my-team-slots">

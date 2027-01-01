@@ -18,7 +18,7 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .accounts import DEMO_TTL, SESSION_TTL, UI_DEFAULTS, RateLimited
+from .accounts import DEMO_TTL, SESSION_TTL, UI_COLORS, UI_DEFAULTS, RateLimited
 from .core.api.deps import get_state
 
 log = logging.getLogger(__name__)
@@ -200,7 +200,6 @@ def known_zone(name: str) -> str:
     return name
 
 
-UI_COLORS = ("blue", "plum", "teal", "cobalt", "orange", "lagoon")
 UI_CHOICES = {
     "theme": ("scorebook", "courtside"),
     "color": UI_COLORS,
@@ -224,7 +223,7 @@ class UiIn(BaseModel):
     """PUT /auth/ui body: the display settings (Settings > Appearance, Time zone)."""
     nicknames: bool = True
     theme: Literal[UI_CHOICES["theme"]] = "scorebook"
-    color: Literal[UI_CHOICES["color"]] = "blue"
+    color: Literal[UI_CHOICES["color"]] = UI_DEFAULTS["color"]
     side_collapsed: bool = False
     timezone: str = Field("", max_length=64)   # an IANA name; "" follows the device
 

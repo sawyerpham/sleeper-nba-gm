@@ -18,6 +18,7 @@ COPY shared/ /app/shared/
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
+COPY frontend/src/palettes.json /app/frontend/src/palettes.json
 COPY --from=web /web/dist /app/frontend/dist
 ENV DRAFT_ADVISOR_DATA_DIR=/data PYTHONIOENCODING=utf-8 PYTHONUNBUFFERED=1
 VOLUME /data
