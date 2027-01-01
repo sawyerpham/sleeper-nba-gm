@@ -11,12 +11,13 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
 from .accounts import DEMO_TTL, SESSION_TTL, UI_COLORS, UI_DEFAULTS, RateLimited
 from .core.api.deps import get_state
@@ -361,7 +362,7 @@ def admin_stats(request: Request) -> dict:
                          "season": (info.get(lid) or {}).get("roster_season"), "username": (info.get(lid) or {}).get("username"),
                          "people": (info.get(lid) or {}).get("people", [])} for lid in u["leagues"]]
     return {**stats, "players": len(state.players), "leagues_on_disk": len(state.leagues.list_ids()),
-            "banners": state.accounts.banners(),
+            **banner_lists(state.accounts),
             "telegram_recipients": len(state.accounts.telegram_recipients())}
 
 
@@ -407,16 +408,25 @@ def admin_remove_league(target: str, request: Request) -> dict:
     return {"removed": True}
 
 
+def banner_lists(accounts) -> dict:
+    return {"banners": accounts.banners(), "banner_history": accounts.banners(ended=True)}
+
+
+BANNER_AHEAD_S = 366 * 24 * 3600
+
+
 class BannerIn(BaseModel):
-    """POST /admin/banner body: the text, and the users' ids (None = everyone)."""
+    """POST /admin/banner body: the text, the users' ids (None = everyone) and when it shows (None = now)."""
     text: str = Field(min_length=1, max_length=500)
     user_ids: list[int] | None = Field(None, min_length=1, max_length=1000)
+    show_at: AwareDatetime | None = None
 
 
 @admin_router.post("/banner")
 def admin_post_banner(body: BannerIn, request: Request) -> dict:
     """Post a banner across the top of the site for everyone or the chosen users, until they dismiss it (shown as plain
-    text). 400 for a blank text, 404 (nothing posted) for an unknown user."""
+    text), now or from `show_at`. 400 for a blank text or a time that has passed or is over a year away, 404 (nothing
+    posted) for an unknown user."""
     accounts = get_state(request).accounts
     text = body.text.strip()
     if not text:
@@ -424,9 +434,12 @@ def admin_post_banner(body: BannerIn, request: Request) -> dict:
     to = None if body.user_ids is None else list(dict.fromkeys(body.user_ids))
     if any(not 0 < uid < 2**62 or accounts.user(uid) is None for uid in to or []):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such user")
-    ids = accounts.add_banners(text, to)
+    at = body.show_at.timestamp() if body.show_at else None
+    if at is not None and not 0 < at - time.time() <= BANNER_AHEAD_S:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Pick a time in the next year")
+    ids = accounts.add_banners(text, to, at)
     log.info("%s posted banners %s to %s", request.state.user["id"], ids, body.user_ids or "everyone")
-    return {"ids": ids, "banners": accounts.banners()}
+    return {"ids": ids, **banner_lists(accounts)}
 
 
 @admin_router.get("/users")
@@ -443,10 +456,10 @@ def admin_sent(request: Request, user_id: int = Path(ge=1, le=2**62)) -> dict:
 
 @admin_router.delete("/banner/{banner_id}")
 def admin_delete_banner(request: Request, banner_id: int = Path(ge=1, le=2**62)) -> dict:
-    """Take a banner down for everyone."""
+    """Take a banner down for everyone (it moves to the history), or cancel a scheduled one."""
     accounts = get_state(request).accounts
     accounts.delete_banner(banner_id)
-    return {"banners": accounts.banners()}
+    return banner_lists(accounts)
 
 
 class TelegramMessageIn(BaseModel):

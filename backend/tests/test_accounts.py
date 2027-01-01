@@ -1,11 +1,15 @@
 """P39: sign-in, per-user leagues, admin-only routes, admin stats, and Telegram linking."""
 
+import time
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import notify
 from app.accounts import TERMS_VERSION, UI_COLORS, UI_DEFAULTS, Accounts, RateLimited
-from app.auth import get_ui
+from app.auth import DEMO_EMAIL, get_ui
 from app.core.services.app_state import AppState
 from app.main import create_app
 from nba_fantasy_shared.models.league import LeagueSettings
@@ -574,6 +578,81 @@ def test_admin_banner_reaches_everyone_or_one_user_until_dismissed(app):
     assert (post["recipients"], post["everyone"], len(both["banners"])) == (2, 0, 2)   # one line per post, not per person
     left = admin.delete(f"/api/admin/banner/{post['id']}").json()["banners"]
     assert [b["text"] for b in left] == ["Site update tonight"] and other.get("/api/auth/banner").json()["banner"]["id"] == first
+
+
+def test_a_scheduled_banner_waits_for_its_time_and_survives_later_dismissals(app, monkeypatch):
+    fan, admin = TestClient(app), TestClient(app)
+    fan_id = sign_in(fan, "fan@test.local")["id"]
+    sign_in(admin)
+    now = time.time()
+    iso = lambda s: datetime.fromtimestamp(now + s, timezone.utc).isoformat()
+    shown = lambda: (fan.get("/api/auth/banner").json()["banner"] or {}).get("text")
+    for bad in (iso(-60), iso(400 * 86400)):
+        assert admin.post("/api/admin/banner", json={"text": "x", "show_at": bad}).status_code == 400
+    assert admin.post("/api/admin/banner", json={"text": "x", "show_at": "2027-01-08T09:00"}).status_code == 422
+    later = admin.post("/api/admin/banner", json={"text": "In a week", "show_at": iso(7 * 86400)}).json()
+    assert later["banners"][0]["scheduled"] == 1 and shown() is None
+    fan.post(f"/api/auth/banner/{later['ids'][0]}/dismiss")
+    today = admin.post("/api/admin/banner", json={"text": "Today"}).json()["ids"][0]
+    assert shown() == "Today"
+    fan.post(f"/api/auth/banner/{today}/dismiss")
+    assert shown() is None
+    accounts = app.state.app_state.accounts
+    monkeypatch.setattr("app.accounts.time", SimpleNamespace(time=lambda: now + 7 * 86400 + 1))
+    assert accounts.banner_for(fan_id)["text"] == "In a week"
+    assert accounts.banners()[0]["scheduled"] == 0
+
+
+def test_a_banner_everyone_dismissed_comes_down_and_stays_in_the_history(app):
+    fan, other, admin = TestClient(app), TestClient(app), TestClient(app)
+    fan_id = sign_in(fan, "fan@test.local")["id"]
+    sign_in(other, "other@test.local")
+    sign_in(admin)
+    accounts = app.state.app_state.accounts
+    accounts.demo_session(DEMO_EMAIL)
+    post = admin.post("/api/admin/banner", json={"text": "To all"}).json()["ids"][0]
+    for client in (fan, other):
+        client.post(f"/api/auth/banner/{post}/dismiss")
+    assert [b["dismissed"] for b in accounts.banners()] == [2] and accounts.banners(ended=True) == []
+    admin.post(f"/api/auth/banner/{post}/dismiss")
+    assert accounts.banners() == []
+    assert [(b["text"], b["ended_by"], b["dismissed"]) for b in accounts.banners(ended=True)] == [("To all", "everyone", 3)]
+    down = admin.post("/api/admin/banner", json={"text": "For one", "user_ids": [fan_id]}).json()["ids"][0]
+    lists = admin.delete(f"/api/admin/banner/{down}").json()
+    newer = admin.post("/api/admin/banner", json={"text": "Newer", "user_ids": [fan_id]}).json()["ids"][0]
+    fan.post(f"/api/auth/banner/{newer}/dismiss")
+    assert lists["banners"] == [] and [(b["text"], b["ended_by"], b["dismissed"]) for b in accounts.banners(ended=True)] == [
+        ("Newer", "everyone", 1), ("For one", "admin", 0), ("To all", "everyone", 3)]
+    soon = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    later = admin.post("/api/admin/banner", json={"text": "Cancelled", "show_at": soon}).json()["ids"][0]
+    lists = admin.delete(f"/api/admin/banner/{later}").json()
+    assert lists["banners"] == [] and len(lists["banner_history"]) == 3
+    last = admin.post("/api/admin/banner", json={"text": "Last one left"}).json()["ids"][0]
+    for client in (admin, other):
+        client.post(f"/api/auth/banner/{last}/dismiss")
+    assert len(accounts.banners()) == 1
+    accounts.delete_user(fan_id)
+    assert accounts.banners() == [] and accounts.banners(ended=True)[0]["text"] == "Last one left"
+
+
+def test_banners_dismissed_before_the_upgrade_stay_dismissed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "accounts.db"
+    accounts = Accounts(path)
+    user = accounts.verify_login(accounts.request_login("fan@test.local", None))[1]["id"]
+    first = accounts.add_banners("old")[0]
+    accounts.add_banners("new")
+    accounts._db.close()
+    db = sqlite3.connect(path)
+    db.execute("ALTER TABLE users DROP COLUMN banner_seen_at")
+    db.execute("UPDATE users SET banner_seen = ?", (first,))
+    db.commit()
+    db.close()
+    upgraded = Accounts(path)
+    assert upgraded.banner_for(user)["text"] == "new"
+    upgraded.delete_banner(upgraded.banner_for(user)["id"])
+    assert upgraded.banner_for(user) is None
 
 
 def test_a_made_up_banner_id_cannot_silence_banners(app):

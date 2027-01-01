@@ -138,7 +138,7 @@ function LockOrWait({ data, plan, open, leagueId, reload }) {
       {asks.length > 0 && (
         <div className="sb-asks" data-testid="lock-asks">
           <h3>Can you still lock these?</h3>
-          <p>The app didn't see who was starting at tip-off. Check in Sleeper. Until you answer, the app won't suggest locking or benching them.</p>
+          <p>The app only recently started recording lineups, so it missed who was starting in these games. Check in Sleeper and answer once for each. You shouldn't have to do this again once a new week starts. Until you answer, the app won't suggest locking or benching them.</p>
           <ul>{asks.map((r) => (
             <li key={r.sid}>
               <button type="button" className="sb-lock-who" onClick={() => open(r.sid)}><Headshot sleeperId={r.sid} name={r.name} /><span><b>{r.name}</b><small>{fp(r.lock_check.fp)} FP, {dayName(r.lock_check.date)}</small></span></button>

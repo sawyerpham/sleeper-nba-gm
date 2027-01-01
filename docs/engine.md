@@ -71,9 +71,16 @@ card. Your answer also overrides the record, until he is seen on the bench after
 `data/season_lock_marks.json` for 14 days. For other teams an unsure game counts as lockable, so their chances aren't
 understated. A bench and return between two readings is missed: mark that game "Can't lock" on its card.
 
+## Injury Tag Refresh
+
+Injury tags come from Sleeper's weekly projections, which its CDN keeps for 10 minutes, and the app keeps them for
+another 10. From 90 minutes before a tip until 10 minutes after it, the app asks again every 2 minutes and skips the
+CDN's copy, so a late scratch on Sleeper reaches the app in about 2 minutes. If Sleeper fails, the last
+tags are used for up to 10 minutes.
+
 ## Model Evaluation
 
-The live finish estimate was backtested by replaying every finished game of the 2026-27 season so far (Oct 20 to
+The live finish estimate was fit by replaying every finished game of the first weeks of the 2026-27 season (Oct 20 to
 Nov 11: **2,843 player games, 11,296 checkpoints** at the end of Q1, halftime, end of Q3 and mid-Q4), for rotation
 players projected for 15+ minutes. Error is in league fantasy points, where a typical starter's game is 8 to 15 FP.
 
@@ -90,6 +97,17 @@ over his projection on average, so the engine leans on the projection and lets t
 the keep-or-swap call. The miss shrinks with the square root of the share of the game left (0.87 / 0.70 / 0.51 /
 0.36 of the pregame miss at those four checkpoints, against √share = 0.87 / 0.71 / 0.50 / 0.35), which is how a live
 game's spread is modelled. Reproduce with `python -m app.lockin.backtest_live` from `backend`.
+
+Tested unchanged on the games after that (Nov 12 to Dec 31: **5,447 player games, 21,656 checkpoints**), it held up:
+
+| Estimate at, new games          | end of Q1 | halftime | end of Q3 | mid-Q4 |
+|---------------------------------|----------:|---------:|----------:|-------:|
+| naive: tonight's rate continues | 3.43      | 2.13     | 1.34      | 0.89   |
+| **shipped: rate shrunk toward the projection** | **2.22** | **1.78** | **1.29** | **0.89** |
+| pregame projection's rate alone | 2.21      | 1.78     | 1.29      | 0.90   |
+
+It runs a little low early on these games: 0.38 FP at the end of Q1 and 0.23 at halftime, because players got about a
+minute more than predicted. Refitting the shrink weight would change the overall miss by only 0.002 FP.
 
 The week plan's original inputs, with projections scaled by 0.925, were fit on weeks 1-3 (**2,048 played games, 882 player weeks, 18 matchups**) and then tested,
 unchanged, on weeks 4-10 (**4,406 played games, 2,055 player weeks, 42 matchups**), all replayed from Sleeper's own history.

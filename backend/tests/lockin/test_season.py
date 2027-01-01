@@ -1,5 +1,5 @@
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from app.lockin.service import actual_fp, current_week, days_still_out, ir_worthy, merge_sources, week_view
 from tests.test_session import JOKIC, fixture_world, make_session  # noqa: F401  (pytest fixture)
@@ -740,6 +740,46 @@ def test_live_reads_are_shared_survive_a_hiccup_and_note_changes(monkeypatch):
     with ThreadPoolExecutor(10) as pool:
         list(pool.map(fails, range(10)))
     assert len(calls) == 1   # they share the failure instead of each waiting out its own timeout
+
+
+def test_injury_tags_skip_the_cdn_and_refresh_every_two_minutes_near_a_tip(monkeypatch):
+    import time
+    from types import SimpleNamespace
+
+    import requests
+
+    from app.lockin import service
+
+    calls, down = [], []
+
+    def get(url, timeout):
+        calls.append(url)
+        if down:
+            raise requests.ConnectionError("down")
+        return SimpleNamespace(status_code=200, json=lambda: [len(calls)], raise_for_status=lambda: None)
+
+    def tip_in(minutes):
+        tip = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%MZ")
+        service._cache[service.ESPN_SCOREBOARD.format(service.today_ct().strftime("%Y%m%d"))] = (0.0, {"events": [{"date": tip}]})
+
+    age = lambda s: service._cache.update({url: (time.monotonic() - s, service._cache[url][1])})
+    monkeypatch.setattr(service, "_cache", {})
+    fetch = service.http_fetch(SimpleNamespace(session=SimpleNamespace(get=get)))
+    url = service.PROJECTIONS_URL + "2026/11?season_type=regular"
+    tip_in(300)
+    fetch(url, service.INJURY_TTL)
+    age(150)
+    fetch(url, service.INJURY_TTL)
+    assert calls == [url]
+    tip_in(30)
+    assert fetch(url, service.INJURY_TTL) == [2] and calls[1].startswith(url + "&_=")
+    age(60)
+    assert fetch(url, service.INJURY_TTL) == [2] and len(calls) == 2
+    age(150)
+    down.append(1)
+    assert fetch(url, service.INJURY_TTL) == [2] and len(calls) == 3
+    tip_in(-30)
+    assert fetch(url, service.INJURY_TTL) == [2] and len(calls) == 3
 
 
 def test_settled_weeks_and_finished_drafts_are_read_once_and_kept(monkeypatch):

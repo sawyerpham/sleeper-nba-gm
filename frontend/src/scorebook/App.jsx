@@ -59,13 +59,13 @@ export function useDrafted(leagueId) {
 }
 const CALL_ICON = { swap: "swap", gtd: "alert", out: "alert", lock: "lock", alert: "alert" };
 
-/** An admin's banner (Admin > Site banner) across the top until this user dismisses it; checked every 5 minutes. */
+/** An admin's banner (Admin > Site banner) across the top until this user dismisses it; checked every minute, so a scheduled one shows on time. */
 export function SiteBanner() {
   const [b, setB] = useState(null);
   useEffect(() => {
     const load = () => api.get("/auth/banner").then((r) => setB(r.banner)).catch(() => {});
     load();
-    const t = setInterval(load, 5 * 60000);
+    const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, []);
   if (!b) return null;

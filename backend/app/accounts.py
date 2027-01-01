@@ -46,6 +46,8 @@ EVENT_KEEP_DAYS = 90
 CONTACT_KEEP_S = 24 * 3600
 TERMS_VERSION = "2026-12-31"
 
+BANNER_SEEN = "SELECT COUNT(*) FROM users x WHERE x.banner_seen_at >= b.at AND (b.user_id IS NULL OR x.id = b.user_id)"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, created_at REAL NOT NULL,
   last_seen REAL, prefs TEXT, tg_chat_id INTEGER UNIQUE, tg_name TEXT);
@@ -107,6 +109,13 @@ class Accounts:
                              ("banner_seen", "INTEGER NOT NULL DEFAULT 0"), ("terms_version", "TEXT"), ("terms_at", "REAL")):
                 if col not in cols:
                     self._db.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+            if "banner_seen_at" not in cols:
+                self._db.execute("ALTER TABLE users ADD COLUMN banner_seen_at REAL NOT NULL DEFAULT 0")
+                self._db.execute("UPDATE users SET banner_seen_at = COALESCE((SELECT MAX(at) FROM banners WHERE id <= banner_seen), 0)")
+            banner_cols = {r[1] for r in self._db.execute("PRAGMA table_info(banners)")}
+            for col, ddl in (("ended_at", "REAL"), ("ended_by", "TEXT"), ("dismissed", "INTEGER")):
+                if col not in banner_cols:
+                    self._db.execute(f"ALTER TABLE banners ADD COLUMN {col} {ddl}")
             if "text" not in {r[1] for r in self._db.execute("PRAGMA table_info(events)")}:
                 self._db.execute("ALTER TABLE events ADD COLUMN text TEXT")
             if "league_id" not in {r[1] for r in self._db.execute("PRAGMA table_info(tokens)")}:
@@ -155,6 +164,7 @@ class Accounts:
         self._q("DELETE FROM leagues WHERE user_id = ?", user_id)
         self._q("DELETE FROM banners WHERE user_id = ?", user_id)
         self._q("DELETE FROM users WHERE id = ?", user_id)
+        self._end_dismissed_banners()
         return leagues
 
     # --- login and sessions ---
@@ -414,36 +424,49 @@ class Accounts:
 
     # --- admin stats ---
 
-    def add_banners(self, text: str, user_ids: list[int] | None = None) -> list[int]:
-        """Post a site banner to everyone (user_ids None) or to each of the users; the new ids. One post shares one `at`,
-        which is how the admin list groups it and takes it down together."""
-        at = time.time()
+    def add_banners(self, text: str, user_ids: list[int] | None = None, at: float | None = None) -> list[int]:
+        """Post a site banner to everyone (user_ids None) or to each of the users, shown from `at` (now without one); the
+        new ids. One post shares one `at`, which is how the admin list groups it and takes it down together."""
+        at = time.time() if at is None else at
         with self._lock:
             return [self._db.execute("INSERT INTO banners (at, text, user_id) VALUES (?, ?, ?)", (at, text, uid)).lastrowid
                     for uid in (user_ids or [None])]
 
     def banner_for(self, user_id: int) -> dict | None:
-        """The newest banner for this user (to everyone or to them) that they haven't dismissed, else None. Dismissing it
-        also hides older ones: only the latest word counts."""
-        rows = self._q("""SELECT b.id, b.at, b.text FROM banners b, users u WHERE u.id = ? AND b.id > u.banner_seen
-                          AND (b.user_id IS NULL OR b.user_id = u.id) ORDER BY b.id DESC LIMIT 1""", user_id)
+        """The latest banner already showing for this user (to everyone or to them) that they haven't dismissed, else None.
+        Dismissing it also hides the ones shown before it: only the latest word counts."""
+        rows = self._q("""SELECT b.id, b.at, b.text FROM banners b, users u WHERE u.id = ? AND b.at > u.banner_seen_at AND b.at <= ? AND b.ended_at IS NULL
+                          AND (b.user_id IS NULL OR b.user_id = u.id) ORDER BY b.at DESC, b.id DESC LIMIT 1""", user_id, time.time())
         return dict(rows[0]) if rows else None
 
     def dismiss_banner(self, user_id: int, banner_id: int) -> None:
-        """Hide this banner (and every older one) for the user; only a real banner meant for them, so a made-up id can't
-        silence banners that haven't been posted yet."""
-        self._q("""UPDATE users SET banner_seen = MAX(banner_seen, ?) WHERE id = ? AND EXISTS
-                   (SELECT 1 FROM banners WHERE id = ? AND (user_id IS NULL OR user_id = ?))""", banner_id, user_id, banner_id, user_id)
+        """Hide this banner (and every one shown before it) for the user; only a banner meant for them that is already
+        showing, so a made-up or scheduled id can't silence banners they haven't seen."""
+        self._q("""UPDATE users SET banner_seen_at = MAX(banner_seen_at, COALESCE((SELECT at FROM banners WHERE id = ?
+                   AND at <= ? AND (user_id IS NULL OR user_id = ?)), 0)) WHERE id = ?""", banner_id, time.time(), user_id, user_id)
+        self._end_dismissed_banners()
 
-    def banners(self, limit: int = 20) -> list[dict]:
-        """The latest banner posts for the admin panel, newest first: text, when, whether it went to everyone, how many
-        users it was addressed to (and the address when just one) and how many have dismissed it."""
-        return [dict(r) for r in self._q("""SELECT MIN(b.id) AS id, b.at, b.text, b.user_id IS NULL AS everyone,
-                                              COUNT(*) AS recipients, MIN(u.email) AS to_email,
-                                              SUM((SELECT COUNT(*) FROM users x WHERE x.banner_seen >= b.id
-                                                   AND (b.user_id IS NULL OR x.id = b.user_id))) AS dismissed
+    def banners(self, ended: bool = False, limit: int = 50) -> list[dict]:
+        """Banner posts for the admin panel, last to show first: the scheduled and showing ones, or with `ended` the history.
+        Each has its text, when it shows, whether it is still scheduled, whether it went to everyone, how many users it was
+        addressed to (and the address when just one), how many dismissed it, and when and why it ended."""
+        seen = "b.dismissed" if ended else f"({BANNER_SEEN})"
+        return [dict(r) for r in self._q(f"""SELECT MIN(b.id) AS id, b.at, b.text, b.at > ? AS scheduled, b.user_id IS NULL AS everyone,
+                                              COUNT(*) AS recipients, MIN(u.email) AS to_email, SUM({seen}) AS dismissed,
+                                              MAX(b.ended_at) AS ended_at, MAX(b.ended_by) AS ended_by
                                             FROM banners b LEFT JOIN users u ON u.id = b.user_id
-                                            GROUP BY b.at, b.text, b.user_id IS NULL ORDER BY id DESC LIMIT ?""", limit)]
+                                            WHERE b.ended_at IS {"NOT" if ended else ""} NULL
+                                            GROUP BY b.at, b.text, b.user_id IS NULL ORDER BY b.at DESC, id DESC LIMIT ?""", time.time(), limit)]
+
+    def _end_banner(self, at: float, text: str, by: str) -> None:
+        self._q(f"UPDATE banners AS b SET ended_at = ?, ended_by = ?, dismissed = ({BANNER_SEEN}) WHERE at = ? AND text = ? AND ended_at IS NULL",
+                time.time(), by, at, text)
+
+    def _end_dismissed_banners(self) -> None:
+        for r in self._q("""SELECT at, text FROM banners b WHERE ended_at IS NULL AND at <= ? GROUP BY at, text
+                            HAVING SUM((SELECT COUNT(*) FROM users x WHERE x.banner_seen_at < b.at
+                                        AND (x.id = b.user_id OR (b.user_id IS NULL AND x.email NOT LIKE '%.invalid')))) = 0""", time.time()):
+            self._end_banner(r["at"], r["text"], "everyone")
 
     def sent_messages(self, user_id: int, limit: int = 50) -> list[dict]:
         """The latest Telegram messages sent to one user, newest first (text is None for ones sent before it was kept)."""
@@ -451,8 +474,10 @@ class Accounts:
                                          user_id, limit)]
 
     def delete_banner(self, banner_id: int) -> None:
-        """Take a banner post down for everyone it went to."""
-        self._q("DELETE FROM banners WHERE (at, text) = (SELECT at, text FROM banners WHERE id = ?)", banner_id)
+        """Take a banner post down for everyone it went to: one that has shown moves to the history, a scheduled one is gone."""
+        for r in self._q("SELECT at, text FROM banners WHERE id = ?", banner_id):
+            self._q("DELETE FROM banners WHERE at = ? AND text = ? AND at > ?", r["at"], r["text"], time.time())
+            self._end_banner(r["at"], r["text"], "admin")
 
     def find_users(self, q: str, telegram_only: bool = False, limit: int = 20) -> list[dict]:
         """Accounts whose email or Telegram name contains `q` (any case), by email; telegram_only keeps the ones a

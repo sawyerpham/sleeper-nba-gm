@@ -7,7 +7,7 @@ import Skeleton from "../core/Skeleton.jsx";
 import { Err, Num } from "../core/motion.jsx";
 import { PageHead, Section, Tabs } from "./parts.jsx";
 
-const VIEWS = [["overview", "Activity"], ["users", "Users"], ["messages", "Messages"], ["deepseek", "DeepSeek"], ["data", "Players"]];
+const VIEWS = [["overview", "Activity"], ["users", "Users"], ["messages", "Messages"], ["deepseek", "AI tools"], ["data", "Players"]];
 
 export default function Admin({ onPoolChanged }) {
   const a = useAdmin(), { st, setSt, error } = a;
@@ -19,7 +19,7 @@ export default function Admin({ onPoolChanged }) {
       <Tabs prefix="admin-view-" label="Admin" value={view} onPick={setView} items={VIEWS.map(([k, l]) => [k, l, k === "users" ? st?.users : undefined])} />
       {view === "deepseek" ? <DeepSeek /> : !st && view !== "data" ? <Skeleton kind={{ users: "adminUsers", messages: "adminMessages" }[view] || "adminActivity"} /> : view === "overview" ? <Activity st={st} />
         : view === "users" ? <Users st={st} a={a} />
-        : view === "messages" ? <div className="sb-old sb-two"><div><SendTelegram total={st.telegram_recipients} /><SiteBannerForm total={st.users} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} /></div><div><SentMessages refresh={st.sent_7d} /><BotSettings /></div></div>
+        : view === "messages" ? <div className="sb-old sb-two"><div><SendTelegram total={st.telegram_recipients} /><SiteBannerForm total={st.users} banners={st.banners} history={st.banner_history} onChange={(lists) => setSt((x) => ({ ...x, ...lists }))} /></div><div><SentMessages refresh={st.sent_7d} /><BotSettings /></div></div>
         : <div className="sb-old"><DataPage onPoolChanged={onPoolChanged} /></div>}
     </div>
   );
@@ -64,12 +64,12 @@ function DeepSeek() {
   return (
     <div className="sb-ai" data-testid="admin-deepseek">
       <Err>{error}</Err>
-      <dl className="sb-stats">
+      <Section title="DeepSeek" note={ds.model || "No model"}><dl className="sb-stats">
         <div className="lead"><dt>Balance left</dt><dd data-testid="ai-balance">{balance?.amounts.length ? balance.amounts.map((b) => <span key={b.currency}>{money(b.total, b.currency)}</span>) : "-"}</dd><dd className={`sb-stat-note ${balance?.available === false ? "sb-bad" : ""}`}>{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</dd></div>
         <div><dt>Requests today</dt><dd><Num>{usage.today.requests}</Num></dd><dd className="sb-stat-note">{usage.today.failed} failed</dd></div>
-        <div><dt>Tokens, 30 days</dt><dd>{tokens(usage.month.cached + usage.month.fresh + usage.month.output)}</dd><dd className="sb-stat-note">{ds.model || "No model"}</dd></div>
+        <div><dt>Tokens, 30 days</dt><dd>{tokens(usage.month.cached + usage.month.fresh + usage.month.output)}</dd><dd className="sb-stat-note">{usage.month.requests != null ? `${usage.month.requests} requests` : ""}</dd></div>
         <div><dt>Est. cost, 30 days</dt><dd>{money(usage.month.cost)}</dd><dd className="sb-stat-note">{money(usage.today.cost)} today</dd></div>
-      </dl>
+      </dl></Section>
       <div className="sb-activity">
         <Section title="Requests, last 14 days" note={sinceText(usage)}>
           <div className="sb-columns" role="img" aria-label={days.map((d) => `${shortDay(d.day)}: ${d.n}`).join(", ")}>

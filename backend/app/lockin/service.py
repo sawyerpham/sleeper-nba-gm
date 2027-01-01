@@ -94,11 +94,22 @@ _fetching: dict[tuple[str, bool], threading.Lock] = {}   # (url, background) -> 
 _failed: dict[str, tuple[float, Exception]] = {}         # url -> its last failed fetch
 DATA_STORE = JsonStore(DEFAULT_DATA_DIR)   # the data dir; tests point it at a temp dir (conftest)
 LEAGUE_URL = f"{SLEEPER}/v1/league/"
+PROJECTIONS_URL = f"{SLEEPER}/projections/nba/"
+INJURY_NEAR_TIP_S, TIP_SOON_S, TIP_LATE_S = 2 * 60, 90 * 60, 10 * 60
 
 
 def _last_good_rel(url: str) -> str:
     """Where the last good answer of a Sleeper league URL is kept on disk."""
     return f"cache/sleeper_last_good/{hashlib.sha1(url.encode()).hexdigest()}.json"
+
+
+def near_tip(now: datetime) -> bool:
+    for day in (today_ct() - timedelta(days=1), today_ct()):
+        hit = _cache.get(ESPN_SCOREBOARD.format(day.strftime("%Y%m%d")))
+        for e in (hit and hit[1] or {}).get("events", []):
+            if -TIP_LATE_S <= (datetime.fromisoformat(e["date"]) - now).total_seconds() <= TIP_SOON_S:
+                return True
+    return False
 
 
 def http_fetch(platform: Any, background: bool = False) -> Fetch:
@@ -110,8 +121,10 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
     Sleeper app still showed them (2026-12-02)."""
     def fetch(url: str, ttl: int) -> Any:
         """Cached GET: reuse a response younger than `ttl` seconds, else fetch it. Callers who want the same URL at once
-        share one request, failed or not. A live URL that fails keeps its answer until that is LIVE_TTL old, then raises."""
+        share one request, failed or not. A live URL that fails keeps its answer until that is LIVE_TTL old (injury tags: INJURY_TTL), then raises."""
         fresh = ttl if ttl != LIVE_TTL else LIMITER.live_ttl() if url.startswith((SLEEPER, SLEEPER_GRAPHQL)) else max(ESPN_LIVE_S, LIMITER.live_ttl())
+        if ttl == INJURY_TTL and url.startswith(PROJECTIONS_URL) and near_tip(datetime.now(timezone.utc)):
+            fresh = INJURY_NEAR_TIP_S
         hit = _cache.get(url)
         if hit and time.monotonic() - hit[0] < fresh:
             return hit[1]
@@ -128,7 +141,7 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
             except requests.RequestException as exc:
                 if not failed or exc is not failed[1]:
                     _failed[url] = (time.monotonic(), exc)
-                if ttl == LIVE_TTL and hit and time.monotonic() - hit[0] < LIVE_TTL:
+                if ttl in (LIVE_TTL, INJURY_TTL) and hit and time.monotonic() - hit[0] < ttl:
                     return hit[1]
                 raise
 
@@ -137,6 +150,8 @@ def http_fetch(platform: Any, background: bool = False) -> Fetch:
         # Sleeper's CDN serves rosters up to 10 min old and matchups up to 6 (s-maxage 300 / 60 + stale-while-revalidate 300,
         # seen 2026-12-07): a unique query string gets the live lineup. _cache keeps it to one call per live_ttl.
         live = f"?_={time.time_ns()}" if url.startswith(LEAGUE_URL) and ttl == LIVE_TTL else ""
+        if ttl == INJURY_TTL and url.startswith(PROJECTIONS_URL) and near_tip(datetime.now(timezone.utc)):
+            live = f"&_={time.time_ns()}"
         with priority(background):
             resp = platform.session.get(url + live, timeout=10)
         data = None if resp.status_code == 404 else (resp.raise_for_status() or resp.json())
@@ -161,16 +176,17 @@ def _lineups(matchups: list[dict] | None) -> list[dict]:
 
 
 def live_version(session, fetch: Fetch) -> str:
-    """A stamp that changes when this week's lineups, rosters or box scores on Sleeper do: an open page asks for it every
+    """A stamp that changes when this week's lineups, rosters, box scores or injury tags on Sleeper do: an open page asks for it every
     live_ttl and reloads the week only when it moved. A string: the number is past what JavaScript holds exactly."""
     lg = session.league
     if not lg.sleeper_league_id:
         raise ValueError("This league isn't linked to Sleeper: import it on the Home tab")
     year, base = lg.roster_season.split("-")[0], f"{LEAGUE_URL}{lg.sleeper_league_id}"
     week = current_week(week_dates(fetch(f"{SLEEPER}/schedule/nba/regular/{year}", DAY_TTL) or []), today_ct(league_tz(lg)))
-    urls = [f"{base}/rosters", f"{base}/matchups/{week}", f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular"]
+    urls = {f"{base}/rosters": LIVE_TTL, f"{base}/matchups/{week}": LIVE_TTL, f"{SLEEPER}/stats/nba/{year}/{week}?season_type=regular": LIVE_TTL,
+            f"{PROJECTIONS_URL}{year}/{week}?season_type=regular": INJURY_TTL}
     with ContextPool(len(urls)) as pool:
-        list(pool.map(lambda u: fetch(u, LIVE_TTL), urls))
+        list(pool.map(lambda u: fetch(u, urls[u]), urls))
     read_picks(fetch, lg.sleeper_league_id, week)
     return str(max(_changed.get(u, 0) for u in [*urls, picks_url(lg.sleeper_league_id, week)]))
 
@@ -1145,7 +1161,7 @@ def _player_out(q, locks: dict) -> dict:
             "lock_at": q.lock_at, "x_final": q.x_final, "lock_check": q.lock_check}
 
 
-INJURY_TTL = 10 * 60   # this week's projections, the injury feed: Sleeper's CDN refreshes them every 10 min (max-age=600)
+INJURY_TTL = 10 * 60   # this week's projections, the injury feed: Sleeper's CDN refreshes them every 10 min (max-age=600), skipped near a tip (near_tip)
 OUT_TAGS = {"Out", "IR", "Sus", "Doubtful"}
 
 

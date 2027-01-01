@@ -346,6 +346,10 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-ip { display: block; font-variant-numeric: tabular-nums; }
 .ap-admin-send { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
 .ap-admin-send textarea { width: 100%; resize: vertical; font: inherit; }
+.ap-banner-history { margin-top: 14px; }
+.ap-banner-history summary { cursor: pointer; }
+.ap-banner-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ap-banner-when input[type="number"] { width: 80px; }
 .ap-admin-send button { align-self: flex-start; }
 @media (max-width: 1199px) {
   .ap-admin-users { display: block; position: relative; overflow-x: auto; }

@@ -75,7 +75,9 @@ def follow_app(entries: list[dict], counts: dict[str, int], days: list[str]) -> 
                 p.slot = slot_of.get(p.sid, "BN")
         learn(today, evening=True)
         for p in sorted((p for p in players if p.action == "LOCK"), key=lambda p: -p.x):
-            p.locked, p.slot = p.x, lock_slots(p, players, counts)[0]["slot"]
+            spots = lock_slots(p, players, counts)
+            if spots:
+                p.locked, p.slot = p.x, spots[0]["slot"]
     total = 0.0
     for p in players:
         if p.slot != "BN":

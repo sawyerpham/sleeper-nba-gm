@@ -171,21 +171,57 @@ export function SendTelegram({ total }) {
   );
 }
 
-/** Post a banner across the top of the site for everyone or chosen users (they see it until they dismiss it), and the
- *  latest banners with how many people dismissed each and a button to take one down. */
-export function SiteBannerForm({ total, banners, onChange }) {
+const NOW = { mode: "now", amount: "1", unit: "weeks", at: "" };
+const UNITS = { minutes: 60e3, hours: 3600e3, days: 24 * 3600e3, weeks: 7 * 24 * 3600e3 };
+const inputTime = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+
+function showTime({ mode, amount, unit, at }) {
+  if (mode === "now") return null;
+  const ms = mode === "in" ? Date.now() + Number(amount) * UNITS[unit] : new Date(at).getTime();
+  return ms > Date.now() && ms < 8.64e15 ? ms : undefined;
+}
+
+function ShowWhen({ value, onChange }) {
+  const set = (patch) => onChange({ ...value, ...patch });
+  return (
+    <div className="ap-banner-when">
+      <label className="inline">Show <select value={value.mode} onChange={(e) => set({ mode: e.target.value, at: value.at || inputTime(Date.now() + UNITS.days) })} data-testid="admin-banner-when">
+        <option value="now">now</option>
+        <option value="in">in</option>
+        <option value="on">on</option>
+      </select></label>
+      {value.mode === "in" && <>
+        <input type="number" min="1" step="1" required aria-label="How long" value={value.amount} onChange={(e) => set({ amount: e.target.value })} data-testid="admin-banner-amount" />
+        <select aria-label="Unit" value={value.unit} onChange={(e) => set({ unit: e.target.value })} data-testid="admin-banner-unit">
+          {Object.keys(UNITS).map((u) => <option key={u} value={u}>{u}</option>)}
+        </select>
+      </>}
+      {value.mode === "on" && <input type="datetime-local" required aria-label="Date and time" min={inputTime(Date.now())} value={value.at} onChange={(e) => set({ at: e.target.value })} data-testid="admin-banner-at" />}
+    </div>
+  );
+}
+
+const BannerTo = ({ b }) => <span className="small muted ap-ip">To {b.everyone ? "everyone" : b.recipients > 1 ? `${b.recipients} people` : b.to_email}</span>;
+
+/** Post a banner across the top of the site for everyone or chosen users, now or at a set time (they see it until they dismiss it), and the
+ *  latest banners with how many people dismissed each a button to take one down, and the
+ *  history of ended ones (taken down, or dismissed by everyone). */
+export function SiteBannerForm({ total, banners, history, onChange }) {
   const [to, setTo] = useState(null);
   const [text, setText] = useState("");
+  const [timing, setTiming] = useState(NOW);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const post = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (!window.confirm(`Show this banner to ${chosen(total, to)}?`)) return;
+    const at = showTime(timing);
+    if (at === undefined) { setMsg("Pick a time that hasn't passed."); return; }
+    if (!window.confirm(`Show this banner to ${chosen(total, to)}${at ? ` from ${when(at / 1000)}` : ""}?`)) return;
     setBusy(true); setMsg("");
     try {
-      const r = await api.post("/admin/banner", { text, user_ids: to && to.map((u) => u.id) });
-      onChange(r.banners); setText(""); setMsg("Posted.");
+      const r = await api.post("/admin/banner", { text, user_ids: to && to.map((u) => u.id), show_at: at && new Date(at).toISOString() });
+      onChange({ banners: r.banners, banner_history: r.banner_history }); setText(""); setTiming(NOW); setMsg(at ? `Scheduled for ${when(at / 1000)}.` : "Posted.");
     } catch (err) {
       setMsg(err.message);
       shake(form.querySelector("[type=submit]"));
@@ -193,21 +229,32 @@ export function SiteBannerForm({ total, banners, onChange }) {
       setBusy(false);
     }
   };
-  const remove = (b) => api.del(`/admin/banner/${b.id}`).then((r) => onChange(r.banners)).catch((e) => setMsg(e.message));
+  const remove = (b) => api.del(`/admin/banner/${b.id}`).then((r) => onChange({ banners: r.banners, banner_history: r.banner_history })).catch((e) => setMsg(e.message));
   return (
     <section className="panel" data-testid="admin-banner">
       <Title>Site banner</Title>
       <form className="ap-admin-send" onSubmit={post}>
         <Recipients total={total} value={to} onChange={setTo} testid="admin-banner-to" />
         <textarea rows={2} maxLength={500} placeholder="Message" aria-label="Banner message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-banner-text" />
-        <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-banner-go"><Swap>{busy ? "Posting…" : "Post banner"}</Swap></button>
+        <ShowWhen value={timing} onChange={setTiming} />
+        <button type="submit" className="primary" disabled={busy || !text.trim() || to?.length === 0} data-testid="admin-banner-go"><Swap>{busy ? "Posting…" : timing.mode === "now" ? "Post banner" : "Schedule banner"}</Swap></button>
       </form>
       {msg && <p className="small" role="status">{msg}</p>}
       {banners?.length > 0 && (
         <ul className="ap-admin-banners">{banners.map((b) => (
-          <li key={b.id}><span>{b.text} <span className="small muted ap-ip">To {b.everyone ? "everyone" : b.recipients > 1 ? `${b.recipients} people` : b.to_email}</span><span className="small muted ap-ip">Posted {when(b.at)}, dismissed by {b.dismissed}</span></span>
-            <button className="small" onClick={() => remove(b)} data-testid={`admin-banner-del-${b.id}`}>Take down</button></li>
+          <li key={b.id}><span>{b.text} <BannerTo b={b} /><span className="small muted ap-ip">{b.scheduled ? `Shows ${when(b.at)}` : `Shown ${when(b.at)}, dismissed by ${b.dismissed}`}</span></span>
+            <button className="small" onClick={() => remove(b)} data-testid={`admin-banner-del-${b.id}`}>{b.scheduled ? "Cancel" : "Take down"}</button></li>
         ))}</ul>
+      )}
+      {history?.length > 0 && (
+        <details className="ap-banner-history" data-testid="admin-banner-history">
+          <summary>Banner history ({history.length})</summary>
+          <ul className="ap-admin-banners">{history.map((b) => (
+            <li key={b.id}><span>{b.text} <BannerTo b={b} />
+              <span className="small muted ap-ip">Shown {when(b.at)} to {when(b.ended_at)}</span>
+              <span className="small muted ap-ip">{b.ended_by === "everyone" ? "Everyone dismissed it" : `Taken down by an admin, dismissed by ${b.dismissed}`}</span></span></li>
+          ))}</ul>
+        </details>
       )}
     </section>
   );
@@ -364,11 +411,11 @@ export const sinceText = (usage) => (usage.since ? `Counted since ${when(usage.s
 
 function DeepSeekPanel() {
   const { ds, error } = useDeepSeek();
-  if (!ds) return <section className="panel ap-admin-ai"><Title>DeepSeek</Title>{error ? <p className="small error">{error}</p> : <Skeleton kind="adminAi" />}</section>;
+  if (!ds) return <section className="panel ap-admin-ai"><Title>AI tools</Title>{error ? <p className="small error">{error}</p> : <Skeleton kind="adminAi" />}</section>;
   const { usage, balance } = ds;
   return (
     <section className="panel ap-admin-ai" data-testid="admin-deepseek">
-      <Title>DeepSeek <span className="small muted">{ds.configured ? ds.model : "No key set"}</span></Title>
+      <Title>AI tools <span className="small muted">DeepSeek, {ds.configured ? ds.model : "no key set"}</span></Title>
       <div className="ap-admin-ai-top">
         <div><Label>Balance left</Label><strong className="ap-num sm" data-testid="ai-balance">{balance?.amounts.length ? balance.amounts.map((a) => <span key={a.currency}>{money(a.total, a.currency)}</span>) : "-"}</strong><span className="ap-foot">{ds.configured ? balanceNote(balance) : "Add DEEPSEEK_API_KEY to turn it on"}</span></div>
         <DayChart title="Requests" days={usage.by_day} foot={sinceText(usage).replace(/^./, (c) => c.toLowerCase())} />
@@ -432,7 +479,7 @@ export default function AdminPage({ onPoolChanged }) {
         <DeepSeekPanel />
         {st && <SentMessages refresh={st.sent_7d} />}
         {st && <SendTelegram total={st.telegram_recipients} />}
-        {st && <SiteBannerForm total={st.users} banners={st.banners} onChange={(banners) => setSt((x) => ({ ...x, banners }))} />}
+        {st && <SiteBannerForm total={st.users} banners={st.banners} history={st.banner_history} onChange={(lists) => setSt((x) => ({ ...x, ...lists }))} />}
         <BotSettings />
         <DataPage onPoolChanged={onPoolChanged} />
       </div>
