@@ -20,7 +20,6 @@ const PATHS = {
   minus: ["M5 12h14"],
   minuscircle: ["circle:12,12,10", "M8 12h8"],
   check: ["M20 6 9 17l-5-5"],
-  ball: ["circle:12,12,10", "M12 2v20", "M2 12h20", "M5 4.6c3 3.2 3 11.6 0 14.8", "M19 4.6c-3 3.2-3 11.6 0 14.8"],
   sidebar: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18"],
   "chevron-left": ["m15 18-6-6 6-6"],
   home: ["m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M9 22V12h6v10"],
@@ -37,7 +36,6 @@ const PATHS = {
 };
 
 const FILLED = {
-  ball: { solid: ["circle:12,12,10"], cut: PATHS.ball.slice(1) },
   calendar: { solid: [PATHS.calendar[2]], cut: ["M2 10h20"], line: PATHS.calendar.slice(0, 2) },
   trophy: {
     solid: [PATHS.trophy[5], "M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22h10c0-1.76-.85-3.25-2.03-3.79-.5-.23-.97-.66-.97-1.21v-2.34z"],

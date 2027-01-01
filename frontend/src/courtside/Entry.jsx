@@ -1,4 +1,4 @@
-import Icon from "../core/Icon.jsx";
+import Logo from "../core/Logo.jsx";
 import { HomeMap, LeagueImport } from "../core/HomePage.jsx";
 import { useSignIn } from "../core/Auth.jsx";
 import { Consent } from "../core/Policies.jsx";
@@ -45,7 +45,7 @@ export function SignIn({ error: initial }) {
   return (
     <main className="sb sb-signin">
       <form onSubmit={submit} data-testid="login">
-        <span className="sb-logo"><Icon name="ball" size={20} /><span>NBA Fantasy</span></span>
+        <span className="sb-logo"><Logo size={24} /><span>NBA Fantasy</span></span>
         <h1>Know which game to lock, before the next one tips</h1>
         {sent ? <p data-testid="login-sent">Check <strong>{email.trim()}</strong> for a sign-in link. It works once and expires in 15 minutes.</p> : (
           <>

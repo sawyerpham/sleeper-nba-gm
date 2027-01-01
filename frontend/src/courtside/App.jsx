@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api, getKeep } from "../api.js";
 import ErrorBoundary from "../core/ErrorBoundary.jsx";
 import Icon from "../core/Icon.jsx";
+import Logo from "../core/Logo.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import { SkipLink } from "../core/Policies.jsx";
 import { SEASON_VIEWS, useAppState } from "../core/Shell.jsx";
@@ -71,7 +72,7 @@ function LeagueSwitch({ app }) {
 function Bar({ app, side }) {
   return (
     <header className="sb-bar">
-      <button type="button" className="sb-logo" onClick={() => app.setTab("home")} aria-label="NBA Fantasy, home" aria-current={app.tab === "home" || undefined} data-testid="home"><Icon name="ball" size={20} /><span>NBA Fantasy</span></button>
+      <button type="button" className="sb-logo" onClick={() => app.setTab("home")} aria-label="NBA Fantasy, home" aria-current={app.tab === "home" || undefined} data-testid="home"><Logo size={24} /><span>NBA Fantasy</span></button>
       <LeagueSwitch app={app} />
       <nav className="sb-nav" aria-label="Pages">
         {side.map(([id, icon, label]) => (

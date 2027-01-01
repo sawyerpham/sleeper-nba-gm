@@ -1,7 +1,7 @@
 import { loadUiPrefs } from "./uiPrefs.js";
 import { createContext, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import Icon from "./Icon.jsx";
+import Logo from "./Logo.jsx";
 import { Consent } from "./Policies.jsx";
 import { Err, Swap } from "./motion.jsx";
 
@@ -73,7 +73,7 @@ export function Login({ error: initial }) {
   return (
     <main className="ap-login">
       <form className="panel ap-login-card" onSubmit={submit} data-testid="login">
-        <span className="ap-brand-icon"><Icon name="ball" /></span>
+        <span className="ap-brand-icon"><Logo /></span>
         <h1>NBA Fantasy</h1>
         {sent ? (
           <p data-testid="login-sent">Check <strong>{email.trim()}</strong> for a sign-in link. It works once and expires in 15 minutes.</p>

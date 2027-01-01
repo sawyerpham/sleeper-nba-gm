@@ -13,6 +13,16 @@ theme that no longer exists gets Scorebook.
 In both themes `primary` is ink, for main buttons and what is selected, and `you`, the color picked in Settings, means what is
 yours: your name, your card in the draft room, and the win chance ring while your own matchup is open.
 
+## Logo
+
+The logo is a hoop sketched in pen: an ink net under a rim in the `you` color. It is the same drawing everywhere:
+
+- In the app (both themes, sign-in and the legal pages): `frontend/src/core/Logo.jsx`. Its rim follows the color picked in Settings.
+- Browser tab: `frontend/public/favicon.svg`, with slightly thicker lines. It follows the system's light or dark mode.
+- iPhone home screen and link preview: `apple-touch-icon.png` and `preview.png` in `frontend/public/`.
+
+The last three are pictures and always use Scorebook's ink blue.
+
 ## Scorebook
 
 Scorebook (`frontend/src/scorebook/`) looks like the page a scorer keeps courtside, in light and dark. Rules replace boxes: a

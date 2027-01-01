@@ -13,6 +13,7 @@ import DraftPage from "../draft/DraftPage.jsx";
 import PlayersView from "../lockin/PlayersView.jsx";
 import Headshot from "../core/Headshot.jsx";
 import Icon from "../core/Icon.jsx";
+import Logo from "../core/Logo.jsx";
 import { mascot } from "../core/PlayerSearch.jsx";
 import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
@@ -135,7 +136,7 @@ function Frame({ app, side, children }) {
       <SkipLink />
       <aside className="ap-side">
         <div className="ap-brand">
-          <button className="ap-brand-icon" onClick={() => app.setTab("home")} aria-label="Home" title="Home" data-testid="home" aria-current={app.tab === "home" || undefined}><Icon name="ball" filled={app.tab === "home"} /></button>
+          <button className="ap-brand-icon" onClick={() => app.setTab("home")} aria-label="Home" title="Home" data-testid="home" aria-current={app.tab === "home" || undefined}><Logo /></button>
           <LeagueSwitch app={app} mini={mini} />
         </div>
         <nav className="ap-nav" aria-label="Pages">{side.map(([id, icon, label]) => item(id, icon, label, app.tab === id, () => app.setTab(id)))}</nav>

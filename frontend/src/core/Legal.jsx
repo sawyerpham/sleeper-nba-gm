@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import Icon from "./Icon.jsx";
+import Logo from "./Logo.jsx";
 import { CONTACT, OWNER, SOURCE, TERMS_DATE } from "./site.js";
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
@@ -96,7 +96,7 @@ export default function Legal({ page: [title, Body] }) {
   return (
     <div className="legal">
       <header>
-        <a href="/"><Icon name="ball" /> NBA Fantasy</a>
+        <a href="/"><Logo /> NBA Fantasy</a>
         <nav aria-label="Policies"><a href="/privacy" aria-current={Body === Privacy ? "page" : undefined}>Privacy</a><a href="/terms" aria-current={Body === Terms ? "page" : undefined}>Terms</a></nav>
       </header>
       <main data-testid="legal">
