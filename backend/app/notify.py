@@ -37,6 +37,7 @@ from .core.api.deps import get_state
 
 log = logging.getLogger(__name__)
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+NBA_TZ = ZoneInfo("America/New_York")
 POLL_S = 60
 QUIET_S = 15 * 60
 HOT_BEFORE_S = 2 * 3600
@@ -390,6 +391,49 @@ def return_estimate(row: dict, today) -> date | None:
     return row["back"] if row.get("fantasy") != "GTD" and (row["back"] - today).days > 2 else None
 
 
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+DAY_WORD = re.compile(rf"\b({'|'.join(WEEKDAYS)}|tonight|today|tomorrow)\b", re.I)
+
+
+def days_named(text: str, written: date) -> list[date]:
+    ahead = {"tonight": 0, "today": 0, "tomorrow": 1}
+    return [written + timedelta(days=ahead[w] if w in ahead else (WEEKDAYS.index(w) - written.weekday()) % 7)
+            for w in (m.lower() for m in DAY_WORD.findall(text))]
+
+
+def about_past_game(text: str, written: str, games: list[dict], today: date) -> bool:
+    if not written:
+        return False
+    at = _t(written)
+    named = days_named(text, at.astimezone(NBA_TZ).date())
+    if not named:
+        return False
+    started = [g for g in games if g.get("state", "pre") != "pre" and g.get("tip")]
+    if not started:
+        return max(named) < today
+    last = max(started, key=lambda g: g["tip"])
+    return at < _t(last["tip"]) and max(named) <= date.fromisoformat(last["date"])
+
+
+def current_notes(players: dict, mine: list[str], espn: dict, today: date) -> dict[str, dict]:
+    out = dict(espn)
+    for sid in mine:
+        p = players.get(sid) or {}
+        key = normalize_name(p.get("name", ""))
+        row = espn.get(key)
+        if row and about_past_game(row["comment"], row.get("reported", ""), p.get("games") or [], today):
+            out[key] = {**row, "comment": ""}
+    return out
+
+
+def next_game(player: dict, today: date) -> str:
+    g = next((g for g in player.get("games") or [] if g.get("state", "pre") == "pre" and g["date"] >= today.isoformat()), None)
+    if not g:
+        return ""
+    label = ai.game_label(g, today.isoformat())
+    return "Next game: " + (label.replace(f"{today:%A}", "today", 1) if g["date"] == today.isoformat() else label)
+
+
 def injury_phrase(row: dict, today) -> str:
     """An ESPN injury row as the injury, ESPN's rough return date when it has a real one, and ESPN's own note (which says
     what is actually known: "re-evaluated in four weeks", "questionable for Monday"). Never "out N days": ESPN's date is
@@ -521,17 +565,19 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
         date = today.get("date") or view["today"]
         by_sid = {q["sid"]: q for q in plan.get("players", [])}
         mine, day0 = list(by_sid), datetime.fromisoformat(view["today"]).date()
-        phrase = injury_phrases(view["players"], mine, espn, day0)
+        notes = current_notes(view["players"], mine, espn, day0)
+        phrase = injury_phrases(view["players"], mine, notes, day0)
         alone = no_swap(plan)
         # An OUT line without a backup has no swap to call: the "is now Out" push already says it, once.
         watch = with_injury([w for w in today.get("watch", []) if w["kind"] != "out" or w.get("backup_sid")], phrase)
         status_all = status_lines(tags.setdefault(lid, {}), view["players"], mine, phrase)
         status = [x for x in quiet_status(status_all, watch) if x["change"] != "dtd" or x["sid"] not in alone]
         has_injury = {x["sid"] for x in status_all} | {w["sid"] for w in watch if w["kind"] in ("out", "gtd")}
-        news_all = injury_news(tags.setdefault(f"{lid}|injury", {}), view["players"], mine, espn, day0)
+        news_all = injury_news(tags.setdefault(f"{lid}|injury", {}), view["players"], mine, notes, day0)
         news = [n for n in news_all if n["sid"] not in has_injury]
         fresh = {x["sid"] for x in status_all if x["change"] != "cleared"} | {n["sid"] for n in news_all}
-        take = ai.latest_takeaways(state.store, mine, now - timedelta(hours=24))
+        take = ai.latest_takeaways(state.store, mine, now - timedelta(hours=24),
+                                   lambda sid, text, at: about_past_game(text, at, view["players"][sid].get("games") or [], day0))
         lines = [{**w, "note": NL.join(x for x in (w.get("note"), take[w["sid"]]) if x)} if w["kind"] in ("out", "gtd", "status", "injury")
                  and w["sid"] in take and (w["sid"] not in alone or w.get("change") == "cleared") else w for w in watch + status + news]
         mv = move_lines(today.get("moves", []), prefs["moves_lead"]) if prefs["moves"] else []
@@ -539,6 +585,8 @@ def watch_once(state, sent: set[str], tags: dict | None = None, last: dict | Non
             text = body(w, ZoneInfo(view["tz"]))
             if w["sid"] in fresh and w["kind"] in ("out", "status", "injury") and w.get("change") != "cleared" and season_ending(espn.get(normalize_name(w["name"])), day0):
                 text = NL.join((text, sorry(w["name"])))
+            elif w["kind"] == "status":
+                text = NL.join(x for x in (text, next_game(view["players"].get(w["sid"]) or {}, day0)) if x)
             if send(text, chat, accounts):
                 sent.add(key)
                 log.info("sent %s", key)

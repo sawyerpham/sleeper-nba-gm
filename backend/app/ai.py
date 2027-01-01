@@ -245,11 +245,11 @@ def takeaways(store, sids, since: datetime | None = None) -> dict[str, str]:
     return {k: f["takeaway"] for k, f in facts(store).items() if f["sid"] in sids and f.get("takeaway") and (f.get("published") or "") >= after}
 
 
-def latest_takeaways(store, sids, since: datetime) -> dict[str, str]:
-    """sid -> the takeaway of his newest story published after `since` (for the Telegram injury alerts)."""
+def latest_takeaways(store, sids, since: datetime, outdated=lambda sid, text, published: False) -> dict[str, str]:
+    """sid -> the takeaway of his newest story published after `since` that isn't `outdated` (for the Telegram injury alerts)."""
     sids, out = set(sids), {}
     for f in sorted(facts(store).values(), key=lambda f: f.get("published") or ""):
-        if f["sid"] in sids and f.get("takeaway") and (f.get("published") or "") >= since.isoformat():
+        if f["sid"] in sids and f.get("takeaway") and (f.get("published") or "") >= since.isoformat() and not outdated(f["sid"], f["takeaway"], f["published"]):
             out[f["sid"]] = f["takeaway"]
     return out
 

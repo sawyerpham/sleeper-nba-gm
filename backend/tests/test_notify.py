@@ -322,6 +322,65 @@ def test_an_injured_starter_gets_one_message_with_the_injury_and_days(monkeypatc
     assert len(msgs) == 1
 
 
+def test_notes_about_a_game_already_played_are_left_out():
+    from datetime import date
+
+    from app.notify import about_past_game, current_notes, next_game, normalize_name
+
+    today = date(2027, 1, 1)
+    games = [{"date": "2026-12-31", "opp": "NOP", "home": False, "tip": "2027-01-01T01:00Z", "state": "post"},
+             {"date": "2027-01-02", "opp": "CHI", "home": True, "tip": "2027-01-03T01:00Z", "state": "pre"}]
+    past = lambda text, at, g=games: about_past_game(text, at, g, today)
+    assert past("Kessler (illness) is listed as out for Thursday's game versus New Orleans.", "2026-12-31T23:10Z")
+    assert past("Ruled out Thursday with illness; do not start him.", "2026-12-31T23:12:00+00:00")
+    assert past("Won't play tonight.", "2026-12-31T23:10Z")
+    assert not past("Listed as out for Saturday's game.", "2026-12-31T23:10Z")
+    assert not past("Left Thursday's game with a facial injury.", "2027-01-01T02:10Z")
+    assert not past("Torn MCL, re-evaluated in six weeks.", "2026-12-20T23:10Z")
+    assert not past("Out for Thursday's game.", "")
+    assert about_past_game("Out for Thursday's game.", "2026-12-31T23:10Z", [], today)
+    players = {"1": {"name": "Walker Kessler", "games": games}}
+    key = normalize_name("Walker Kessler")
+    espn = {key: {**_row("2027-01-02", "Illness", "Out for Thursday's game."), "reported": "2026-12-31T23:10Z"}}
+    assert current_notes(players, ["1"], espn, today)[key]["comment"] == "" and espn[key]["comment"]
+    assert next_game(players["1"], today) == "Next game: Saturday vs the Bulls"
+    assert next_game(players["1"], date(2027, 1, 2)) == "Next game: today vs the Bulls"
+    assert next_game({"games": games[:1]}, today) == ""
+
+
+def test_kessler_upgraded_on_friday_gets_no_thursday_note(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import ai, notify
+    from app.core.api import deps
+    from app.lockin import service
+
+    tag = {"v": "Out"}
+    games = [{"date": "2026-12-31", "opp": "NOP", "home": False, "tip": "2027-01-01T01:00Z", "state": "post"},
+             {"date": "2027-01-02", "opp": "CHI", "home": True, "tip": "2027-01-03T01:00Z", "state": "pre"}]
+    view = lambda *a, **k: {"today": "2027-01-01", "tz": "UTC", "week": 11, "players": {
+        "1": {"name": "Walker Kessler", "injury_tag": tag["v"], "injury_note": f"{tag['v']}: Illness", "games": games}}}
+    row = {notify.normalize_name("Walker Kessler"): {**_row("2027-01-02", "Illness", "Kessler is out for Thursday's game."), "reported": "2026-12-31T23:10Z"}}
+    fact = {"sid": "1", "takeaway": "Ruled out Thursday with illness; do not start him.", "published": "2026-12-31T23:12:00+00:00"}
+    monkeypatch.setattr(ai, "facts", lambda store: {"a": fact})
+    monkeypatch.setattr(ai, "adjust", lambda v, store: v)
+    real = ai.latest_takeaways
+    monkeypatch.setattr(ai, "latest_takeaways", lambda store, sids, since, outdated: real(store, sids, since.replace(year=2026, month=12, day=30), outdated))
+    monkeypatch.setattr(deps, "_session", lambda *a: SimpleNamespace(league=SimpleNamespace(sleeper_league_id="L1")))
+    monkeypatch.setattr(service, "week_view", view)
+    monkeypatch.setattr(service, "team_plan", lambda *a, **k: {"players": [{"sid": "1"}], "today": {"date": "2027-01-01", "watch": [], "moves": []}})
+    monkeypatch.setattr(service, "http_fetch", lambda *a, **k: None)
+    monkeypatch.setattr(service, "espn_injuries", lambda f: row)
+    msgs = []
+    monkeypatch.setattr(notify, "send", lambda text, chat, accounts=None: msgs.append(text) or True)
+    state = SimpleNamespace(store=None, platform=None, leagues=SimpleNamespace(list_ids=lambda: ["lg"]), accounts=linked_owner())
+    sent, tags = set(), {}
+    notify.watch_once(state, sent, tags)
+    tag["v"] = "DTD"
+    notify.watch_once(state, sent, tags)
+    assert msgs == ["Walker Kessler is now DTD: Illness\nNext game: Saturday vs the Bulls"]
+
+
 def test_season_ending_is_a_return_after_the_regular_season_or_espn_saying_so():
     from datetime import date
 
