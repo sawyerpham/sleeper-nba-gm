@@ -325,11 +325,11 @@ def admin_set_telegram(body: BotTokenIn, request: Request) -> dict:
 
 @admin_router.get("/deepseek")
 def admin_deepseek(request: Request) -> dict:
-    from . import ai
+    from . import ai, ai_forecast
 
     configured = ai.configured()
     return {"configured": configured, "model": ai.model_name() if configured else None, "balance": ai.balance() if configured else None,
-            "usage": get_state(request).accounts.ai_usage()}
+            "usage": get_state(request).accounts.ai_usage(), "forecasts": ai_forecast.report(get_state(request).store)}
 
 
 class RoleIn(BaseModel):

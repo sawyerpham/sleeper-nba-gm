@@ -37,6 +37,22 @@ from nba_fantasy_shared.storage.json_store import JsonStore
 from ..config import DEFAULT_DATA_DIR
 from ..history import log_averages
 from .lineups import forget_marks, lock_state, mark_key, read_lineups, read_marks
+from .outlook import (
+    ACTIVE_DAYS,
+    MIN_GAMES,
+    Logs,
+    TeamGames,
+    average,
+    before,
+    forecast,
+    game_logs,
+    games_by_team,
+    locked_forecast,
+    losing_bids,
+    teammates_now,
+    teammates_then,
+    winning_bids,
+)
 
 CT = ZoneInfo("America/Chicago")
 ET = ZoneInfo("America/New_York")   # the NBA's game dates are Eastern
@@ -1482,7 +1498,7 @@ def _last_season_draft(fetch: Fetch, prev_lid: str | None, sid: str) -> list[dic
              "when": draft_picks(fetch, draft_id)[0].get("start_time"), "season": prev.get("season")}]
 
 
-def season_moves(session, fetch: Fetch, view: dict) -> list[dict]:
+def season_transactions(session, fetch: Fetch, view: dict) -> list[dict]:
     lid = session.league.sleeper_league_id
     moves = []
     for w in range(1, view["week"] + 1):
@@ -1492,7 +1508,15 @@ def season_moves(session, fetch: Fetch, view: dict) -> list[dict]:
             continue
         over = (_week_ended_days(fetch, session.league.roster_season.split("-")[0], w) or 0) >= 1
         moves += fetch_final(fetch, url, DAY_TTL, lambda ts: over and not any(t.get("status") == "pending" for t in ts)) or []
-    return sorted((t for t in moves if t.get("status") == "complete"), key=lambda t: t.get("status_updated") or 0)
+    return sorted(moves, key=lambda t: t.get("status_updated") or 0)
+
+
+def completed(transactions: list[dict]) -> list[dict]:
+    return [t for t in transactions if t.get("status") == "complete"]
+
+
+def season_moves(session, fetch: Fetch, view: dict) -> list[dict]:
+    return completed(season_transactions(session, fetch, view))
 
 
 def acquisitions(session, fetch: Fetch, view: dict, sid: str) -> list[dict]:
@@ -1674,6 +1698,7 @@ def season_player(session, fetch: Fetch, player_id: int, week: int | None = None
 FAAB_TOTAL = 100
 WAIVER_TYPES = {0: "rolling", 1: "reverse standings", 2: "FAAB"}
 WAIVER_SHOW = 25
+STASHES_SHOWN = 10
 SLEEPER_RESEARCH = "https://api.sleeper.com/players/nba/research/regular/{year}/{week}"
 
 
@@ -1773,9 +1798,6 @@ def nba_team_stats(rows: list[dict], schedule: list[dict], done: set[str], scori
     return out
 
 
-TOP_FREE_GP = 2   # games in the week before a free agent's average counts for Top free agents
-
-
 def best_by_position(ranked: list[tuple[str, list[str]]]) -> list[tuple[str, str]]:
     """(position, id) for PG, SG, SF, PF and C from (id, eligibility) pairs ranked best first: each position takes the
     best player who can play it and isn't already shown at an earlier one."""
@@ -1786,23 +1808,6 @@ def best_by_position(ranked: list[tuple[str, list[str]]]) -> list[tuple[str, str
             used.add(sid)
             out.append((pos, sid))
     return out
-
-
-def top_free_agents(session, fetch: Fetch, view: dict, week: int) -> list[dict]:
-    """The best healthy free agent at each position by FP per game in `week` (view: the current week, for who is free)."""
-    year = session.league.roster_season.split("-")[0]
-    done = {g.get("game_id") for g in season_schedule(fetch, year) if g.get("status") == "complete"}
-    rostered = {sid for t in view["teams"] for sid in t["players"]}
-    tags = view.get("injury_tags", {})
-    free = {r.sleeper_id: (pid, r) for pid, r in session.players.items()
-            if r.sleeper_id and r.sleeper_id not in rostered and r.team_abbr and r.sleeper_id not in RETIRED
-            and r.sleeper_status != "RET" and tags.get(r.sleeper_id) not in ("Out", "IR")}
-    rows = week_stats(fetch, year, week, week == view["week"])
-    avg = {sid: a for sid, a in season_averages(rows, set(free), done, session.league.scoring).items() if a["gp"] >= TOP_FREE_GP}
-    elig = {sid: list(getattr(session.overrides.get(free[sid][0]), "eligibility", [])) for sid in avg}
-    return [{"slot": pos, "player_id": free[sid][0], "sleeper_id": sid, "name": free[sid][1].full_name, "team": free[sid][1].team_abbr,
-             "pos": elig[sid], "injury_tag": tags.get(sid), "fp": avg[sid]["fp"]}
-            for pos, sid in best_by_position([(sid, elig[sid]) for sid in sorted(avg, key=lambda s: -avg[s]["fp"])])]
 
 
 def per_game(games: list[tuple[float, float]]) -> dict | None:
@@ -1827,22 +1832,16 @@ def form(rows: list[dict], done: set, scoring, today: date) -> dict[str, dict]:
     return {sid: {**per_game(new), "was": per_game(old)} for sid, (new, old) in games.items() if new}
 
 
-def on_the_rise(now: dict[str, dict], free: set[str], mine: list[str]) -> dict:
-    """The Waivers tab's top panel from `form`: up to 5 free agents whose minutes and points both grew (2+ games in the last
-    week, 3+ before it), best lately first, and your two lowest scorers of that week to compare them with."""
-    up = [(sid, f) for sid, f in now.items() if sid in free and f["gp"] >= 2 and f["was"] and f["was"]["gp"] >= 3
+def on_the_rise(now: dict[str, dict], free: set[str], expected: dict[str, float]) -> list[tuple[str, dict]]:
+    up = [(sid, f) for sid, f in now.items() if sid in free and sid in expected and f["gp"] >= 2 and f["was"] and f["was"]["gp"] >= 3
           and f["min"] - f["was"]["min"] >= RISE_MIN and f["fp"] > f["was"]["fp"]]
-    low = sorted(((sid, now[sid]) for sid in mine if sid in now and now[sid]["gp"] >= 2), key=lambda x: x[1]["fp"])[:2]
-    return {"rising": sorted(up, key=lambda x: -x[1]["fp"])[:5], "weakest": low}
+    return sorted(up, key=lambda x: -expected[x[0]])[:5]
 
 
-def free_to_watch(top: list[dict], rising: list[tuple[str, dict]], now: dict[str, dict], who) -> list[dict]:
-    """The Waivers tab's Free agents to watch: the best at each position last week (top_free_agents), then the others on
-    the rise, as one list; a player in both appears once. `now` is `form`, `who` makes a player's card."""
-    out = {p["sleeper_id"]: {**who(p["sleeper_id"], now.get(p["sleeper_id"]) or {}), "best": p["slot"], "week_fp": p["fp"], "rising": False}
-           for p in top}
+def free_to_watch(best: list[tuple[str, str]], rising: list[tuple[str, dict]], now: dict[str, dict], who) -> list[dict]:
+    out = {sid: {**who(sid, now.get(sid) or {}), "best": pos, "rising": False} for pos, sid in best}
     for sid, f in rising:
-        out.setdefault(sid, {**who(sid, f), "best": None, "week_fp": None})["rising"] = True
+        out.setdefault(sid, {**who(sid, f), "best": None})["rising"] = True
     return list(out.values())
 
 
@@ -1850,96 +1849,123 @@ PICKUP_KINDS = ("waiver", "free_agent")
 PICKUP_BEFORE_DAYS = 21
 
 
-def pickups(moves: list[dict], rows: list[dict], done: set, scoring, teams: list[dict], who: Callable[[str], dict | None]) -> list[dict]:
-    made = [(sid, rid, t) for t in reversed(moves) if t.get("type") in PICKUP_KINDS for sid, rid in (t.get("adds") or {}).items()]
-    added = {sid for sid, _, _ in made}
-    score = scorer(scoring)
-    games: dict[str, list[tuple[str, float, float]]] = {}
-    for e in rows:
-        sid, st = str(e.get("player_id")), e.get("stats") or {}
-        if sid in added and st.get("sp") and e.get("game_id") in done:
-            games.setdefault(sid, []).append((e["date"], st["sp"] / 60, score(st)))
+def pickups(transactions: list[dict], logs: Logs, played: TeamGames, last_season: dict[str, float], teams: list[dict],
+            who: Callable[[str], dict | None]) -> list[dict]:
     team = {t["roster_id"]: {k: t.get(k) for k in ("roster_id", "name", "user", "avatar", "is_user")} for t in teams}
     out = []
-    for sid, rid, t in made:
-        player = who(sid)
-        if player is None or rid not in team:
+    for t in reversed(completed(transactions)):
+        if t.get("type") not in PICKUP_KINDS:
             continue
         day = datetime.fromtimestamp(t["status_updated"] / 1000, ET).date()
         start, picked = (day - timedelta(days=PICKUP_BEFORE_DAYS)).isoformat(), day.isoformat()
-        before = per_game([(m, f) for d, m, f in games.get(sid, []) if start <= d < picked])
-        after = per_game([(m, f) for d, m, f in games.get(sid, []) if d >= picked])
-        dropped = [who(s) for s, r in (t.get("drops") or {}).items() if r == rid]
-        out.append({**player, "id": f"{t['transaction_id']}-{sid}", "manager": team[rid], "when": t["status_updated"],
-                    "claimed": t["type"] == "waiver", "bid": (t.get("settings") or {}).get("waiver_bid") if t["type"] == "waiver" else None,
-                    "dropped": [p["name"] for p in dropped if p], "before": before, "after": after,
-                    "change": round(after["fp"] - before["fp"], 1) if before and after else None})
+        for sid, rid in (t.get("adds") or {}).items():
+            player = who(sid)
+            if player is None or rid not in team:
+                continue
+            games = logs.get(sid, [])
+            past = average([g for g in games if start <= g.day < picked])
+            after = average([g for g in games if g.day >= picked])
+            expected = forecast(before(games, picked), last_season.get(sid))
+            dropped = [who(s) for s, r in (t.get("drops") or {}).items() if r == rid]
+            mates = [{**m, "name": p["name"]} for m in teammates_then(sid, logs, played, picked) if (p := who(m["sleeper_id"]))]
+            out.append({**player, "id": f"{t['transaction_id']}-{sid}", "manager": team[rid], "when": t["status_updated"],
+                        "claimed": t["type"] == "waiver", "bid": (t.get("settings") or {}).get("waiver_bid") if t["type"] == "waiver" else None,
+                        "lost_bids": losing_bids(t, sid, transactions), "dropped": [p["name"] for p in dropped if p],
+                        "before": past, "after": after, "forecast": round(expected, 1) if expected is not None else None,
+                        "change": round(after["fp"] - past["fp"], 1) if past and after else None, "teammates": mates})
     return out
 
 
 def waivers(session, fetch: Fetch, view: dict) -> dict:
-    """The best free agents in this league by how many Sleeper leagues roster them (Sleeper's research data, the
-    "% rostered" its app shows; undocumented, on api.sleeper.com), with % started,
-    his season averages and the games he plays once a claim lands (the next waiver run: this week after it and next); and
-    the free agents to watch (free_to_watch)."""
     waiver = view.get("waiver")
     if waiver is None:
         return {"error": "Couldn't receive Sleeper waiver and FAAB data.", "claims": []}
-    tz = ZoneInfo(view.get("tz") or "America/Chicago")
     lg = session.league
-    wtz = ZoneInfo(lg.waiver_timezone) if lg.waiver_timezone else tz
+    wtz = ZoneInfo(lg.waiver_timezone or view.get("tz") or "America/Chicago")
     now_w = datetime.fromisoformat(view["now"]).astimezone(wtz) if view.get("now") else datetime.now(wtz)
     run = next_waiver_run(now_w, lg.waiver_days, lg.waiver_hour)
-    lands = run.astimezone(ET).date().isoformat()   # a game date
-    year, week = session.league.roster_season.split("-")[0], view["week"]
-    schedule = season_schedule(fetch, year)
-    after: dict[tuple[str, int], int] = {}
-    for g in schedule:
-        if g["date"] >= lands and int(g["week"]) in (week, week + 1):
-            for side in ("home", "away"):
-                key = (g[side]["team"], int(g["week"]))
-                after[key] = after.get(key, 0) + 1
-    me = next(t for t in view["teams"] if t["is_user"])
-    rostered = {sid for t in view["teams"] for sid in t["players"]}
+    lands = run.astimezone(ET).date().isoformat()
+    year, week, today = lg.roster_season.split("-")[0], view["week"], view["today"]
     try:
         research = fetch(SLEEPER_RESEARCH.format(year=year, week=week), WEEK_TTL) or {}
     except Exception:
         return {"error": "Couldn't reach Sleeper's ownership data.", "claims": []}
-    free = sorted(((pid, research[r.sleeper_id]) for pid, r in session.players.items()
-                   if r.sleeper_id in research and r.sleeper_id not in rostered and r.team_abbr
-                   and r.sleeper_id not in RETIRED and r.sleeper_status != "RET"),
-                  key=lambda x: -(x[1].get("owned") or 0))[:WAIVER_SHOW]
-    rows = {r.player_id: r for r in session.rank([], [pid for pid, _ in free])}
-    stat_rows = [e for w in range(1, week + 1)
-                 for e in week_stats(fetch, year, w, w == week)]
+
+    schedule = season_schedule(fetch, year)
     done = {g.get("game_id") for g in schedule if g.get("status") == "complete"}
+    playing: dict[str, set[str]] = {}
+    ahead: dict[tuple[str, int], list[str]] = {}
+    for g in sorted(schedule, key=lambda g: g["date"]):
+        for side in ("home", "away"):
+            playing.setdefault(g[side]["team"], set()).add(g["date"])
+            if g["date"] >= lands:
+                ahead.setdefault((g[side]["team"], int(g["week"])), []).append(g["date"])
+
+    stat_rows = [e for w in range(1, week + 1) for e in week_stats(fetch, year, w, w == week)]
+    logs, played = game_logs(stat_rows, done, scorer(lg.scoring)), games_by_team(schedule, done)
     by_sid = {r.sleeper_id: (pid, r) for pid, r in session.players.items() if r.sleeper_id}
+    last_season = {sid: v.avg_fpts for sid, (pid, _) in by_sid.items() if (v := session.valuations.get(pid)) and v.games_played}
     tags = view.get("injury_tags", {})
-    pickable = {sid for sid, (_, r) in by_sid.items() if sid not in rostered and r.team_abbr and tags.get(sid) not in ("Out", "IR")}
-    now = form(stat_rows, done, lg.scoring, date.fromisoformat(view["today"]))
-    rise = on_the_rise(now, pickable,
-                       [sid for sid in me["players"] if sid not in (me.get("reserve") or [])])
-    who = lambda sid, f: {"player_id": by_sid[sid][0], "sleeper_id": sid, "name": by_sid[sid][1].full_name, "team": by_sid[sid][1].team_abbr,
-                          "pos": getattr(session.overrides.get(by_sid[sid][0]), "eligibility", []), "injury_tag": tags.get(sid), **f}
-    avg = season_averages(stat_rows, {rows[pid].sleeper_id for pid, _ in free if pid in rows}, done, session.league.scoring)
-    out = []
-    for pid, res in free:
-        r = rows.get(pid)
-        if r:
-            out.append({"player_id": pid, "sleeper_id": r.sleeper_id, "name": r.full_name, "team": r.team_abbr,
-                        "pos": r.eligibility, "owned": res.get("owned"), "started": res.get("started"),
-                        "injury": r.injury_status,
-                        "injury_tag": view.get("injury_tags", {}).get(r.sleeper_id), "season": avg.get(r.sleeper_id),
-                        "games_left": after.get((r.team_abbr, week), 0), "games_next": after.get((r.team_abbr, week + 1), 0)})
+    out_now = {sid for sid, tag in tags.items() if tag in OUT_TAGS}
+    elig = lambda sid: list(getattr(session.overrides.get(by_sid[sid][0]), "eligibility", None) or [])
+    me = next(t for t in view["teams"] if t["is_user"])
+    rostered = {sid for t in view["teams"] for sid in t["players"]}
+    free = {sid for sid, (_, r) in by_sid.items() if sid not in rostered and r.team_abbr and sid not in RETIRED and r.sleeper_status != "RET"}
+    mine = [sid for sid in me["players"] if sid in by_sid and sid not in (me.get("reserve") or [])]
+    expected = {sid: fp for sid in free | set(mine) if (fp := forecast(logs.get(sid, []), last_season.get(sid))) is not None}
+    since = (date.fromisoformat(today) - timedelta(days=ACTIVE_DAYS)).isoformat()
+    active = {sid for sid in free if sid not in out_now and len(logs.get(sid, [])) >= MIN_GAMES and logs[sid][-1].day >= since}
+    ranked = sorted(active, key=lambda sid: -expected[sid])
+
+    from ..notify import return_estimate, season_ending
+    from .weekplan import VET_AGE, swing_of
+    hurt = espn_injuries(fetch)
+
+    def comeback(sid: str) -> dict:
+        row, day = hurt.get(normalize_name(by_sid[sid][1].full_name)), date.fromisoformat(today)
+        over = season_ending(row, day)
+        back = return_estimate(row, day) if row and not over else None
+        return {"back": back.isoformat() if back else None, "season_over": over}
+
+    def who(sid: str, extra: dict) -> dict:
+        pid, r = by_sid[sid]
+        return {"player_id": pid, "sleeper_id": sid, "name": r.full_name, "team": r.team_abbr, "pos": elig(sid), "injury_tag": tags.get(sid), **extra}
+
+    def outlook(sid: str) -> dict:
+        pid, r = by_sid[sid]
+        fp, value, tag = expected.get(sid), session.valuations.get(pid), tags.get(sid)
+        days = ahead.get((r.team_abbr, week + 1), [])
+        injury = SLEEPER_INJURY.get(tag, "day_to_day") if tag else "healthy"
+        locked = locked_forecast(fp, days, playing.get(r.team_abbr, set()), swing_of(value.per_game_fpts if value else []), injury,
+                                 bool(r.bio.age and r.bio.age >= VET_AGE)) if fp is not None and days else None
+        return {"forecast": round(fp, 1) if fp is not None else None, "locked_next": round(locked, 1) if locked is not None else None}
+
+    def teammates(sid: str) -> list[dict]:
+        team = by_sid[sid][1].team_abbr
+        there = lambda mate: mate in by_sid and by_sid[mate][1].team_abbr == team
+        return [{**m, "name": by_sid[m["sleeper_id"]][1].full_name, **(comeback(m["sleeper_id"]) if m["state"] == "out" else {})}
+                for m in teammates_now(sid, team, logs, played, out_now, today, there)]
+
+    weakest = [who(sid, outlook(sid)) for sid in sorted((s for s in mine if s in expected), key=lambda s: expected[s])[:2]]
+    bar = weakest[0]["forecast"] if weakest else None
+    owned = sorted((sid for sid in free if sid in research), key=lambda sid: -(research[sid].get("owned") or 0))[:STASHES_SHOWN]
+    chosen = list(dict.fromkeys(ranked[:WAIVER_SHOW] + owned))
+    avg = season_averages(stat_rows, set(chosen), done, lg.scoring)
+    claims = []
+    for sid in sorted(chosen, key=lambda sid: (sid in out_now, -expected.get(sid, 0.0))):
+        res, look, team = research.get(sid) or {}, outlook(sid), by_sid[sid][1].team_abbr
+        claims.append(who(sid, {**look, "gain": round(look["forecast"] - bar, 1) if bar is not None and look["forecast"] is not None else None,
+                                "owned": res.get("owned"), "started": res.get("started"), "season": avg.get(sid), "teammates": teammates(sid),
+                                "games_left": len(ahead.get((team, week), [])), "games_next": len(ahead.get((team, week + 1), []))}))
+
+    now = form(stat_rows, done, lg.scoring, date.fromisoformat(today))
     budget = view.get("faab_budget", FAAB_TOTAL)
-    over = view.get("dates") and view["today"] > view["dates"][-1]
-    last = week if over else week - 1   # the newest finished week
     faab = waiver["type"] == "FAAB"
-    return {"faab_left": budget - (me.get("faab_used") or 0), "claims": out, "budget": budget if faab else None,
-            "type": waiver["type"], "next_run": run.isoformat(),
+    transactions = season_transactions(session, fetch, view)
+    return {"faab_left": budget - (me.get("faab_used") or 0), "claims": claims, "budget": budget if faab else None,
+            "type": waiver["type"], "next_run": run.isoformat(), "bids": winning_bids(transactions) if faab else None,
             "runs": [next_waiver_run(now_w, [d], lg.waiver_hour).isoformat() for d in lg.waiver_days],
-            "pickups": pickups(season_moves(session, fetch, view), stat_rows, done, lg.scoring, view["teams"],
-                               lambda sid: who(sid, {}) if sid in by_sid else None),
-            "weakest": [who(sid, f) for sid, f in rise["weakest"] if sid in by_sid],
-            "watch": free_to_watch(top_free_agents(session, fetch, view, last) if last else [],
-                                   [(sid, f) for sid, f in rise["rising"] if sid in by_sid], now, who)}
+            "pickups": pickups(transactions, logs, played, last_season, view["teams"], lambda sid: who(sid, {}) if sid in by_sid else None),
+            "weakest": weakest,
+            "watch": free_to_watch(best_by_position([(sid, elig(sid)) for sid in ranked]), on_the_rise(now, active, expected), now,
+                                   lambda sid, f: who(sid, {**f, **outlook(sid), "teammates": teammates(sid)}))}

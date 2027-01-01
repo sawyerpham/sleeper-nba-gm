@@ -144,6 +144,62 @@ name the wrong winner in 11 of these 60 matchups. Scored this way, every team's 
 within 0.5 FP over the ten weeks. Earlier versions of this table used the public points. The replay takes each week's final
 rosters and Sleeper's saved projections, with no injury tags, so it knows a little more than anyone did on Monday.
 
+### Waiver forecast
+
+Each Monday of weeks 4-9, every free agent's next 14 days were forecast from what was known that morning. The settings were
+picked on weeks 4-6 and tested on weeks 7-9. Numbers are the average miss in FP a game.
+
+| Forecast from | weeks 4-6 (fit) | weeks 7-9 (new) | this league's 31 pickups |
+|---|---:|---:|---:|
+| last 7 days    | 1.79 | 1.83 | 1.73 |
+| last 21 days   | 1.41 | 1.44 | 1.86 |
+| season average | 1.39 | 1.36 | 1.69 |
+| **shipped: season rate × recent minutes, with last season** | **1.35** | **1.33** | **1.24** |
+
+The ten highest forecasts each Monday went on to average 6.87 FP a game, against 5.79 for the ten best of the last 7 days
+(all six weeks). Players on the rise scored 1.45 FP a game less than in their hot week. Of this league's 31 pickups, 21 scored
+less afterwards than in the 21 days before.
+
+Teammates' absences are shown but don't change the forecast. Assuming a hurt teammate stays out made it worse, and even
+knowing his return date in advance helped by about 1%. Only 8 pairs of a pickup and a returning teammate have games on both sides, too
+few to fit.
+
+Limits: one league, half a season, and injury tags aren't kept, so absences are read from box scores. Against the season average
+the gain on new weeks is small (1.33 vs 1.36). Reproduce from `backend` with `python -m app.lockin.backtest_waivers <league_id>`.
+
+### Blind test of injury and trade news
+
+Could teammate injuries and trades improve the forecast? Weights were tuned on 2025-26 (50,183 player days) and tested on
+2026-27 (15,053 player days, Nov 4 to Dec 17), using only games, NBA injury reports (the evening before) and NBA trades dated
+before each day. Scrambling everything after the date left the inputs unchanged. Average miss over the next 14 days, FP a game:
+
+| This season | player days | shipped | with news weights | weights refit as the season went on |
+|---|---:|---:|---:|---:|
+| random picks                     | 3,000 | **1.392** | 1.403 | 1.400 |
+| star teammate newly out          | 490   | 1.236 | 1.227 | **1.225** |
+| same-position teammate newly out | 2,813 | **1.433** | 1.441 | 1.441 |
+| teammate returning               | 4,755 | **1.350** | 1.377 | 1.371 |
+| his team made a trade            | 402   | **1.292** | 1.440 | 1.428 |
+| traded himself (11 players)      | 68    | **1.365** | 1.431 | 1.404 |
+
+The news weights were not shipped. The star row's gain is within chance (95% range -0.057 to +0.066). A simpler version with
+only "teammate out" and "teammate returning" changed nothing (1.364 both ways). The effect is real but small: 35 minutes of
+newly missing teammates were worth about 0.4 FP a game over the next week. Retuning the forecast's own two settings on all of
+2025-26 gained 0.006 FP, so they stay. News articles weren't tested: no dated archive was found.
+
+**Open prediction, made 2027-01-01:** Anthony Davis, traded from Washington to Golden State on 2026-12-31 and out at the time,
+will average **14.0 FP a game** for Golden State this season, likely 12 to 16. He averaged 14.0 in 27 games for Washington.
+The range is the usual spread for players forecast at 11 or more, not one fit to trades: only two such players were traded in 2025-26.
+
+### AI forecast test
+
+`ai_forecast.py` tests whether DeepSeek can improve the waiver forecast by reading news. Once a week, within a day of a waiver
+run, it gets each listed free agent's forecast, recent games, team injuries and numbered news, and may change the forecast by up
+to 3 FP (at most 40%). A change that doesn't cite one of the news items is dropped. Both versions are saved before the games and
+graded after 14 days (2 or more games). Later requests include how its last changes turned out. Waivers keeps showing the plain
+forecast. Admin > AI tools shows the score, and gives no verdict until 100 changed forecasts are graded. The news sent is saved
+too, so a new prompt can be tried on it, though only on news from after the model's training.
+
 ### Against the managers' own choices
 
 `backtest_managers.py` replays each team's week day by day with the app's lineup and lock calls, then compares the score with

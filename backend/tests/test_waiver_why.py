@@ -6,8 +6,7 @@ from nba_fantasy_shared.storage.json_store import JsonStore
 
 
 def test_free_to_watch_lists_a_player_once_with_both_reasons():
-    top = [{"sleeper_id": "a", "slot": "PG", "fp": 20.0}, {"sleeper_id": "b", "slot": "C", "fp": 15.0}]
-    got = free_to_watch(top, [("b", {"fp": 14}), ("c", {"fp": 9})], {"a": {"fp": 18}}, lambda sid, f: {"sleeper_id": sid, **f})
+    got = free_to_watch([("PG", "a"), ("C", "b")], [("b", {"fp": 14}), ("c", {"fp": 9})], {"a": {"fp": 18}}, lambda sid, f: {"sleeper_id": sid, **f})
     assert [(p["sleeper_id"], p["best"], p["rising"]) for p in got] == [("a", "PG", False), ("b", "C", True), ("c", None, True)]
 
 

@@ -220,21 +220,22 @@ offense and smaller on defense, except turnovers, which reverse. An NBA record i
 
 \section{Waivers}
 \begin{align}
-\text{drop} &= \arg\min_{\text{non-IR}} \text{value}\\
-\text{upgrade} &= \text{value}_{\text{free agent}} - \text{value}_{\text{drop}}\qquad(\text{shown only if}>0,\ \text{max }12)\\
-\widetilde{\mathrm{FPG}} &= \frac{n\cdot \mathrm{FPG}_{\text{own}} + 10\cdot 0.925\cdot\mathrm{proj}}{n+10}\quad(\text{own FP/G over }n\text{ games, pulled to the projection})\\
-\text{demand} &= \clamp\!\Big(\frac{\widetilde{\mathrm{FPG}}_{\text{fa}}/\widetilde{\mathrm{FPG}}_{\text{drop}}-1.25}{0.5},\,0,\,1\Big)\qquad(1\text{ if the drop's FP/G}\le 0)\\
-\text{pace} &= \frac{\text{FAAB left}}{\text{weeks left}},\qquad \text{FAAB left}=\texttt{waiver\_budget}-\texttt{waiver\_budget\_used}\\
-\text{bid} &= \min\!\Big(\text{FAAB left},\ \max\!\big(\text{min bid},\ \min(\mathrm{round}(0.25\cdot\text{FAAB left}),\ \mathrm{round}(\text{pace}\cdot\tfrac{\text{upgrade}}{2}\cdot\text{demand}))\big)\Big)
+w_i &= 0.5^{\,i/8}\qquad(i=\text{games since, }0=\text{his latest})\\
+\widehat{\mathrm{min}} &= \frac{\sum w_i\,\mathrm{min}_i}{\sum w_i},\qquad \mathrm{FPG}_{\text{now}} = \frac{\sum \mathrm{FP}_i}{\sum \mathrm{min}_i}\cdot\widehat{\mathrm{min}}\\
+\text{forecast} &= \frac{n\cdot\mathrm{FPG}_{\text{now}} + 2\cdot\mathrm{FPG}_{\text{last season}}}{n+2}\qquad(n\text{ games this season; no last season: }\mathrm{FPG}_{\text{now}})\\
+\text{gain} &= \text{forecast} - \min_{\text{your non-IR}}\text{forecast}
 \end{align}
-``value'' is the draft value of Part~II. The bid is a guide, not a price. A free agent whose latest notes say he is out for
-the season is skipped. Games after he lands: his team's games this week and next on or after the next waiver run.
-\sleeper{\api{settings.waiver_budget}, \api{waiver_budget_used}, \api{waiver_bid_min}, \api{waiver_type}
-(0 rolling, 1 reverse standings, 2 FAAB), \api{daily_waivers}, \api{reserve}, rosters (to find free agents), news text.}
+The FP under next week's games is the wait value of those games with the forecast as each game's mean. Best available is the
+25 highest forecasts among free agents with 4 or more games who played in the last 10 days, plus the 10 most rostered; players who
+are out go last. Teammates shown averaged 24 or more minutes over 4 or more games and are out now, or are back after missing 3 straight.
+They don't change the forecast (docs/engine.md, Waiver forecast).
+\sleeper{\api{stats/nba/{year}/{week}}, the schedule, injury tags, \api{settings.waiver_budget}, \api{waiver_budget_used},
+\api{waiver_type} (0 rolling, 1 reverse standings, 2 FAAB), rosters (to find free agents). Return dates are ESPN's.}
 
 Recent pickups lists every completed waiver claim and free-agent add, newest first. ``At waiver'' is the player's FP and minutes
 per game over the 21 days before the pickup; ``after waiver'' is every finished game from the pickup's Eastern date on, even if he was
-later dropped or traded. Change is after minus at, blank when either has no games.
+later dropped or traded. Change is after minus at, blank when either has no games. Forecast uses only games before the pickup.
+The next bid is the highest failed claim on him by another team in the same run, when it was no higher than the winning one.
 \sleeper{\api{transactions} (\api{type}, \api{status}, \api{adds}, \api{drops}, \api{settings.waiver_bid}, \api{status_updated}), \api{stats/nba/{year}/{week}}.}
 
 \section{News flags}

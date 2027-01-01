@@ -672,6 +672,9 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 @media (max-width: 600px) { .wv-table.rising td:first-child { min-width: 0; } .rising .wv-player { gap: 8px; } .rising .wv-player strong { white-space: normal; } .wv-table.rising :is(td, th) { padding-inline: 4px; } } .wv-weak { margin-top: 10px; }
 .wv-table.wv-pickups tbody td:first-child .wv-player::before { content: none; }
 .wv-pickups td small { display: block; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; }
+.wv-claims td small { display: block; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; }
+.wv-mates { display: block; max-width: 34ch; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.35; white-space: normal; text-align: left; }
+.fw-card .wv-mates { max-width: none; }
 .wv-pickups .team-avatar { --size: var(--pic-sm); }
 .wv-next { font-size: var(--fs-xs); padding: 3px 10px; border-radius: 4px; background: var(--ink-soft); }
 .sidebar-close { position: absolute; top: 10px; right: 10px; z-index: 1; padding: 2px 9px; font-size: var(--fs-base); line-height: 1.4; }
@@ -1217,7 +1220,7 @@ html:root[data-theme][data-theme] .skel img.sk-pic.sk-pic { border-radius: 50%; 
 .fw-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: left; white-space: normal; text-transform: none; letter-spacing: normal; }
 .fw-head { display: flex; align-items: center; gap: 10px; } .fw-who { display: flex; flex-direction: column; min-width: 0; }
 .fw-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.fw-stats { display: flex; gap: 18px; } .fw-stat { display: flex; align-items: baseline; gap: 5px; }
+.fw-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; } .fw-stat { display: flex; align-items: baseline; gap: 5px; }
 .fw-stat small { color: var(--muted); font-size: var(--fs-3xs); font-weight: 700; } .fw-stat strong { font: 800 var(--fs-lg) var(--font-num); }
 .fw-why { font-size: var(--fs-xs); font-weight: 500; line-height: 1.45; }
 
@@ -1308,9 +1311,9 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
 
 /* Stat tables (core/StatTable.jsx) on a screen too narrow for their columns: each row becomes a block of labelled numbers, so
    nothing swipes sideways. A table that sorts keeps its headers on top, as wrapping buttons. */
-@media (min-width: 900px) and (max-width: 1199px) { table.wv-table.stack.wv-claims tbody tr { grid-template-columns: repeat(13, minmax(0, 1fr)); } }
-@media (max-width: 899px) { table.wv-table.stack.wv-claims tbody tr { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
-@media (max-width: 1199px) { html:root table.wv-table.stack.wv-pickups tbody tr { grid-template-columns: 0.6fr 1.2fr 1.2fr 0.7fr; gap: 10px 8px; } html:root[data-theme] table.wv-table.stack.wv-pickups tbody td.num { align-items: flex-start; justify-content: flex-start; } }
+@media (min-width: 900px) and (max-width: 1199px) { table.wv-table.stack.wv-claims tbody tr { grid-template-columns: repeat(15, minmax(0, 1fr)); } }
+@media (max-width: 899px) { table.wv-table.stack.wv-claims tbody tr { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1199px) { html:root table.wv-table.stack.wv-pickups tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; } html:root[data-theme] table.wv-table.stack.wv-pickups tbody td.num { align-items: flex-start; justify-content: flex-start; } }
 @media (min-width: 700px) and (max-width: 819px) { table.wv-table.stack.players-list tbody tr { grid-template-columns: repeat(11, minmax(0, 1fr)); } }
 @media (max-width: 1199px) {
   table.wv-table.stack, table.wv-table.stack tbody { display: block; }

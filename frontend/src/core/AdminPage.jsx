@@ -357,7 +357,7 @@ export function useAdmin() {
   return { st, setSt, error, setRole, setYou, removeLeague };
 }
 
-export const AI_KIND = { news: "Player news", team: "Your team report", around: "Around the NBA", waivers: "Waiver reasons", other: "Other" };
+export const AI_KIND = { news: "Player news", team: "Your team report", around: "Around the NBA", waivers: "Waiver reasons", forecast: "Forecast test", other: "Other" };
 export const SPANS = [["today", "Today"], ["week", "7 days"], ["month", "30 days"], ["all", "All time"]];
 export const money = (n, currency = "USD") => {
   const digits = n > 0 && n < 0.01 ? 4 : 2;
@@ -407,6 +407,30 @@ export function RecentTable({ usage, className }) {
   );
 }
 
+const VERDICT = {
+  better: "The AI forecast is better so far.",
+  worse: "The AI forecast is worse so far.",
+  even: "No clear difference so far.",
+};
+export const forecastNote = (f) => (f.verdict === "waiting" ? `${f.changed} of ${f.needed} changed forecasts graded` : VERDICT[f.verdict]);
+
+export function ForecastTest({ f, className }) {
+  if (!f.made) return <p className="small muted">The first forecasts are made the day before the next waiver run, and graded two weeks later.</p>;
+  return (
+    <>
+      <p className="small">{f.changed ? `Average miss when the AI changed a forecast: ${f.miss_ai.toFixed(2)} FP/G, against ${f.miss_plain.toFixed(2)} without it.` : `${f.made} forecasts made. Each is graded two weeks after it was made.`}</p>
+      {f.recent.length > 0 && (
+        <table className={className} data-testid="ai-forecasts">
+          <thead><tr><th>Player</th><th>Why</th><th className="num">Forecast</th><th className="num">With AI</th><th className="num">Result</th></tr></thead>
+          <tbody>{f.recent.map((r) => (
+            <tr key={`${r.day}-${r.name}`}><td>{r.name}</td><td style={{ whiteSpace: "normal", minWidth: "16rem" }} title={r.source}>{r.reason}</td><td className="num">{r.forecast.toFixed(1)}</td><td className="num">{(r.forecast + r.change).toFixed(1)}</td><td className="num">{r.got == null ? "-" : r.got.toFixed(1)}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
 export const sinceText = (usage) => (usage.since ? `Counted since ${when(usage.since)}` : "No requests counted yet");
 
 function DeepSeekPanel() {
@@ -422,6 +446,8 @@ function DeepSeekPanel() {
       </div>
       <UsageTable usage={usage} className="ap-admin-users" />
       {usage.by_kind.length > 0 && <><Title>By use <span className="small muted">last 30 days</span></Title><KindTable usage={usage} className="ap-admin-users" /></>}
+      <Title>Waiver forecast test <span className="small muted">{forecastNote(ds.forecasts)}</span></Title>
+      <ForecastTest f={ds.forecasts} className="ap-admin-users" />
       {usage.recent.length > 0 && <><Title>Latest requests</Title><RecentTable usage={usage} className="ap-admin-users" /></>}
     </section>
   );

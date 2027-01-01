@@ -44,8 +44,8 @@ manager.
   manager used their lineup.
 - **Players, teams and games:** box scores in your league's scoring, depth charts, game logs back to 1996-97, NBA team
   ranks and schedules.
-- **Waivers:** the best free agents left in your league, who is on the rise, how many games each would still play,
-  and every pickup your league made with how the player did at the waiver and after it.
+- **Waivers:** the best free agents left in your league by forecast, what each would gain you over your weakest player,
+  which injured teammates affect him, and every pickup your league made with how the player did at the waiver and after it.
 - **News:** injuries and notes for your players, your league and free agents, and which NBA teams are missing the most
   starters.
 - **Research:** every player, NBA team and NBA draft since 1966, sortable and filterable.
@@ -108,8 +108,8 @@ seen: **4,406 player games and 42 matchups**.
 | Points per player from following the lock rule | **8.56, against 8.54 promised** (projections refit each week on the three before) |
 
 During games, leaning on the pregame projection instead of tonight's pace **cuts the first-quarter miss by a third**, from
-3.46 to 2.28 fantasy points. That comes from 2,843 earlier player games, the same ones the estimate was tuned on. A hot
-start turns out to say little about the rest of the game.
+3.43 to 2.22 fantasy points, over **5,447 player games it wasn't tuned on**. A hot start turns out to say little about the
+rest of the game.
 
 This is one league and 42 matchups, a small sample, and the replays use Sleeper's final saved projections. Full results, limitations and how to rerun
 them are in [docs/engine.md](docs/engine.md#model-evaluation).

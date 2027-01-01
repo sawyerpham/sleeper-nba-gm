@@ -334,7 +334,7 @@ def set_watch(league_id: str, body: Watch, state: AppState = Depends(get_state))
 
 @router.get("/waivers")
 def waiver_claims(league_id: str, request: Request, state: AppState = Depends(get_state)) -> dict:
-    """Waiver claims: free agents ranked by upgrade over your weakest player, with guide bids and the next waiver run. A
+    """Waiver claims: free agents ranked by forecast FP a game, the gain over your weakest player and the next waiver run. A
     premium account also gets DeepSeek's saved reason under each free agent to watch."""
     from ..ai import why_notes
     session = _session(state, league_id)

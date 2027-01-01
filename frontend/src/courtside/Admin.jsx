@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BotSettings, KIND, KindTable, RecentTable, UsageTable, balanceNote, money, sinceText, tokens, useDeepSeek, SentMessages, SendTelegram, SiteBannerForm, shortDay, useAdmin, when } from "../core/AdminPage.jsx";
+import { BotSettings, ForecastTest, forecastNote, KIND, KindTable, RecentTable, UsageTable, balanceNote, money, sinceText, tokens, useDeepSeek, SentMessages, SendTelegram, SiteBannerForm, shortDay, useAdmin, when } from "../core/AdminPage.jsx";
 import Copy from "../core/Copy.jsx";
 import DataPage from "../core/DataPage.jsx";
 import Icon from "../core/Icon.jsx";
@@ -79,6 +79,7 @@ function DeepSeek() {
         <Section title="By use" note="Last 30 days">{usage.by_kind.length ? <KindTable usage={usage} className="sb-table" /> : <p className="sb-quiet">Nothing yet.</p>}</Section>
       </div>
       <Section title="Usage"><div className="sb-scroll"><UsageTable usage={usage} className="sb-table" /></div></Section>
+      <Section title="Waiver forecast test" note={forecastNote(ds.forecasts)}><div className="sb-scroll"><ForecastTest f={ds.forecasts} className="sb-table" /></div></Section>
       {usage.recent.length > 0 && <Section title="Latest requests"><div className="sb-scroll"><RecentTable usage={usage} className="sb-table" /></div></Section>}
     </div>
   );

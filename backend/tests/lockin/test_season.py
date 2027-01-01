@@ -264,9 +264,9 @@ def test_free_agents_whose_minutes_and_points_grew_are_on_the_rise(fixture_world
                 for d, (m, p) in [("2026-11-24", old)] * 3 + [("2026-12-04", new)] * 2]
     rows = games("up", (18, 8), (30, 20)) + games("owned", (18, 8), (30, 30)) + games("empty", (18, 8), (30, 4)) + games("same", (30, 20), (31, 25))
     rows += [{"player_id": "up", "game_id": "live", "date": "2026-12-07", "stats": {"sp": 60, "pts": 0}}]
-    got = on_the_rise(form(rows, {"g"}, make_session(fixture_world).league.scoring, date(2026, 12, 7)), {"up", "empty", "same"}, ["owned"])
-    assert [(sid, f["was"]["min"], f["min"], f["gp"]) for sid, f in got["rising"]] == [("up", 18, 30, 2)]
-    assert [sid for sid, _ in got["weakest"]] == ["owned"]
+    now = form(rows, {"g"}, make_session(fixture_world).league.scoring, date(2026, 12, 7))
+    got = on_the_rise(now, {"up", "empty", "same"}, {"up": 9.0, "empty": 3.0, "same": 8.0})
+    assert [(sid, f["was"]["min"], f["min"], f["gp"]) for sid, f in got] == [("up", 18, 30, 2)]
 
 
 def test_a_check_in_is_before_the_tip_of_the_player_moving_in():
@@ -928,7 +928,8 @@ def test_sleepers_own_locks_decide_the_score(fixture_world, monkeypatch):
 def test_pickups_split_a_players_games_at_the_day_he_was_added(fixture_world):
     from datetime import datetime
 
-    from app.lockin.service import ET, pickups
+    from app.lockin.outlook import game_logs
+    from app.lockin.service import ET, pickups, scorer
 
     scoring = make_session(fixture_world).league.scoring
     low, high = {"pts": 5, "sp": 600}, {"pts": 20, "sp": 1800}
@@ -940,7 +941,10 @@ def test_pickups_split_a_players_games_at_the_day_he_was_added(fixture_world):
              {"transaction_id": "2", "type": "trade", "adds": {"9": 2}, "drops": {"9": 1}, "status_updated": at(29)},
              {"transaction_id": "3", "type": "waiver", "adds": {"9": 1}, "drops": {"7": 1}, "settings": {"waiver_bid": 6}, "status_updated": at(30)}]
     teams = [{"roster_id": 1, "name": "me", "is_user": True}, {"roster_id": 2, "name": "rival", "is_user": False}]
-    claim, add = pickups(moves, rows, {"old", "b1", "a1", "a2"}, scoring, teams, lambda sid: {"sleeper_id": sid, "name": f"P{sid}"})
+    moves = [{**m, "status": "complete"} for m in moves]
+    logs = game_logs(rows, {"old", "b1", "a1", "a2"}, scorer(scoring))
+    claim, add = pickups(moves, logs, {}, {"9": 10.0}, teams, lambda sid: {"sleeper_id": sid, "name": f"P{sid}"})
+    assert min(claim["before"]["fp"], 10.0) < claim["forecast"] and add["forecast"] is None and claim["lost_bids"] == []
     assert (claim["manager"]["name"], claim["bid"], claim["claimed"], claim["dropped"]) == ("me", 6, True, ["P7"])
     assert (claim["before"]["gp"], claim["before"]["min"], claim["after"]["gp"], claim["after"]["min"]) == (1, 10, 2, 30)
     assert claim["change"] == round(claim["after"]["fp"] - claim["before"]["fp"], 1) > 0

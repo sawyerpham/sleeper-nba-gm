@@ -13,7 +13,7 @@ import { saved } from "../courtside/Research.jsx";
 
 const idle = () => {};
 const LAST_GAME = ["FP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PM", "FT", "PF", "+/-"];
-const CLAIMS = ["FP/G", "PTS", "REB", "AST", "STL", "BLK", "3PM", "3PA", "GP"];
+const CLAIMS = ["Forecast", "Gain", "FP/G", "PTS", "REB", "AST", "STL", "BLK", "3PM", "3PA", "GP"];
 const TEAM_HEADS = ["W-L", "PPG", "Opp PPG", "Diff", "FP/G", "FP allowed", "REB", "AST", "STL", "BLK", "3PM", "3PA", "TO", "Games"];
 const LINEUP = [10, 5, 2];
 
@@ -180,7 +180,7 @@ const Waivers = () => {
         <div className="wr-tile fw-card">
           <span className="fw-head"><span className="mu-hs"><Pic /></span><span className="fw-who"><strong><T w={nameWidth(i)} /></strong><span className="small muted"><T w={2.4} /> <PosTags i={i} /></span></span></span>
           <span className="fw-tags"><span className="fact"><T w={9} /></span></span>
-          <span className="fw-stats">{["MIN", "FP/G"].map((k) => <span key={k} className="fw-stat"><small>{k}</small><T w={5} /></span>)}</span>
+          <span className="fw-stats">{["MIN", "FP/G", "Forecast"].map((k) => <span key={k} className="fw-stat"><small>{k}</small><T w={5} /></span>)}</span>
           {premium && <span className="fw-why"><Lines n={2 + ((i * 3) % 4)} /></span>}
         </div>
       ))}</div>
@@ -190,7 +190,7 @@ const Waivers = () => {
       <div className="wv-head"><Title>Best available</Title><span className="wv-chip"><T w={5} /></span><span className="wv-chip"><T w={11} /></span><span className="wv-next">Next run <strong><T w={6} /></strong></span><span className="wv-faab"><span className="wv-meter" /><T w={4.5} /></span></div>
       <StatTable className="wv-table wv-claims">
         <thead><tr><th>Player</th>{CLAIMS.map((l) => <th key={l} className="num clickable">{l}</th>)}{[["Rostered", "Rost."], ["Started", "Start"], ["Games this week", "This wk"], ["Games next week", "Next wk"]].map(([l, s]) => <th key={l} className="num clickable" data-short={s}>{l}</th>)}</tr></thead>
-        <tbody>{many(12, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td>{cells(9)}{cells(2, "00.0%")}{cells(2, "0")}</tr>)}</tbody>
+        <tbody>{many(12, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td>{cells(11)}{cells(2, "00.0%")}{cells(2, "0")}</tr>)}</tbody>
       </StatTable>
     </div>
     <div className="panel waivers">

@@ -55,7 +55,7 @@ def load(league_id: str, first: int = 1, last: int | None = None) -> dict:
     now = requests.get(f"{SLEEPER}/v1/state/nba", timeout=30).json()["week"]
     weeks = list(range(first, min(now, (last or now) + 1)))
     fetch = http_fetch(state.platform)
-    return {"session": session, "weeks": weeks,
+    return {"session": session, "fetch": fetch, "weeks": weeks,
             "schedule": get(f"wk_schedule_{year}_{now}.json", f"{SLEEPER}/schedule/nba/regular/{year}"),
             "league": get(f"wk_league_{lid}_{now}.json", f"{SLEEPER}/v1/league/{lid}"),
             "proj": {w: get(f"wk_proj_{year}_{w}.json", f"{SLEEPER}/projections/nba/{year}/{w}?season_type=regular") for w in weeks},

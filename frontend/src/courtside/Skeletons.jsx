@@ -172,21 +172,21 @@ const Waivers = () => (
     <div className="sb-run">
       <div className="lead"><span>Claims run in</span><strong><T w={3.4} /></strong><small><T w={16} /></small></div>
       <div><span>FAAB left</span><strong><T>$00</T></strong><i className="sb-meter" /><small><T w={8} /></small></div>
-      <div className="drops"><span>Your lowest, last 7 days</span><ul>{many(2, (i) => <li><button type="button"><T w={nameWidth(i)} /></button><b><T>0.0</T></b></li>)}</ul></div>
+      <div className="drops"><span>Your lowest forecasts, FP/G</span><ul>{many(2, (i) => <li><button type="button"><T w={nameWidth(i)} /></button><b><T>0.0</T></b></li>)}</ul></div>
     </div>
     <div className="sb-watch">
-      <Section title="Best free agent by position" note="FP/G last week">
+      <Section title="Best free agent by position" note="Forecast FP/G">
         <ol className="sb-bypos">{POSITIONS.map((pos, i) => <li key={pos}><PosTag text={pos} /><Person i={i} /><b><T>0.0</T></b><Why i={i + 2} /></li>)}</ol>
       </Section>
       <Section title="On the rise" note="Last 7 days against the 3 weeks before">
-        <table className="sb-table sb-rise"><thead><tr><th>Player</th>{["Minutes", "FP/G", "Change"].map((k) => <th key={k} className="num">{k}</th>)}</tr></thead>
-          <tbody>{many(5, (i) => <tr><td><Person i={i + 2} /><Why i={i} /></td><td className="num"><small><T>00</T></small><T>00</T></td><td className="num"><small><T>0.0</T></small><T>0.0</T></td><td className="num"><T>+0.0</T></td></tr>)}</tbody></table>
+        <table className="sb-table sb-rise"><thead><tr><th>Player</th>{["Minutes", "FP/G", "Forecast"].map((k) => <th key={k} className="num">{k}</th>)}</tr></thead>
+          <tbody>{many(5, (i) => <tr><td><Person i={i + 2} /><Why i={i} /></td><td className="num"><small><T>00</T></small><T>00</T></td><td className="num"><small><T>0.0</T></small><T>0.0</T></td><td className="num strong"><T>0.0</T></td></tr>)}</tbody></table>
       </Section>
     </div>
-    <Section title="Best available" note={<T w={6.5} />}>
+    <Section title="Best available" note={<T w={17} />}>
       <div className="sb-scroll sb-claims"><table className="sb-table">
-        <thead><tr><th>Player</th>{[...WAIVER_STATS.map(([, l]) => l), "Rostered", "Started", "Games left", "Next week"].map((l) => <th key={l} className="num">{l}</th>)}</tr></thead>
-        <tbody>{many(12, (i) => <tr><td><Person i={i} /></td>{cells(1, "0.00", "num strong")}{cells(8)}{cells(2, "00.0%")}{cells(2, "0", "num strong")}</tr>)}</tbody>
+        <thead><tr><th>Player</th>{["Forecast", "Gain", ...WAIVER_STATS.map(([, l]) => l), "Rostered", "Started", "Games left", "Next week"].map((l) => <th key={l} className="num">{l}</th>)}</tr></thead>
+        <tbody>{many(12, (i) => <tr><td><Person i={i} /></td>{cells(1, "0.0", "num strong")}{cells(1, "+0.0")}{cells(1, "0.00")}{cells(8)}{cells(2, "00.0%")}{cells(2, "0", "num strong")}</tr>)}</tbody>
       </table></div>
     </Section>
     <Section title="Recent pickups" note={PICKUPS_NOTE}>

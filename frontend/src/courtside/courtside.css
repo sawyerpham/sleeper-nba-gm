@@ -437,6 +437,9 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-bypos p { grid-column: 2 / -1; max-width: 62ch; margin: 0; padding-left: 46px; color: var(--muted); font-size: 13px; }
   & .sb-table.sb-rise td { padding-block: 12px; vertical-align: top; }
   & .sb-sec:has(.sb-pickups) { margin-top: 48px; }
+  & p.sb-mates { max-width: 62ch; margin: 4px 0 0; padding-left: 46px; color: var(--muted); font-size: 13px; line-height: 1.35; white-space: normal; }
+  & .sb-claims p.sb-mates, & .sb-pickups p.sb-mates { max-width: 34ch; }
+  & .sb-claims td small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
   & .sb-pickups .sb-mgr-text > span { color: var(--muted); font-size: 13px; }
   & .sb-pickups td small { font-weight: 400; }
   & .sb-rise td.num { line-height: 36px; }
@@ -907,7 +910,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
     & .sb-pickups, & .sb-pickups :is(thead, tbody) { display: block; min-width: 0; }
     & .sb-pickups thead tr { display: flex; gap: 16px; overflow-x: auto; border-bottom: var(--rule); scrollbar-width: none; }
     & .sb-table.sb-pickups thead th { flex: none; padding-inline: 0; border: 0; white-space: nowrap; }
-    & .sb-pickups tbody tr { display: grid; grid-template-columns: 0.6fr 1.2fr 1.2fr 0.7fr; gap: 10px 8px; padding: 12px 0; border-bottom: var(--hair); }
+    & .sb-pickups tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; padding: 12px 0; border-bottom: var(--hair); }
     & .sb-pickups tbody tr:last-child { border-bottom: 0; }
     & .sb-table.sb-pickups tbody td { min-width: 0; padding: 0; border: 0; }
     & .sb-pickups tbody td:not(.num) { grid-column: 1 / -1; }

@@ -4,7 +4,7 @@ import GameStatus from "../core/GameStatus.jsx";
 import { GLIDE_END, gliding } from "../core/glide.js";
 import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
-import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, pickupDetail, pickupText, pickupValue, pickupWhen } from "../core/pickups.js";
+import { FORECAST_TIP, LOCKED_TIP, PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, gainTip, pickupDetail, pickupNotes, pickupText, pickupValue, pickupWhen, signedText, teammateNotes } from "../core/pickups.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { usePremium } from "../core/skel.jsx";
 import { createPortal } from "react-dom";
@@ -840,8 +840,8 @@ export function LeagueView({ data, leagueId, openPid, openGame, openMatchup, Sta
   );
 }
 
-/** The best free agent at each position last week and the others whose minutes and points grew, each with a premium
- *  account's reason why. Numbers: the 3 weeks before -> the last 7 days. */
+const Mates = ({ lines }) => lines.map((line) => <span key={line} className="wv-mates">{line}</span>);
+
 function FreeToWatch({ players, weakest, onSelect }) {
   const change = (label, was, now) => now != null && <span className="fw-stat"><small>{label}</small>{was != null && <><span className="muted">{was}</span><span className="muted" aria-label="to">→</span></>}<strong>{now}</strong></span>;
   return (
@@ -854,13 +854,14 @@ function FreeToWatch({ players, weakest, onSelect }) {
             <span className="fw-who"><strong>{p.name}<InjuryTag tag={p.injury_tag} /></strong><span className="small muted"><AbbrTag abbr={p.team} /> <PosList list={p.pos} /></span></span>
           </span>
           <span className="fw-tags">
-            {p.best && <span className="fact">Best <PosTag text={p.best} /> last week: {fp(p.week_fp)}</span>}
+            {p.best && <span className="fact">Best <PosTag text={p.best} /></span>}
             {p.rising && <span className="fact">On the rise</span>}
           </span>
-          <span className="fw-stats">{change("MIN", p.was?.min, p.min)}{change("FP/G", p.was?.fp?.toFixed(1), p.fp?.toFixed(1))}</span>
+          <span className="fw-stats">{change("MIN", p.was?.min, p.min)}{change("FP/G", p.was?.fp?.toFixed(1), p.fp?.toFixed(1))}{change("Forecast", null, p.forecast?.toFixed(1))}</span>
+          <Mates lines={teammateNotes(p)} />
           {p.why && <span className="fw-why">{p.why}</span>}
         </button>))}</div>
-      {weakest?.length > 0 && <div className="small muted wv-weak">Your lowest in the last 7 days: {weakest.map((c) => `${c.name} ${c.fp.toFixed(1)}`).join(", ")}</div>}
+      {weakest?.length > 0 && <div className="small muted wv-weak">Your lowest forecasts: {weakest.map((c) => `${c.name} ${c.forecast.toFixed(1)}`).join(", ")}</div>}
     </div>
   );
 }
@@ -879,7 +880,7 @@ function Pickups({ rows, onSelect }) {
           <tbody>{shown.map((p) => (
             <tr key={p.id} className="clickable" onClick={() => onSelect(p.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={p.sleeper_id} name={p.name} />
-                <div><strong>{p.name}</strong><InjuryTag tag={p.injury_tag} /><div className="small muted"><AbbrTag abbr={p.team} link /> <PosList list={p.pos} /></div></div></div></td>
+                <div><strong>{p.name}</strong><InjuryTag tag={p.injury_tag} /><div className="small muted"><AbbrTag abbr={p.team} link /> <PosList list={p.pos} /></div><Mates lines={pickupNotes(p)} /></div></div></td>
               <td className="players-owner"><span className={`team-name-tag ${p.manager.is_user ? "is-me" : ""}`}><Headshot src={p.manager.avatar} name={p.manager.name} size="team-avatar" /><span className="team-name-lines"><span>{p.manager.name}</span><span className="small muted">{pickupWhen(p)}</span></span></span></td>
               {PICKUP_COLS.map(([k]) => <td key={k} className={`num ${tone(p, k)}`}>{k === "after" ? <strong>{pickupText(p, k)}</strong> : pickupText(p, k)}{pickupDetail(p, k) && <small>{pickupDetail(p, k)}</small>}</td>)}</tr>
           ))}</tbody>
@@ -897,7 +898,7 @@ export function WaiversView({ leagueId, onSelect }) {
   if (w.error) return <div className="panel waivers warn-text" data-testid="waivers-error">{w.error}</div>;
   const faab = w.type === "FAAB";
   const STATS = [["fp", "FP/G"], ["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tpm", "3PM"], ["tpa", "3PA"], ["gp", "GP"]];
-  const val = (c, k) => (["owned", "started", "games_left", "games_next"].includes(k) ? c[k] : c.season?.[k]);
+  const val = (c, k) => (["forecast", "gain", "owned", "started", "games_left", "games_next"].includes(k) ? c[k] : c.season?.[k]);
   const claims = !sort ? w.claims : [...w.claims].sort((a, b) => {
     const x = val(a, sort.k), y = val(b, sort.k);
     return x == null || y == null ? (x == null) - (y == null) : sort.dir * (x - y);
@@ -922,25 +923,30 @@ export function WaiversView({ leagueId, onSelect }) {
             <strong>${w.faab_left}</strong><span className="muted"> / ${w.budget}</span>
           </span>
         )}
+        {w.bids && <span className="wv-chip">Winning bids: half ${w.bids.typical} or less, a quarter ${w.bids.high} or more</span>}
       </div>
       {w.claims.length ? (
         <StatTable className="wv-table wv-claims">
           <thead><tr><th>Player</th>
+            {th("forecast", "Forecast", FORECAST_TIP)}
+            {th("gain", "Gain", gainTip(w.weakest))}
             {STATS.map(([k, l]) => th(k, l))}
             {th("owned", "Rostered", "The share of all Sleeper leagues that have him on a roster.", "Rost.")}
             {th("started", "Started", "The share of all Sleeper leagues that started him this week.", "Start")}
             {th("games_left", "Games this week", `His games this week after a claim lands (${runDay} ${timeOf(w.next_run)}).`, "This wk")}
-            {th("games_next", "Games next week", undefined, "Next wk")}
+            {th("games_next", "Games next week", LOCKED_TIP, "Next wk")}
 </tr></thead>
           <tbody>{claims.map((c) => (
             <tr key={c.player_id} className="clickable" onClick={() => onSelect(c.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={c.sleeper_id} name={c.name} />
-                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><AbbrTag abbr={c.team} link /> <PosList list={c.pos} /></div>
+                <div><strong>{c.name}</strong><InjuryTag tag={c.injury_tag} /><div className="small muted"><AbbrTag abbr={c.team} link /> <PosList list={c.pos} /></div><Mates lines={teammateNotes(c, 1)} />
                 </div></div></td>
+              <td className="num" data-testid="waiver-forecast"><strong>{c.forecast?.toFixed(1) ?? "-"}</strong></td>
+              <td className={`num ${c.gain > 0 ? "good-text" : c.gain < 0 ? "warn-text" : ""}`}>{signedText(c.gain)}</td>
               {STATS.map(([k]) => <td key={k} className="num" data-testid={k === "fp" ? "waiver-stats" : undefined}>{c.season ? (k === "fp" ? c.season.fp.toFixed(2) : k === "gp" ? c.season.gp : c.season[k]?.toFixed(1) ?? "-") : <span className="muted">-</span>}</td>)}
               <td className="num"><strong>{c.owned != null ? `${c.owned.toFixed(1)}%` : "-"}</strong></td>
               <td className="num">{c.started != null ? `${c.started.toFixed(1)}%` : "-"}</td>
-              <td className="num"><strong>{c.games_left}</strong></td><td className="num"><strong>{c.games_next}</strong></td></tr>))}</tbody>
+              <td className="num"><strong>{c.games_left}</strong></td><td className="num"><strong>{c.games_next}</strong>{c.locked_next != null && <small>{c.locked_next.toFixed(1)} FP</small>}</td></tr>))}</tbody>
         </StatTable>
       ) : <div className="muted">No free agents found.</div>}
     </div>
