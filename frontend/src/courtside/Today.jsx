@@ -183,7 +183,7 @@ function Slate({ data, s }) {
       {g.state === "pre" ? <small>{record}</small> : <b><Num>{score ?? "-"}</Num></b>}
     </span>
   );
-  const title = date > data.today ? `NBA games, ${dayDate(date)}` : "NBA games";
+  const title = date ? `NBA games, ${dayDate(date)}` : "NBA games";
   return (
     <Section title={title} className="sb-slate" data-testid="slate"
       tools={mobile && list.length > 0 && <button type="button" className="sb-text-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{open ? "Hide" : `Show ${list.length}`}</button>}>

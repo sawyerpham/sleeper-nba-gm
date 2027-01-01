@@ -467,7 +467,7 @@ function Slate({ data, s }) {
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
   const shut = mobile && !open;
-  const head = <><img className="ap-nba" src={NBA_LOGO} alt="" />NBA games{date > data.today && <span className="small muted"> {dayDate(date)}</span>}</>;
+  const head = <><img className="ap-nba" src={NBA_LOGO} alt="" />NBA games{date && <span className="small muted"> {dayDate(date)}</span>}</>;
   return (
     <section className="panel ap-group" data-testid="slate">
       <Title>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</Title>
