@@ -995,22 +995,23 @@ tr.log-break td { padding: 10px 0 6px; background: none; }
 .teammap { display: block; flex: 1; min-height: 0; width: 100%; overflow: visible; clip-path: inset(-24px 0); }   /* runs into .home's padding above and below, never under the sidebar */
 /* A tall screen has room for the whole continent: zoomed out from the lower 48 to Canada's width, and moved down to center it. */
 @media (max-aspect-ratio: 3/4) { .teammap { clip-path: none; transform: translate(-7%, 14vw) scale(0.9); } }
-.teammap path { fill: none; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: tm-draw 2.4s ease-out forwards; }
+.teammap[role="img"] { animation: tm-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.teammap path { fill: none; stroke-linejoin: round; }
 .tm-state { stroke: var(--map-line); stroke-width: 0.6; opacity: 0.55; } .tm-outline { stroke: var(--map-line); stroke-width: 1.4; }
 .tm-neighbor { stroke: var(--map-line); stroke-width: 0.9; opacity: 0.4; }
 @media (max-aspect-ratio: 3/4) { .tm-state { stroke-width: 1; } .tm-outline { stroke-width: 2; } .tm-neighbor { stroke-width: 1.8; } }   /* small map: keep the lines visible */
-.tm-arc { stroke: var(--map-line); stroke-width: 1.6; animation: tm-fly 2.6s ease-in-out !important; stroke-dasharray: 0.35 1 !important; }
-.tm-pin { opacity: 0; animation: tm-pop 0.5s ease-out var(--d) forwards; }
+.tm-arc { stroke: var(--map-line); stroke-width: 1.6; stroke-dasharray: 0.35 1; animation: tm-fly 2.6s ease-in-out forwards; }
+.tm-pin { animation: tm-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) var(--d) backwards; }
 .tm-dot { fill: var(--map-line); } .tm-lead { stroke: var(--map-line); stroke-width: 0.8; opacity: 0.7; }
 .tm-disc { fill: var(--map-disc); stroke: var(--div); stroke-width: 1.6; } .tm-ring { fill: none; stroke: var(--div); stroke-width: 1; opacity: 0; }
 .tm-pin image { pointer-events: none; } .tm-disc { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--div) 40%, transparent)); }
 .tm-pin.hot .tm-ring { animation: tm-ping 1.4s ease-out; transform-box: fill-box; transform-origin: center; }
-@keyframes tm-draw { to { stroke-dashoffset: 0; } }
+@keyframes tm-in { from { opacity: 0; scale: 0.97; } }
 @keyframes tm-fly { from { stroke-dashoffset: 0.35; opacity: 1; } to { stroke-dashoffset: -1; opacity: 0.2; } }
 @keyframes tm-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 @keyframes tm-ping { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
 .tm-pin { transform-box: fill-box; transform-origin: center; }
-@media (prefers-reduced-motion: reduce) { .teammap *, .teammap { animation: none !important; } .teammap path { stroke-dashoffset: 0; } .tm-pin { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .teammap, .teammap * { animation: none !important; } .tm-arc { display: none; } }
 
 @media (max-width: 1279px) { .mu-sub .nick { display: none; } }
 @media (min-width: 700px) and (max-width: 1199px) { .mu-id { width: 250px; } }

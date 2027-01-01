@@ -1,12 +1,9 @@
-import { Suspense, lazy } from "react";
 import Icon from "../core/Icon.jsx";
-import { LeagueImport } from "../core/HomePage.jsx";
+import { HomeMap, LeagueImport } from "../core/HomePage.jsx";
 import { useSignIn } from "../core/Auth.jsx";
 import { Consent } from "../core/Policies.jsx";
 import { Err, Swap } from "../core/motion.jsx";
 import { ShotClock } from "./parts.jsx";
-
-const TeamMap = lazy(() => import("../core/TeamMap.jsx"));
 
 export function Home({ app }) {
   return (
@@ -17,7 +14,7 @@ export function Home({ app }) {
           <><p>{app.leagueName} is connected.</p><div className="sb-home-go"><button type="button" className="primary" onClick={() => app.goTab("season")}>Open today</button><button type="button" onClick={() => app.goTab("standings")}>See the league</button></div></>
         ) : <><p>Connect your Sleeper league to see your win chance and every score you can still lock.</p><LeagueImport setLeagueId={app.setLeagueId} setTab={app.goTab} /></>}
       </div>
-      <Suspense fallback={<svg className="teammap" />}><TeamMap /></Suspense>
+      <HomeMap />
     </div>
   );
 }

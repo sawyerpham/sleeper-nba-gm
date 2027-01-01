@@ -105,11 +105,13 @@ export function LeagueImport({ setLeagueId, setTab }) {
   );
 }
 
+export const HomeMap = () => <Suspense fallback={<svg className="teammap" viewBox="-15 0 1000 620" aria-hidden="true" />}><TeamMap /></Suspense>;
+
 export default function HomePage({ leagueId, setLeagueId, setTab }) {
   return (
     <div className="home" data-testid="home-page">
       {!leagueId && <LeagueImport setLeagueId={setLeagueId} setTab={setTab} />}
-      <Suspense fallback={<svg className="teammap" />}><TeamMap /></Suspense>
+      <HomeMap />
     </div>
   );
 }
