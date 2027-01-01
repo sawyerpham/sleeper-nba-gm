@@ -10,7 +10,7 @@ import { PosTag } from "../core/Pos.jsx";
 import TeamLink, { teamLogo } from "../core/TeamLink.jsx";
 import useGet from "../core/useGet.js";
 import { useUiPref } from "../core/uiPrefs.js";
-import { bestLineup, bySlot, dayName, decided, flashEl, fp, EstMark, gameFacts, hasMax, lockEdge, lockFp, lockableOf, pct, untilText, useMedia, useMobile } from "../lockin/SeasonPage.jsx";
+import { bestLineup, bySlot, dayDate, dayName, decided, flashEl, fp, EstMark, gameFacts, hasMax, lockEdge, lockFp, lockableOf, pct, untilText, useMedia, useMobile } from "../lockin/SeasonPage.jsx";
 import { callsOf, nextCheckIns, nowOf, slate } from "../lockin/seasonBits.jsx";
 import { watchUrl } from "../lockin/streams.jsx";
 import { canStart, isLocked } from "../lockin/swaps.js";
@@ -183,7 +183,7 @@ function Slate({ data, s }) {
       {g.state === "pre" ? <small>{record}</small> : <b><Num>{score ?? "-"}</Num></b>}
     </span>
   );
-  const title = date > data.today ? `NBA games, ${dayName(date)}` : "NBA games";
+  const title = date > data.today ? `NBA games, ${dayDate(date)}` : "NBA games";
   return (
     <Section title={title} className="sb-slate" data-testid="slate"
       tools={mobile && list.length > 0 && <button type="button" className="sb-text-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{open ? "Hide" : `Show ${list.length}`}</button>}>

@@ -33,6 +33,7 @@ export const untilText = (mins) => {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 };
 export const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" });
+export const dayDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 const md = (d) => d.slice(5).replace("-", "/");
 export const fp = (x) => (x == null ? "" : x.toFixed(2));
 const SPACER = 16;

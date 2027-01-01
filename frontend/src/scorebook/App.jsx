@@ -25,7 +25,7 @@ import { signOut } from "../core/Auth.jsx";
 import { watchUrl } from "../lockin/streams.jsx";
 import useSeason from "../lockin/useSeason.js";
 import { CardNav, CurrentCard, SeasonTools, WeekNav, callsOf, nextCheckIns, nowOf, slate } from "../lockin/seasonBits.jsx";
-import { LeagueView, NewsView, TeamName, useMedia, useMobile, WaiversView, WeekView, dayName, decided, fp, lockEdge, lockFp, lockableOf, pct, untilText } from "../lockin/SeasonPage.jsx";
+import { LeagueView, NewsView, TeamName, useMedia, useMobile, WaiversView, WeekView, dayDate, decided, fp, lockEdge, lockFp, lockableOf, pct, untilText } from "../lockin/SeasonPage.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import { useTimeZone } from "../core/TimeZone.jsx";
 import { setUiPref, useUiPref } from "../core/uiPrefs.js";
@@ -467,7 +467,7 @@ function Slate({ data, s }) {
   const mobile = useMobile();
   const [open, setOpen] = useState(false);
   const shut = mobile && !open;
-  const head = <><img className="ap-nba" src={NBA_LOGO} alt="" />NBA games{date > data.today && <span className="small muted"> {dayName(date)}</span>}</>;
+  const head = <><img className="ap-nba" src={NBA_LOGO} alt="" />NBA games{date > data.today && <span className="small muted"> {dayDate(date)}</span>}</>;
   return (
     <section className="panel ap-group" data-testid="slate">
       <Title>{mobile ? <button type="button" className="ap-fold" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="slate-fold">{head}<Icon name="chevron-down" className={`ap-call-more ${open ? "open" : ""}`} /></button> : head}</Title>
