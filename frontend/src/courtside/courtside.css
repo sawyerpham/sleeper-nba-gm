@@ -168,9 +168,11 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-ticker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
   & .sb-ticker > div { padding-top: 4px; border-top: 2px solid var(--border); }
   & .sb-ticker > div.on { border-top-color: var(--you); }
-  & .sb-ticker button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 2px 0; border: 0; border-radius: 4px; background: none; font-size: 13px; font-weight: 400; text-align: left; color: var(--muted); }
+  & .sb-ticker button { display: flex; align-items: center; gap: 6px; width: calc(100% + 16px); min-height: 28px; margin-inline: -8px; padding: 2px 8px; border: 0; border-radius: 6px; background: none; font-size: 13px; font-weight: 400; text-align: left; color: var(--muted); }
   & .sb-ticker button > span:not(.pic) { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-  & .sb-ticker button:hover, & .sb-ticker .on button { color: var(--text); }
+  & .sb-ticker button:hover, & .sb-ticker button[aria-pressed="true"] { color: var(--text); }
+  & .sb-ticker button[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 16%, transparent); font-weight: 600; }
+  & .sb-ticker button[aria-pressed="true"] :is(b, small) { color: var(--text); font-weight: 600; }
   & .sb-ticker .pic { width: 20px; height: 20px; }
   & .sb-ticker b { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
   & .sb-ticker small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
