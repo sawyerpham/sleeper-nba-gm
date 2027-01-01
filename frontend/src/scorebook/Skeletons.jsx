@@ -197,7 +197,7 @@ const Waivers = () => {
       <div className="wv-head"><Title>Recent pickups</Title><span className="small muted">{PICKUPS_NOTE}</span></div>
       <StatTable className="wv-table wv-pickups">
         <thead><tr><th className="clickable">Player</th><th className="clickable">Manager</th>{PICKUP_COLS.map(([k, l]) => <th key={k} className="num clickable">{l}</th>)}</tr></thead>
-        <tbody>{many(PICKUPS_SHOWN, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td><td className="players-owner"><FantasyTeam i={i + 2} /><div className="small muted"><T w={11} /></div></td>{cells(PICKUP_COLS.length)}</tr>)}</tbody>
+        <tbody>{many(PICKUPS_SHOWN, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td><td className="players-owner"><FantasyTeam i={i + 2} /></td>{PICKUP_COLS.map(([k]) => <td key={k} className="num"><T>00.0</T>{(k === "at" || k === "after") && <small><T w={6} /></small>}</td>)}</tr>)}</tbody>
       </StatTable>
     </div>
   </>

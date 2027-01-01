@@ -414,6 +414,9 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-bypos li > b { font-size: 18px; font-variant-numeric: tabular-nums; }
   & .sb-bypos p { grid-column: 2 / -1; max-width: 62ch; margin: 0; padding-left: 46px; color: var(--muted); font-size: 13px; }
   & .sb-table.sb-rise td { padding-block: 12px; vertical-align: top; }
+  & .sb-sec:has(.sb-pickups) { margin-top: 48px; }
+  & .sb-pickups .sb-mgr-text > span { color: var(--muted); font-size: 13px; }
+  & .sb-pickups td small { font-weight: 400; }
   & .sb-rise td.num { line-height: 36px; }
   & .sb-rise td > p { margin: 6px 0 0; padding-left: 46px; }
   & .sb-rise td.num small { display: inline; margin-right: 12px; }
@@ -880,6 +883,15 @@ html:root[data-theme][data-theme="courtside"] {
     & .sb-rise td.num:last-child { align-self: center; }
     & .sb-table.sb-rise td > p { grid-column: 1 / -1; margin-top: 6px; }
     & .sb-table:not(.sb-standings) td:is(:first-child:not(.rank), .rank + td) { min-width: 148px; }
+    & .sb-pickups, & .sb-pickups :is(thead, tbody) { display: block; min-width: 0; }
+    & .sb-pickups thead tr { display: flex; gap: 16px; overflow-x: auto; border-bottom: var(--rule); scrollbar-width: none; }
+    & .sb-table.sb-pickups thead th { flex: none; padding-inline: 0; border: 0; white-space: nowrap; }
+    & .sb-pickups tbody tr { display: grid; grid-template-columns: 0.6fr 1.2fr 1.2fr 0.7fr; gap: 10px 8px; padding: 12px 0; border-bottom: var(--hair); }
+    & .sb-pickups tbody tr:last-child { border-bottom: 0; }
+    & .sb-table.sb-pickups tbody td { min-width: 0; padding: 0; border: 0; }
+    & .sb-pickups tbody td:not(.num) { grid-column: 1 / -1; }
+    & .sb-pickups tbody td.num { display: flex; flex-direction: column; gap: 2px; text-align: left; white-space: nowrap; }
+    & .sb-pickups tbody td.num::before { content: attr(data-l); color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.2; }
     & .sb-scroll { margin-inline: -16px; padding-inline: 16px; }
     & .sb-facets { grid-template-columns: minmax(0, 1fr); }
     & .sb-drawer-nav { padding: 8px 12px 0; }

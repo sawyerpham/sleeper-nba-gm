@@ -674,6 +674,8 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 .wv-player { display: flex; align-items: center; gap: 12px; } .wv-player strong { white-space: nowrap; } .wv-table td:first-child { min-width: 230px; }
 @media (max-width: 600px) { .wv-table.rising td:first-child { min-width: 0; } .rising .wv-player { gap: 8px; } .rising .wv-player strong { white-space: normal; } .wv-table.rising :is(td, th) { padding-inline: 4px; } } .wv-weak { margin-top: 10px; }
 .wv-table.wv-pickups tbody td:first-child .wv-player::before { content: none; }
+.wv-pickups td small { display: block; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; }
+.wv-pickups .team-avatar { --size: var(--pic-sm); }
 .wv-next { font-size: var(--fs-xs); padding: 3px 10px; border-radius: 4px; background: var(--ink-soft); }
 .sidebar-close { position: absolute; top: 10px; right: 10px; z-index: 1; padding: 2px 9px; font-size: var(--fs-base); line-height: 1.4; }
 .news-filters { flex: none; position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; }
@@ -1297,6 +1299,7 @@ li:not(:first-child).pl-menu-head { margin-top: 10px; }
    nothing swipes sideways. A table that sorts keeps its headers on top, as wrapping buttons. */
 @media (min-width: 900px) and (max-width: 1199px) { table.wv-table.stack.wv-claims tbody tr { grid-template-columns: repeat(13, minmax(0, 1fr)); } }
 @media (max-width: 899px) { table.wv-table.stack.wv-claims tbody tr { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (max-width: 1199px) { html:root table.wv-table.stack.wv-pickups tbody tr { grid-template-columns: 0.6fr 1.2fr 1.2fr 0.7fr; gap: 10px 8px; } html:root[data-theme] table.wv-table.stack.wv-pickups tbody td.num { align-items: flex-start; justify-content: flex-start; } }
 @media (min-width: 700px) and (max-width: 819px) { table.wv-table.stack.players-list tbody tr { grid-template-columns: repeat(11, minmax(0, 1fr)); } }
 @media (max-width: 1199px) {
   table.wv-table.stack, table.wv-table.stack tbody { display: block; }

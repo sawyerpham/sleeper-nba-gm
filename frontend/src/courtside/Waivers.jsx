@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, droppedText, pickupText, pickupValue } from "../core/pickups.js";
+import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, pickupDetail, pickupText, pickupValue, pickupWhen } from "../core/pickups.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import useGet from "../core/useGet.js";
@@ -20,12 +20,12 @@ function Pickups({ rows, onSelect }) {
   return (
     <Section title="Recent pickups" note={PICKUPS_NOTE} data-testid="pickups">
       {!rows.length ? <p className="sb-quiet">No one has picked up a player yet.</p> : <>
-        <div className="sb-scroll sb-claims"><table className="sb-table sb-pickups">
+        <div className="sb-scroll"><table className="sb-table sb-pickups">
           <thead><tr>{th("name", "Player", { left: true, first: "asc" })}{th("owner", "Manager", { left: true, first: "asc" })}{PICKUP_COLS.map(([k, l]) => th(k, l, { testid: `pickup-sort-${k}` }))}</tr></thead>
           <tbody>{shown.map((p) => (
             <tr key={p.id}><td><Who sid={p.sleeper_id} name={p.name} team={p.team} pos={p.pos} tag={p.injury_tag} onClick={() => onSelect(p.player_id)} /></td>
-              <td><Manager t={p.manager} mine={p.manager.is_user} /><small>{[fmt(p.when, { month: "short", day: "numeric" }), droppedText(p)].filter(Boolean).join(", ")}</small></td>
-              {PICKUP_COLS.map(([k]) => <td key={k} className={`num ${tone(p, k)}`}>{pickupText(p, k)}</td>)}</tr>
+              <td><Manager t={p.manager} mine={p.manager.is_user} sub={pickupWhen(p)} /></td>
+              {PICKUP_COLS.map(([k, l]) => <td key={k} data-l={l} className={`num ${k === "after" ? "strong" : tone(p, k)}`}>{pickupText(p, k)}{pickupDetail(p, k) && <small>{pickupDetail(p, k)}</small>}</td>)}</tr>
           ))}</tbody>
         </table></div>
         <More all={rows.length} shown={PICKUPS_SHOWN} open={open} onToggle={() => setOpen(!open)} noun="pickups" />

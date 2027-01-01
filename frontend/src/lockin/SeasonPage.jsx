@@ -4,7 +4,7 @@ import GameStatus from "../core/GameStatus.jsx";
 import { GLIDE_END, gliding } from "../core/glide.js";
 import Dialog from "../core/Dialog.jsx";
 import useBackClose from "../core/useBackClose.js";
-import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, droppedText, pickupText, pickupValue } from "../core/pickups.js";
+import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, pickupDetail, pickupText, pickupValue, pickupWhen } from "../core/pickups.js";
 import Skeleton from "../core/Skeleton.jsx";
 import { usePremium } from "../core/skel.jsx";
 import { createPortal } from "react-dom";
@@ -877,8 +877,8 @@ function Pickups({ rows, onSelect }) {
             <tr key={p.id} className="clickable" onClick={() => onSelect(p.player_id)}>
               <td><div className="wv-player"><Headshot sleeperId={p.sleeper_id} name={p.name} />
                 <div><strong>{p.name}</strong><InjuryTag tag={p.injury_tag} /><div className="small muted"><AbbrTag abbr={p.team} link /> <PosList list={p.pos} /></div></div></div></td>
-              <td className="players-owner"><TeamName t={p.manager} mine={p.manager.is_user} /><div className="small muted">{[fmt(p.when, { month: "short", day: "numeric" }), droppedText(p)].filter(Boolean).join(", ")}</div></td>
-              {PICKUP_COLS.map(([k]) => <td key={k} className={`num ${tone(p, k)}`}>{pickupText(p, k)}</td>)}</tr>
+              <td className="players-owner"><span className={`team-name-tag ${p.manager.is_user ? "is-me" : ""}`}><Headshot src={p.manager.avatar} name={p.manager.name} size="team-avatar" /><span className="team-name-lines"><span>{p.manager.name}</span><span className="small muted">{pickupWhen(p)}</span></span></span></td>
+              {PICKUP_COLS.map(([k]) => <td key={k} className={`num ${tone(p, k)}`}>{k === "after" ? <strong>{pickupText(p, k)}</strong> : pickupText(p, k)}{pickupDetail(p, k) && <small>{pickupDetail(p, k)}</small>}</td>)}</tr>
           ))}</tbody>
         </StatTable>
         {rows.length > PICKUPS_SHOWN && <button type="button" className="small ghost activity-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show fewer" : `Show all ${rows.length}`}</button>}

@@ -66,13 +66,13 @@ export function Who({ sid, src, name, team, pos, tag, note, sub, size = "", onCl
   return onClick ? <span className="sb-who click" onClick={onClick}>{inner}</span> : <span className="sb-who">{inner}</span>;
 }
 
-export function Manager({ t, mine, size = "sm", record = false, onClick }) {
+export function Manager({ t, mine, size = "sm", record = false, sub, onClick }) {
   if (!t) return <span className="sb-mgr">No opponent</span>;
   const body = (
     <>
       <Headshot src={t.avatar} name={t.name} size={size} />
       <span className="sb-mgr-text"><b className={mine ? "is-mine" : ""}>{t.name}</b>
-        {record && <span>{[t.user !== t.name && t.user, t.wins != null && recordOf(t)].filter(Boolean).join(", ")}</span>}</span>
+        {record && <span>{[t.user !== t.name && t.user, t.wins != null && recordOf(t)].filter(Boolean).join(", ")}</span>}{sub && <span>{sub}</span>}</span>
     </>
   );
   return onClick ? <button type="button" className="sb-mgr" onClick={onClick}>{body}</button> : <span className="sb-mgr">{body}</span>;

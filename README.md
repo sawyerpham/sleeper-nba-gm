@@ -45,7 +45,7 @@ manager.
 - **Players, teams and games:** box scores in your league's scoring, depth charts, game logs back to 1996-97, NBA team
   ranks and schedules.
 - **Waivers:** the best free agents left in your league, who is on the rise, how many games each would still play,
-  and every pickup your league made with how the player did before and since.
+  and every pickup your league made with how the player did at the waiver and after it.
 - **News:** injuries and notes for your players, your league and free agents, and which NBA teams are missing the most
   starters.
 - **Research:** every player, NBA team and NBA draft since 1966, sortable and filterable.

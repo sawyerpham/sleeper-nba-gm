@@ -25,7 +25,7 @@ const Person = ({ i = 0, size, sub = true }) => (
     {sub && <span className="sb-who-sub"><span><T w={2.2} /></span><span><PosTags i={i} /></span></span>}
   </span></span>
 );
-const Mgr = ({ i = 0, size = "sm" }) => <span className="sb-mgr"><Pic size={size} /><span className="sb-mgr-text"><b><T w={nameWidth(i) + 1} /></b></span></span>;
+const Mgr = ({ i = 0, size = "sm", sub }) => <span className="sb-mgr"><Pic size={size} /><span className="sb-mgr-text"><b><T w={nameWidth(i) + 1} /></b>{sub && <span><T w={11} /></span>}</span></span>;
 const Tabbed = ({ items, value }) => <Tabs label="" prefix="" items={items} value={value} onPick={idle} />;
 
 const Side = ({ right }) => (
@@ -190,9 +190,9 @@ const Waivers = () => (
       </table></div>
     </Section>
     <Section title="Recent pickups" note={PICKUPS_NOTE}>
-      <div className="sb-scroll sb-claims"><table className="sb-table sb-pickups">
+      <div className="sb-scroll"><table className="sb-table sb-pickups">
         <thead><tr><th>Player</th><th>Manager</th>{PICKUP_COLS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
-        <tbody>{many(PICKUPS_SHOWN, (i) => <tr><td><Person i={i} /></td><td><Mgr i={i + 2} /><small><T w={11} /></small></td>{cells(PICKUP_COLS.length)}</tr>)}</tbody>
+        <tbody>{many(PICKUPS_SHOWN, (i) => <tr><td><Person i={i} /></td><td><Mgr i={i + 2} sub /></td>{PICKUP_COLS.map(([k, l]) => <td key={k} data-l={l} className="num"><T>00.0</T>{(k === "at" || k === "after") && <small><T w={6} /></small>}</td>)}</tr>)}</tbody>
       </table></div>
     </Section>
   </div>
