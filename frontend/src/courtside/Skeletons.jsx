@@ -125,7 +125,7 @@ const League = () => (
         </table>
         <p className="sb-foot"><T w={11} /></p>
       </Section>
-      <Section title="Matchups" note="Score, and expected final" className="sb-games">
+      <Section title="Matchups" className="sb-games">
         {many(6, (i) => (
           <div className="sb-pair">{many(2, (k) => <button type="button"><Mgr i={i + k * 3} /><span className="exp"><T>000.00</T></span><b><T>00.00</T></b><small><T>00.0%</T></small></button>)}<i className="sb-share" /></div>
         ))}

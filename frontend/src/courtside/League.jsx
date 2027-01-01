@@ -82,7 +82,7 @@ function Matchups({ data, leagueId, onPick }) {
       .then((p) => setPlans((o) => ({ ...o, [url]: p }))).catch(() => setPlans((o) => ({ ...o, [url]: o[url] || peek(url) || false }))));
   }, [leagueId, data.week, data.now?.slice(0, 16), over]);
   return (
-    <Section title="Matchups" note={over ? "Final" : "Score, and expected final"} className="sb-games" data-testid="league-matchups">
+    <Section title="Matchups" note={over ? "Final" : null} className="sb-games" data-testid="league-matchups">
       {data.matchups.map((pair) => {
         const ask = askOf(pair), p = ask && (plans[ask.url] ?? peek(ask.url));
         const win = (m) => (p?.win_chance == null ? null : m.roster_id === ask.rid ? p.win_chance : 1 - p.win_chance);

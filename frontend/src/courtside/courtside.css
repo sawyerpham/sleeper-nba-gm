@@ -53,6 +53,14 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & button.small { min-height: 28px; padding: 4px 10px; border-radius: 6px; }
   & :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, .price-box) { min-height: 32px; border: 1px solid transparent; border-radius: 8px; background: var(--panel-2); font-size: 14px; }
   & :is(.sb, .sb-settings) :is(input[type="checkbox"], input[type="radio"]) { margin: 0; flex: none; }
+  & select:not([multiple]) {
+    appearance: none; padding-right: 32px; background-repeat: no-repeat; background-size: 5px 5px;
+    background-image: linear-gradient(45deg, transparent 40%, var(--muted) 40% 60%, transparent 60%), linear-gradient(-45deg, transparent 40%, var(--muted) 40% 60%, transparent 60%);
+    background-position: right 16px center, right 12px center;
+  }
+  & :is(.sb, .sb-settings) input[type="checkbox"]:not(.notify-switch) { appearance: none; display: inline-grid; place-items: center; border: 1.5px solid var(--muted); border-radius: 4px; background: none; }
+  & :is(.sb, .sb-settings) input[type="checkbox"]:not(.notify-switch):checked { border-color: var(--action); background: var(--action); }
+  & :is(.sb, .sb-settings) input[type="checkbox"]:not(.notify-switch):checked::before { content: ""; width: 30%; height: 60%; border: solid var(--on-action); border-width: 0 2px 2px 0; transform: translateY(-12%) rotate(45deg); }
   & :is(.dropdown, .tip, .pl-menu, .sb-menu) { border: var(--hair); border-radius: 10px; background: var(--panel-solid); box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 12%, transparent); }
   & :is(.dropdown div, .pl-menu button) { border-radius: 6px; }
   & :is(.sb-num, .num, .sb-score, .sb-clock strong) { font-variant-numeric: tabular-nums; }
