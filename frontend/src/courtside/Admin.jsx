@@ -78,7 +78,7 @@ function DeepSeek() {
         </Section>
         <Section title="By use" note="Last 30 days">{usage.by_kind.length ? <KindTable usage={usage} className="sb-table" /> : <p className="sb-quiet">Nothing yet.</p>}</Section>
       </div>
-      <Section title="Usage" note="Cost is estimated from DeepSeek's prices"><div className="sb-scroll"><UsageTable usage={usage} className="sb-table" /></div></Section>
+      <Section title="Usage"><div className="sb-scroll"><UsageTable usage={usage} className="sb-table" /></div></Section>
       {usage.recent.length > 0 && <Section title="Latest requests"><div className="sb-scroll"><RecentTable usage={usage} className="sb-table" /></div></Section>}
     </div>
   );

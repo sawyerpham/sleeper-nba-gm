@@ -33,9 +33,7 @@ export default function SleeperSync({ leagueId, sleeperLeagueId, onSynced }) {
     }
   };
 
-  if (!sleeperLeagueId) {
-    return <div className="panel muted small" data-setting="sleeper">Import this league from Sleeper on the Home tab to sync managers, keepers and rules, and to see league activity here.</div>;
-  }
+  if (!sleeperLeagueId) return null;
   const shown = showAll ? log : log.slice(0, 15);
   return (
     <div className="panel" data-setting="sleeper" data-testid="sleeper-sync">

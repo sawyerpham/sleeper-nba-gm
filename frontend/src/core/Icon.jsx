@@ -18,6 +18,7 @@ const PATHS = {
   check: ["M20 6 9 17l-5-5"],
   help: ["circle:12,12,10", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
   minus: ["M5 12h14"],
+  plus: ["M12 5v14", "M5 12h14"],
   minuscircle: ["circle:12,12,10", "M8 12h8"],
   check: ["M20 6 9 17l-5-5"],
   sidebar: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18"],

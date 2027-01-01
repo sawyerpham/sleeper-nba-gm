@@ -339,14 +339,14 @@ const AdminUsers = () => (
   <div className="sb-scroll"><table className="sb-table sb-users"><thead><tr>{["Email", "Type", "Last seen", "Joined", "League and team", "Telegram"].map((l) => <th key={l}>{l}</th>)}</tr></thead>
     <tbody>{many(8, (i) => <tr><td><T w={nameWidth(i) + 4} /></td><td><T w={4} /></td><td><T w={6} /></td><td><T w={6} /></td><td><T w={nameWidth(i) + 1} /></td><td><T w={5} /></td></tr>)}</tbody></table></div>
 );
-const Compose = ({ title, note, rows, action }) => (
-  <section className="panel"><Title>{title}{note && <> <span className="small muted">{note}</span></>}</Title>
+const Compose = ({ title, rows, action }) => (
+  <section className="panel"><Title>{title}</Title>
     <form className="ap-admin-send"><div className="ap-admin-to"><label><input type="checkbox" checked readOnly /> Everyone (<T>0</T>)</label><div className="ap-admin-search"><SearchInput value="" onChange={idle} /></div></div><textarea rows={rows} placeholder="Message" value="" readOnly /><button type="button" className="primary" disabled>{action}</button></form></section>
 );
 const AdminMessages = () => (
   <div className="sb-old sb-two">
-    <div><Compose title="Send on Telegram" rows={3} action="Send" /><Compose title="Site banner" note="shown at the top of the site until dismissed" rows={2} action="Post banner" /></div>
-    <div><section className="panel"><Title>Telegram messages sent <span className="small muted">last 50 for one manager, newest first</span></Title><div className="ap-admin-search"><SearchInput value="" onChange={idle} /></div></section>
+    <div><Compose title="Send on Telegram" rows={3} action="Send" /><Compose title="Site banner" rows={2} action="Post banner" /></div>
+    <div><section className="panel"><Title>Telegram messages sent</Title><div className="ap-admin-search"><SearchInput value="" onChange={idle} /></div></section>
       <section className="panel"><Title>Telegram bot</Title><p><T w={16} /></p><form className="ap-admin-bot"><input type="password" autoComplete="off" placeholder="New bot token from @BotFather" value="" readOnly /><button type="button" className="primary" disabled>Set bot</button></form></section></div>
   </div>
 );
@@ -355,7 +355,7 @@ const DeepSeek = () => (
     <StatRow labels={["Balance left", "Requests today", "Tokens, 30 days", "Est. cost, 30 days"]} />
     <div className="sb-activity"><Section title="Requests, last 14 days" note={<T w={11} />}><Bars /></Section>
       <Section title="By use" note="Last 30 days"><KindRows className="sb-table" /></Section></div>
-    <Section title="Usage" note="Cost is estimated from DeepSeek's prices"><div className="sb-scroll"><UsageRows className="sb-table" /></div></Section>
+    <Section title="Usage"><div className="sb-scroll"><UsageRows className="sb-table" /></div></Section>
     <Section title="Latest requests"><div className="sb-scroll"><RecentRows className="sb-table" /></div></Section>
   </div>
 );

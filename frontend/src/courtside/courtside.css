@@ -1,4 +1,4 @@
-html:root[data-theme][data-theme="courtside"] {
+html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-veil {
   --rule: 1px solid var(--section-line);
   --fs-3xs: 12px; --fs-2xs: 13px; --fs-xs: 14px; --fs-sm: 14px; --fs-md: 15px; --fs-base: 15px; --fs-lg: 17px; --fs-xl: 18px; --fs-2xl: 20px; --fs-3xl: 24px; --fs-4xl: 28px; --fs-5xl: 32px; --fs-6xl: 40px;
   font-size: 16px;
@@ -52,7 +52,7 @@ html:root[data-theme][data-theme="courtside"] {
   & button.danger:hover { background: var(--bad); }
   & button.small { min-height: 28px; padding: 4px 10px; border-radius: 6px; }
   & :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, .price-box) { min-height: 32px; border: 1px solid transparent; border-radius: 8px; background: var(--panel-2); font-size: 14px; }
-  & .sb :is(input[type="checkbox"], input[type="radio"]) { margin: 0; flex: none; }
+  & :is(.sb, .sb-settings) :is(input[type="checkbox"], input[type="radio"]) { margin: 0; flex: none; }
   & :is(.dropdown, .tip, .pl-menu, .sb-menu) { border: var(--hair); border-radius: 10px; background: var(--panel-solid); box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 12%, transparent); }
   & :is(.dropdown div, .pl-menu button) { border-radius: 6px; }
   & :is(.sb-num, .num, .sb-score, .sb-clock strong) { font-variant-numeric: tabular-nums; }
@@ -440,7 +440,6 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-results > .sb-foot { margin: 0 0 4px; }
 
   & .sb-veil { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--shade) 40%, transparent); }
-  & .sb-veil.center { align-items: center; justify-content: center; padding: 24px; }
   & .sb-drawer { display: flex; flex-direction: column; width: min(880px, 100%); height: 100%; background: var(--panel-solid); outline: 0; animation: sb-in 0.24s var(--ease); --page: var(--panel-solid); }
   & .sb-drawer-nav { display: flex; gap: 4px; padding: 12px 24px 0; }
   & .sb-drawer-nav :last-child { margin-left: auto; }
@@ -624,7 +623,6 @@ html:root[data-theme][data-theme="courtside"] {
   & .pl-menu button.on { background: var(--ink-soft); }
   & .pl-menu button:hover { background: var(--hover); }
   & .nd-none { padding: 12px 0; text-align: left; }
-  & .notify-kind input[type="checkbox"] { margin-top: 3px; }
   & .knobs input[type="number"] { width: 68px; }
   & .sb-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 64px; }
 
@@ -640,6 +638,7 @@ html:root[data-theme][data-theme="courtside"] {
   & .sb-settings section > .sb-old { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 32px 32px; }
   & .sb-settings .sb-check { display: flex; margin-top: 16px; }
   & .sb-settings .theme-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; margin: 0 0 20px; padding: 0; border: 0; }
+  & .sb-settings .theme-pick.themes { grid-template-columns: repeat(2, minmax(0, 260px)); }
   & .sb-settings .theme-pick legend { padding: 0 0 8px; color: var(--muted); font-size: 13px; }
   & .sb-settings .theme-pick label { border-radius: 8px; background: none; }
   & .theme-swatch { border-radius: 4px; }
@@ -804,7 +803,7 @@ html:root[data-theme][data-theme="courtside"] {
   }
 }
 @media (max-width: 699px) {
-  html:root[data-theme][data-theme="courtside"] {
+  html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-veil {
     & .sb-bar { height: 52px; padding: 0 12px 0 16px; }
     & .sb-league { flex: 1; }
     & .sb-league-btn { max-width: 100%; color: var(--text); font-weight: 500; font-size: 15px; }
@@ -924,7 +923,6 @@ html:root[data-theme][data-theme="courtside"] {
     & .sb-seriespick { gap: 16px; overflow-x: auto; }
     & .sb-columns { gap: 4px; height: 200px; }
     & .sb-columns em { font-size: 12px; }
-    & .sb-veil.center { padding: 0; }
     & .sb-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100%; border-radius: 0; }
     & .sb-settings > nav { flex-direction: row; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: var(--hair); overflow-x: auto; }
     & .sb-settings > nav h2 { display: none; }

@@ -9,7 +9,7 @@ import "./scorebook/layout.css";
 import "./scorebook/scorebook.css";
 import "./courtside/courtside.css";
 import { startEarly } from "./api.js";
-import { SEASON_VIEWS, startingTab } from "./core/Shell.jsx";
+import { SEASON_VIEWS, startingTab, useAppState } from "./core/Shell.jsx";
 import keyboardClicks from "./core/keyboardClicks.js";
 import { shake } from "./core/motion.jsx";
 import { savedLook, useUiPref } from "./core/uiPrefs.js";
@@ -41,10 +41,15 @@ document.addEventListener("invalid", (e) => shake(e.target), true);
 keyboardClicks();
 savedLook();
 
+function Site({ courtside, user }) {
+  const app = useAppState(), Theme = courtside ? CourtsideApp : ScorebookApp;
+  return <Theme app={app} user={user} />;
+}
+
 function Root() {
-  const courtside = useUiPref("theme") === "courtside", Site = courtside ? CourtsideApp : ScorebookApp;
+  const courtside = useUiPref("theme") === "courtside";
   if (legal) return <Legal page={legal} />;
-  return <AuthGate SignIn={courtside ? SignIn : Login}>{(user) => <Site user={user} />}</AuthGate>;
+  return <AuthGate SignIn={courtside ? SignIn : Login}>{(user) => <Site courtside={courtside} user={user} />}</AuthGate>;
 }
 
 createRoot(document.getElementById("root")).render(<Root />);

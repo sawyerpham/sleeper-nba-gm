@@ -33,10 +33,11 @@ room's price colors. Avoid a red or green `tertiary`, since it colors names that
 
 ## Picking and changing colors
 
-Settings > Appearance picks a theme and one of six palettes: Sand, Plum, Mint, Cobalt, Orange or Lagoon. Both themes offer all six
-and each remembers its own pick, saved on the account. They are `choices` at the end of `colors.js`, each written with
-`palette({ ... })`; Sand is the one at the top of the file. A theme's `first` is its palette until someone picks. The picker shows
-each palette's three colors, wider for the ones used more. Sand's saved id is `blue` and Mint's is `teal`, from older palettes, so
+Settings > Appearance picks a theme and, separately, one of six palettes: Sand, Plum, Mint, Cobalt, Orange or Lagoon. A theme is
+only a layout. The palette stays the same when the theme changes, and both are saved on the account. The palettes are `choices` at the end of `colors.js`, each written with
+`palette({ ... })`; Sand is the one at the top of the file. The first one is used until someone picks. The picker shows
+each palette's three colors, wider for the ones used more, and each theme as a small picture of its loading placeholder
+(`core/ThemePicture.jsx`), drawn in the current palette. Redraw it if Today's layout changes. Sand's saved id is `blue` and Mint's is `teal`, from older palettes, so
 accounts saved with those ids keep working.
 
 The dark `tertiary` is also used on Courtside's scoreboard, which is always dark. Editing a value changes it everywhere.
@@ -93,6 +94,10 @@ names a single number (`SubLabel` is the same look for a part inside a box). The
 The search bar at the top of Settings works the same in both themes (`core/SettingsSearch.jsx`). A menu under it lists the matches
 with their path, such as Appearance › Theme, or just Appearance for a whole section. Picking one opens its section, and its league if it is a league setting, then scrolls to the setting and highlights it briefly. Enter picks the first
 result and Escape clears the text.
+
+Settings is one window, `core/Settings.jsx`, and looks the same in both themes. Its styles are Courtside's: the selectors in
+`courtside/courtside.css` also cover `.settings-veil`, so they apply there in Scorebook too. Scorebook shrinks its text on laptops,
+so the window's `zoom` cancels that out.
 
 A new setting needs an entry in `core/settingsIndex.js` and the same id in `data-setting` on its element.
 `node src/core/settingsIndex.check.mjs` fails if an entry points at nothing.

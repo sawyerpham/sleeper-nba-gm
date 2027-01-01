@@ -1,11 +1,11 @@
-import { themes } from "../colors.js";
+import { choices, themes } from "../colors.js";
 
-const lookNames = Object.values(themes).flatMap((theme) => [theme.name, ...Object.values(theme.choices).map((choice) => choice.name)]).join(" ");
+const names = (options) => Object.values(options).map((option) => option.name).join(" ");
 const canDelete = (user) => user.kind !== "owner" && !user.demo;
 
 export const SETTINGS = [
-  { section: "appearance", id: "theme", label: "Theme", also: `look style design ${lookNames}` },
-  { section: "appearance", id: "theme-color", label: "Color", also: `theme colour palette accent dark light ${lookNames}` },
+  { section: "appearance", id: "theme", label: "Theme", also: `look style design layout ${names(themes)}` },
+  { section: "appearance", id: "theme-color", label: "Color", also: `colour palette accent dark light ${names(choices)}` },
   { section: "appearance", id: "nicknames", label: "Player nicknames", also: "names show" },
   { section: "timezone", id: "timezone-pick", label: "Time zone", also: "timezone clock hours region automatic" },
   { section: "notify", id: "telegram", label: "Telegram", also: "link unlink chat bot alerts" },

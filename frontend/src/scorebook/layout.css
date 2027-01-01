@@ -226,7 +226,6 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
   .ap-sheet-wrap { padding: 12px 20px; }
   .ap-sheet { height: 80svh; }
   .modal { min-width: 0; max-width: calc(100vw - 24px); }
-  .settings-modal { width: calc(100vw - 24px); height: calc(100svh - 96px); }
   .ap .ap-nav button[data-testid="tab-draft"] { display: none; } /* the Draft room is desktop-only */
   .ap-matchups { gap: 3px; }
   :root[data-theme] .ap-matchups button { padding: 7px 3px; font-size: var(--fs-2xs); text-align: center; }
@@ -284,8 +283,6 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-login-card .ap-brand-icon { place-items: center start; }
 .ap-login-card p { margin: 0; }
 .ap-login-card input { width: 100%; }
-.settings-account { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.settings-account button { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 
 /* Admin tab (core/AdminPage.jsx) */
 .ap-admin { display: flex; flex-direction: column; gap: 14px; }
@@ -341,8 +338,6 @@ html:root[data-theme] .ap-mu-name.yours { color: var(--you-t); }
 .ap-admin-banners { max-height: 420px; overflow-y: auto; margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ap-admin-banners li { display: flex; align-items: baseline; gap: 10px; }
 .ap-admin-banners li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-/* Telegram lead-time boxes inside the notification lines. */
-.notify-lead { width: 52px; padding: 1px 6px; margin: 0 2px; font-size: var(--fs-xs); }
 /* Admin: who's on the site, and the Telegram message form. */
 .ap-online { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px var(--ok); }
 :root[data-theme] .ap-copy { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: inherit; overflow-wrap: inherit; }

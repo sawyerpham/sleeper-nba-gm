@@ -120,7 +120,7 @@ export function SentMessages({ refresh }) {
   const sent = id && got?.id === id ? got.sent : null;
   return (
     <section className="panel" data-testid="admin-sent">
-      <Title>Telegram messages sent <span className="small muted">last 50 for one manager, newest first</span></Title>
+      <Title>Telegram messages sent</Title>
       <UserSearch onPick={setUser} label="Search for a manager" testid="admin-sent-search" />
       {user && <div className="ap-admin-tags"><Tag user={user} onRemove={() => setUser(null)} /></div>}
       {error && <p className="small error">{error}</p>}
@@ -196,7 +196,7 @@ export function SiteBannerForm({ total, banners, onChange }) {
   const remove = (b) => api.del(`/admin/banner/${b.id}`).then((r) => onChange(r.banners)).catch((e) => setMsg(e.message));
   return (
     <section className="panel" data-testid="admin-banner">
-      <Title>Site banner <span className="small muted">shown at the top of the site until dismissed</span></Title>
+      <Title>Site banner</Title>
       <form className="ap-admin-send" onSubmit={post}>
         <Recipients total={total} value={to} onChange={setTo} testid="admin-banner-to" />
         <textarea rows={2} maxLength={500} placeholder="Message" aria-label="Banner message" value={text} onChange={(e) => setText(e.target.value)} data-testid="admin-banner-text" />

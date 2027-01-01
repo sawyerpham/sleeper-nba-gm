@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { currentZone, deviceZone, fmt, setZone } from "../lockin/tz.js";
+import { deviceZone, setZone } from "../lockin/tz.js";
 import { setUiPref, useUiPref } from "./uiPrefs.js";
 
 const COMMON = [
@@ -40,13 +40,10 @@ export default function TimeZonePicker() {
   const all = (Intl.supportedValuesOf?.("timeZone") || []).filter((z) => !common.has(z));
   if (picked && !common.has(picked) && !all.includes(picked)) all.unshift(picked);
   return (
-    <>
-      <label className="inline" data-setting="timezone-pick">Time zone <select value={picked} onChange={(e) => setUiPref("timezone", e.target.value)} data-testid="timezone">
+    <label className="inline" data-setting="timezone-pick">Time zone <select value={picked} onChange={(e) => setUiPref("timezone", e.target.value)} data-testid="timezone">
         <option value="">Automatic{device && ` (${words(device)})`}</option>
         <optgroup label="Common">{COMMON.map(([z, label]) => <option key={z} value={z}>{label}</option>)}</optgroup>
         {all.length > 0 && <optgroup label="All">{all.map((z) => <option key={z} value={z}>{words(z)}</option>)}</optgroup>}
       </select></label>
-      <p className="small muted" data-testid="timezone-now">It's {fmt(Date.now(), { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" })} in {words(picked || device || currentZone())}. Automatic follows this device.</p>
-    </>
   );
 }

@@ -235,14 +235,10 @@ html:root[data-theme][data-theme="scorebook"] {
   & :is(.ap-sheet-wrap, .modal-backdrop) { background: color-mix(in srgb, var(--shade) 45%, transparent); }
   & .ap-sheet > .panel { padding: 0 32px 24px; border: 0; }
   & .modal { padding-inline: 32px; }
-  & .settings-close { margin-right: -10px; }
-  & .modal > .section-card { margin-bottom: 32px; }
-  & .section-card .panel { padding: 16px 0 0; border-top: var(--hair); background: none; }
-  & .settings-modal .settings-head + .section-card, & .section-card > .panel:first-of-type { padding-top: 0; border-top: 0; }
   & .profile-tabs.profile-tabs + * { margin-top: 0; border-top: 0; }
   & .team-ranks-side { padding-inline: 0; }
-  & :is(.card-nav button, .sidebar-close, .settings-close, .teams-pop-x) { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; background: none; color: var(--muted); }
-  & :is(.card-nav button, .sidebar-close, .settings-close, .teams-pop-x):hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  & :is(.card-nav button, .sidebar-close, .teams-pop-x) { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; background: none; color: var(--muted); }
+  & :is(.card-nav button, .sidebar-close, .teams-pop-x):hover:not(:disabled) { background: var(--hover); color: var(--text); }
   & .ap-sheet .sec { margin-top: 0; padding: 20px 0; border-bottom: var(--hair); }
   & .ap-sheet .sec:last-child { border-bottom: 0; }
   & .ap-sheet .profile-tabs + .sec { padding-top: 12px; }
@@ -304,8 +300,6 @@ html:root[data-theme][data-theme="scorebook"] {
   & .dg-side .profile-top { grid-template-columns: minmax(0, 1fr); }
   & tr.tier-start td { border-top: 0; }
 
-  & .theme-pick label { border-radius: 8px; background: none; font-weight: 500; }
-  & .theme-swatch { border-radius: 4px; }
   & .ap-admin-ring .ap-ring circle { stroke-width: 5; }
   & .ap-admin-ring .ap-num { font-weight: 500; }
   & .ap-admin-ring .ap-num.long { font-size: var(--fs-3xl); }
@@ -367,8 +361,6 @@ html:root[data-theme][data-theme="scorebook"] {
     & .best-gamecard { width: 68px; padding-left: 8px; }
     & .ap-sheet > .panel { padding-inline: 16px; }
     & .modal { padding-inline: 16px; }
-    & .settings-modal .section-card { padding: 14px 0 0; }
-    & .settings-modal .settings-head + .section-card { padding-top: 0; }
     & .profile-tabs { gap: 8px; }
     & .players-scroll tr.yours td:first-child::before { display: none; }
     & .players-scroll tr.yours [data-rank]::before { color: var(--you-t); font-weight: 600; }

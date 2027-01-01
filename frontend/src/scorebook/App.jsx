@@ -19,7 +19,8 @@ import { Err, Num, Swap } from "../core/motion.jsx";
 import { TipLayer } from "../core/Terms.jsx";
 import useBackdrop from "../core/useBackdrop.js";
 import TeamLink, { NBA_LOGO, TeamLinkContext, teamLogo } from "../core/TeamLink.jsx";
-import { SEASON_VIEWS, SettingsModal, useAppState } from "../core/Shell.jsx";
+import Settings from "../core/Settings.jsx";
+import { SEASON_VIEWS } from "../core/Shell.jsx";
 import { SkipLink } from "../core/Policies.jsx";
 import { signOut } from "../core/Auth.jsx";
 import { watchUrl } from "../lockin/streams.jsx";
@@ -154,8 +155,7 @@ function Frame({ app, side, children }) {
   );
 }
 
-export default function App({ user }) {
-  const app = useAppState();
+export default function App({ app, user }) {
   const { tab, setTab, leagueId } = app;
   useEffect(watchTopEdges, []);
   const zoneKey = useTimeZone(user.demo);
@@ -188,7 +188,7 @@ export default function App({ user }) {
         {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} ready={app.leaguesReady} onWeek={() => setTab("season")} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
-      <SettingsModal app={app} user={user} />
+      <Settings app={app} user={user} />
       <TipLayer />
     </Frame>
   );

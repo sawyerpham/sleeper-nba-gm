@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .accounts import DEMO_TTL, SESSION_TTL, UI_DEFAULTS, RateLimited
 from .core.api.deps import get_state
@@ -203,14 +203,19 @@ def known_zone(name: str) -> str:
 UI_COLORS = ("blue", "plum", "teal", "cobalt", "orange", "lagoon")
 UI_CHOICES = {
     "theme": ("scorebook", "courtside"),
-    "scorebook_color": UI_COLORS,
-    "courtside_color": UI_COLORS,
+    "color": UI_COLORS,
 }
+
+
+def with_one_color(ui: dict) -> dict:
+    """Settings saved when each theme had its own color: the color of the theme in use becomes the color."""
+    old = ui.get(f"{ui.get('theme', UI_DEFAULTS['theme'])}_color")
+    return {"color": old, **ui} if old else ui
 
 
 def get_ui(user: dict) -> dict:
     """The user's display settings from their row, defaults filled in."""
-    saved = json.loads(user.get("ui") or "{}")
+    saved = with_one_color(json.loads(user.get("ui") or "{}"))
     ui = {key: saved.get(key, default) for key, default in UI_DEFAULTS.items()}
     return {key: UI_DEFAULTS[key] if key in UI_CHOICES and value not in UI_CHOICES[key] else value for key, value in ui.items()}
 
@@ -219,10 +224,15 @@ class UiIn(BaseModel):
     """PUT /auth/ui body: the display settings (Settings > Appearance, Time zone)."""
     nicknames: bool = True
     theme: Literal[UI_CHOICES["theme"]] = "scorebook"
-    scorebook_color: Literal[UI_CHOICES["scorebook_color"]] = "blue"
-    courtside_color: Literal[UI_CHOICES["courtside_color"]] = "cobalt"
+    color: Literal[UI_CHOICES["color"]] = "blue"
     side_collapsed: bool = False
     timezone: str = Field("", max_length=64)   # an IANA name; "" follows the device
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_color(cls, data: object) -> object:
+        """Accept a page still open from before the themes shared one color."""
+        return with_one_color(data) if isinstance(data, dict) else data
 
     @field_validator("timezone")
     @classmethod

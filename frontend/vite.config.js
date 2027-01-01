@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import colors, { themes } from "./src/colors.js";
+import colors, { choices } from "./src/colors.js";
 
 const target = process.env.DA_API_TARGET || "http://127.0.0.1:8000";
 
@@ -54,12 +54,10 @@ const colorsCss = () => {
   };
   const sheet = [
     rule(":root", colors),
-    ...Object.entries(themes).flatMap(([id, theme]) => [
-      ...Object.entries(theme.choices).flatMap(([color, choice]) => {
-        const all = { ...colors, ...choice.colors };
-        return [rule(`:root[data-theme="${id}"][data-color="${color}"]`, choice.colors), rule(`[data-swatch="${id}-${color}"]`, Object.fromEntries(SWATCH.map((name) => [name, all[name]])))];
-      }),
-    ]),
+    ...Object.entries(choices).flatMap(([id, choice]) => {
+      const all = { ...colors, ...choice.colors };
+      return [rule(`:root[data-color="${id}"]`, choice.colors), rule(`[data-swatch="${id}"]`, Object.fromEntries(SWATCH.map((name) => [name, all[name]])))];
+    }),
   ].join("\n");
   const bar = (mode) => { let v = pick(colors.page, mode), m; while ((m = v.match(/^var\(--(.+)\)$/))) v = pick(colors[m[1]], mode); return v; };
   return {

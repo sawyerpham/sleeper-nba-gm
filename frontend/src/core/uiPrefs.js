@@ -1,27 +1,21 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api.js";
-import { themes } from "../colors.js";
+import { choices, themes } from "../colors.js";
 
 function last(key) {
   try { return localStorage.getItem(key) || ""; } catch { return ""; }
 }
 
-const FIRST = Object.keys(themes)[0];
-export const colorKey = (theme) => `${theme}_color`;
+const oneOf = (options, id) => (Object.hasOwn(options, id) ? id : Object.keys(options)[0]);
+const known = (prefs) => ({ ...prefs, theme: oneOf(themes, prefs.theme), color: oneOf(choices, prefs.color) });
 
-function known(prefs) {
-  const out = { ...prefs, theme: Object.hasOwn(themes, prefs.theme) ? prefs.theme : FIRST };
-  for (const id of Object.keys(themes)) if (!Object.hasOwn(themes[id].choices, out[colorKey(id)])) out[colorKey(id)] = themes[id].first;
-  return out;
-}
-
-let prefs = known({ nicknames: true, theme: last("da.theme"), ...Object.fromEntries(Object.keys(themes).map((id) => [colorKey(id), last(`da.${colorKey(id)}`)])), side_collapsed: false, timezone: "" });
+let prefs = known({ nicknames: true, theme: last("da.theme"), color: last("da.color") || last(`da.${last("da.theme")}_color`), side_collapsed: false, timezone: "" });
 const listeners = new Set();
 
 function showLook() {
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
-  root.dataset.color = prefs[colorKey(prefs.theme)];
+  root.dataset.color = prefs.color;
   const page = getComputedStyle(root).getPropertyValue("--page").trim();
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = page; });
 }
@@ -35,8 +29,8 @@ export function loadUiPrefs(ui) {
   showLook();
   try {
     localStorage.setItem("da.theme", prefs.theme);
-    Object.keys(themes).forEach((id) => localStorage.setItem(`da.${colorKey(id)}`, prefs[colorKey(id)]));
-    localStorage.removeItem("da.gradient");
+    localStorage.setItem("da.color", prefs.color);
+    ["da.gradient", "da.scorebook_color", "da.courtside_color"].forEach((key) => localStorage.removeItem(key));
   } catch {}
   listeners.forEach((f) => f());
 }

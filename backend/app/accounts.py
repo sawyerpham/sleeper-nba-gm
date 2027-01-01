@@ -38,7 +38,7 @@ LIMITS = {
     "demo": [("user_id", 500, 3600)],          # demo sign-ins, all visitors together (one shared demo account)
     "sleeper_find": [("user_id", 20, 3600)],   # Home's "find my leagues" and "whose team is this name": 2-3 Sleeper calls each   # each sync refetches from Sleeper; the season one empties the shared cache
 }
-UI_DEFAULTS = {"nicknames": True, "theme": "scorebook", "scorebook_color": "blue", "courtside_color": "cobalt",
+UI_DEFAULTS = {"nicknames": True, "theme": "scorebook", "color": "blue",
                "side_collapsed": False, "timezone": ""}   # display settings, per account (Settings > Appearance, Time zone); timezone "": the device's
 EVENT_KEEP_DAYS = 90
 CONTACT_KEEP_S = 24 * 3600

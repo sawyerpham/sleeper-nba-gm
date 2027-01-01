@@ -1,17 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Title } from "./Title.jsx";
+import Icon from "./Icon.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { api } from "../api.js";
 import { Err, Swap } from "./motion.jsx";
 
-export const KINDS = [
-  ["lock", "Lock calls", "", "lock_lead", "min before the tip that closes a lock window"],
-  ["swap", "Keep / swap calls", "", "swap_lead", "min before a later bench player's tip (the call is final 15 min before)"],
-  ["out", "Player ruled OUT", "a starter ruled out before his tip, and any player on your roster newly listed Out"],
-  ["dtd", "Player GTD / DTD", "a questionable starter", "dtd_lead", "min before his tip, and any player newly listed GTD / DTD"],
-  ["cleared", "Player cleared to play", "a GTD / DTD / Out player whose tag is gone (or Probable)"],
-  ["moves", "Lineup moves", "the swaps to make in Sleeper,", "moves_lead", "min before the tip they must beat"],
-  ["league", "League activity", "waiver claims, free agent moves, trades and team names in your league"],
+const MAX_LEAD = 240, SAVED_MS = 2000;
+const GROUPS = [
+  ["Calls", [
+    ["lock", "Lock calls", "When a score is worth locking", "lock_lead", "before the lock closes"],
+    ["swap", "Keep / swap calls", "When to keep a player or swap in a later one", "swap_lead", "before the later player's tip"],
+    ["moves", "Lineup moves", "Swaps to make in Sleeper", "moves_lead", "before tip"],
+  ]],
+  ["Player news", [
+    ["out", "Player ruled OUT", "Anyone on your roster, or a starter before his tip"],
+    ["dtd", "Player GTD / DTD", "Anyone newly listed, and starters still in doubt", "dtd_lead", "before a starter's tip"],
+    ["cleared", "Player cleared to play", "His injury tag is gone, or now Probable"],
+  ]],
+  ["League", [
+    ["league", "League activity", "Waiver claims, pickups, trades and team names"],
+  ]],
 ];
 
 export function useNotify() {
@@ -49,9 +57,11 @@ export function TelegramLink({ st, reload }) {
   if (!st.configured) return <span data-testid="telegram-off">Telegram alerts are off right now.</span>;
   if (st.linked) {
     return (
-      <span data-testid="telegram-on">Alerts go to <strong>{st.chat || "your Telegram"}</strong>
-        {st.bot && <>{" "}<a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener noreferrer" data-testid="telegram-chat">Open the chat</a></>}
-        {" "}<button className="small" onClick={unlink} data-testid="telegram-unlink">Unlink</button></span>
+      <div className="notify-chat" data-testid="telegram-on">
+        <span>Sent to <strong>{st.chat || "your Telegram"}</strong></span>
+        {st.bot && <a href={`https://t.me/${st.bot}`} target="_blank" rel="noopener noreferrer" data-testid="telegram-chat">Open chat</a>}
+        <button type="button" onClick={unlink} data-testid="telegram-unlink">Unlink</button>
+      </div>
     );
   }
   return (
@@ -64,35 +74,79 @@ export function TelegramLink({ st, reload }) {
   );
 }
 
+function Stepper({ value, unit, step, max, disabled, label, testid, onChange }) {
+  const [typed, setTyped] = useState(null);
+  const save = (n) => {
+    setTyped(null);
+    const next = Math.max(0, Math.min(max, Math.round(n)));
+    if (next !== value) onChange(next);
+  };
+  const finish = () => { if (typed !== null) save(typed.trim() === "" ? value : Number(typed)); };
+  return (
+    <span className="notify-step">
+      <button type="button" disabled={disabled || value <= 0} onClick={() => save(value - step)} aria-label={`${label}: less`}><Icon name="minus" /></button>
+      <label><input type="number" min={0} max={max} step="any" value={typed ?? value ?? ""} disabled={disabled} aria-label={label} data-testid={testid}
+        onChange={(e) => setTyped(e.target.value)} onBlur={finish} onKeyDown={(e) => { if (e.key === "Enter") finish(); }} />{unit}</label>
+      <button type="button" disabled={disabled || value >= max} onClick={() => save(value + step)} aria-label={`${label}: more`}><Icon name="plus" /></button>
+    </span>
+  );
+}
+
+export function NotifySettings({ prefs, set }) {
+  return GROUPS.map(([group, kinds]) => (
+    <section key={group} className="notify-group">
+      <Title>{group}</Title>
+      {kinds.map(([k, label, about, lead, when]) => (
+        <div key={k} className="notify-row" data-setting={`notify-${k}`}>
+          <label className="notify-main">
+            <span><strong>{label}</strong><small>{about}</small></span>
+            <input type="checkbox" role="switch" className="notify-switch" checked={!!prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} aria-label={label} data-testid={`notify-${k}`} />
+          </label>
+          {lead && (
+            <div className="notify-option">
+              <span>Send</span>
+              <Stepper value={prefs[lead]} unit="min" step={5} max={MAX_LEAD} disabled={!prefs[k]} label={`${label}: minutes ${when}`} testid={`notify-${lead}`} onChange={(n) => set({ [lead]: n })} />
+              <span>{when}</span>
+            </div>
+          )}
+          {k === "lock" && (
+            <div className="notify-option" data-setting="notify-wpa">
+              <span>Only if it adds</span>
+              <Stepper value={prefs.lock_min_wpa} unit="%" step={1} max={100} disabled={!prefs.lock} label="Minimum win chance added" testid="notify-lock-wpa" onChange={(n) => set({ lock_min_wpa: n })} />
+              <span>or more win chance</span>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  ));
+}
+
 export default function NotifyPage() {
   const [st, setSt, reload] = useNotify();
   const [msg, setMsg] = useState("");
+  const latest = useRef(0);
+  useEffect(() => {
+    if (msg !== "Saved") return undefined;
+    const t = setTimeout(() => setMsg(""), SAVED_MS);
+    return () => clearTimeout(t);
+  }, [msg]);
   const set = (patch) => {
-    const prefs = { ...st.prefs, ...patch };
+    const prefs = { ...st.prefs, ...patch }, mine = ++latest.current;
     setSt({ ...st, prefs }); setMsg("");
-    api.put("/notify/prefs", prefs).then((p) => { setSt((s) => ({ ...s, prefs: p })); setMsg("Saved"); }).catch((e) => setMsg(e.message));
+    api.put("/notify/prefs", prefs)
+      .then((p) => { if (mine === latest.current) { setSt((s) => ({ ...s, prefs: p })); setMsg("Saved"); } })
+      .catch((e) => { if (mine === latest.current) { setMsg(e.message); reload(); } });
   };
   return (
-    <div className="panel" data-testid="notify-settings">
-      <Title>Telegram</Title>
-      <p data-setting="telegram"><TelegramLink st={st} reload={reload} /></p>
-      <Title>What to send</Title>
-      {st?.prefs ? (
-        <div className="notify-kinds">
-          {KINDS.map(([k, label, before, lead, after]) => (
-            <label key={k} className="inline notify-kind" data-setting={`notify-${k}`}><input type="checkbox" checked={st.prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} data-testid={`notify-${k}`} />
-              <span><strong>{label}</strong> <span className="small muted">— {before}{lead && <>{before && " "}
-                <input type="number" className="notify-lead" min={0} max={240} step={5} value={st.prefs[lead]} disabled={!st.prefs[k]}
-                  onChange={(e) => set({ [lead]: Math.max(0, Math.min(240, Math.round(Number(e.target.value) || 0))) })}
-                  aria-label={`${label}: minutes before the tip`} data-testid={`notify-${lead}`} /> {after}</>}</span></span></label>
-          ))}
-          <label className="inline notify-wpa small" data-setting="notify-wpa">Lock calls only when locking adds at least
-            <input type="number" min={0} max={100} step={1} value={st.prefs.lock_min_wpa} disabled={!st.prefs.lock}
-              onChange={(e) => set({ lock_min_wpa: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })} data-testid="notify-lock-wpa" aria-label="Minimum win chance added" />
-            points of win chance <span className="muted">(0 = every lock call; the card's WPA)</span></label>
-        </div>
-      ) : st?.error ? <div className="small muted loading">{st.error}</div> : <Skeleton kind="notify" />}
-      {msg === "Saved" ? <div className="small muted" data-testid="notify-msg">{msg}</div> : <Err className="small warn-text" data-testid="notify-msg">{msg}</Err>}
+    <div className="notify" data-testid="notify-settings">
+      <section className="notify-group">
+        <Title>Telegram</Title>
+        <div className="notify-row" data-setting="telegram"><TelegramLink st={st} reload={reload} /></div>
+      </section>
+      {st?.prefs ? <NotifySettings prefs={st.prefs} set={set} /> : st?.error ? <div className="small muted loading">{st.error}</div> : <Skeleton kind="notify" />}
+      <div className="notify-saved" role="status">{msg === "Saved" && <span data-testid="notify-msg">Saved</span>}</div>
+      {msg !== "Saved" && <Err className="small warn-text" data-testid="notify-msg">{msg}</Err>}
     </div>
   );
 }

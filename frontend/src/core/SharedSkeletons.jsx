@@ -2,7 +2,7 @@ import { AI_KIND, SPANS } from "./AdminPage.jsx";
 import { STATS as DRAFT_STATS } from "../lockin/NbaDrafts.jsx";
 import { LOG_COLS } from "../lockin/SeasonProfile.jsx";
 import { COLS as RANK_COLS, HEAD as RANK_HEAD } from "../draft/RankingsTable.jsx";
-import { KINDS as ALERTS } from "./NotifyPage.jsx";
+import { NotifySettings } from "./NotifyPage.jsx";
 import Icon from "./Icon.jsx";
 import { PosTag } from "./Pos.jsx";
 import NeonArrow from "./NeonArrow.jsx";
@@ -134,7 +134,7 @@ const Settings = () => (
 const Managers = () => (
   <div className="panel"><Title>Managers (<T>00</T>)</Title>
     <div className="grid2" style={{ marginBottom: 8 }}>
-      <div><div className="small muted">Paste names, one per line (or comma-separated), in the order below:</div><textarea rows="3" style={{ width: "100%" }} value="" readOnly /><button type="button">Apply names</button></div>
+      <div><textarea rows="3" style={{ width: "100%" }} value="" readOnly /><button type="button">Apply names</button></div>
       <div><div className="small muted">Set every manager at once:</div><div className="row"><label className="inline">budget $<input type="number" value="" readOnly /></label><label className="inline">pace <select><option>(keep)</option></select></label><button type="button">Apply to all</button></div></div>
     </div>
     <table><thead><tr>{["Name", "You", "Budget", "Spend pace", "Aggression", ""].map((l) => <th key={l}>{l}</th>)}</tr></thead>
@@ -166,14 +166,7 @@ export const RecentRows = ({ className }) => (
     <tbody>{many(8, () => <tr><td><T w={7} /></td><td><T w={5} /></td><td><T w={5} /></td>{cells(3, "000")}</tr>)}</tbody></table>
 );
 
-const Notify = () => (
-  <div className="notify-kinds">{ALERTS.map(([k, label, before, lead, after]) => (
-    <label key={k} className="inline notify-kind"><input type="checkbox" checked={false} readOnly />
-      <span><strong>{label}</strong> <span className="small muted">— {before}{lead && <>{before && " "}<input type="number" className="notify-lead" value="" readOnly /> {after}</>}</span></span></label>
-  ))}
-    <label className="inline notify-wpa small">Lock calls only when locking adds at least <input type="number" value="" readOnly /> points of win chance <span className="muted">(0 = every lock call; the card's WPA)</span></label>
-  </div>
-);
+const Notify = () => <NotifySettings prefs={{}} />;
 
 const DraftPlayer = () => (
   <>

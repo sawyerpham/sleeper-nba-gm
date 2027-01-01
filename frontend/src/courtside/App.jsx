@@ -6,7 +6,8 @@ import Icon from "../core/Icon.jsx";
 import Logo from "../core/Logo.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import { SkipLink } from "../core/Policies.jsx";
-import { SEASON_VIEWS, useAppState } from "../core/Shell.jsx";
+import Settings from "../core/Settings.jsx";
+import { SEASON_VIEWS } from "../core/Shell.jsx";
 import Skeleton from "../core/Skeleton.jsx";
 import { T } from "../core/skel.jsx";
 import { TeamLinkContext } from "../core/TeamLink.jsx";
@@ -26,7 +27,6 @@ import League from "./League.jsx";
 import News from "./News.jsx";
 import { PageHead } from "./parts.jsx";
 import Research from "./Research.jsx";
-import Settings from "./Settings.jsx";
 import Today from "./Today.jsx";
 import Waivers from "./Waivers.jsx";
 
@@ -86,8 +86,7 @@ function Bar({ app, side }) {
   );
 }
 
-export default function CourtsideApp({ user }) {
-  const app = useAppState();
+export default function CourtsideApp({ app, user }) {
   const { tab, setTab, leagueId } = app;
   const zoneKey = useTimeZone(user.demo);
   const drafted = useDrafted(leagueId);

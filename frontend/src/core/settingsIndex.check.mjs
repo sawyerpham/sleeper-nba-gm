@@ -4,12 +4,12 @@ import { SETTINGS, findSettings } from "./settingsIndex.js";
 
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
 const source = ["SettingsPage", "LeaguePage", "NotifyPage", "ThemePicker", "TimeZone", "WidgetLink", "Policies", "SleeperSync"].map((n) => read(`./${n}.jsx`)).join("\n");
-const screens = { Scorebook: read("./Shell.jsx"), Courtside: read("../courtside/Settings.jsx") };
+const screen = read("./Settings.jsx");
 
 for (const { id, label } of SETTINGS) {
   const marked = (text) => text.includes(`data-setting="${id}"`);
   const alert = source.includes(`["${id.replace("notify-", "")}", "${label}"`) && source.includes("data-setting={`notify-${k}`}");
-  for (const [theme, screen] of Object.entries(screens)) assert(marked(source) || alert || marked(screen), `${theme}: nothing on the page is marked data-setting="${id}"`);
+  assert(marked(source) || alert || marked(screen), `nothing on the page is marked data-setting="${id}"`);
 }
 assert.equal(new Set(SETTINGS.map((s) => s.id)).size, SETTINGS.length, "setting ids repeat");
 

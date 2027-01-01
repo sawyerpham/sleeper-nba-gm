@@ -155,7 +155,7 @@ export default {
   "map-disc": [use("primary-lighter"), use("text")], // Inside of a team's circle
 };
 
-const choices = {
+export const choices = {
   blue: { name: "Sand", colors: {} },
   plum: { name: "Plum", colors: palette({ primary: ["#f6e5ea", "#1e141b"], secondary: ["#7c2f66", "#cf86ba"], tertiary: ["#006478", "#5fcbe0"], text: ["#27151f", "#f3e6ec"] }) },
   teal: { name: "Mint", colors: palette({ primary: ["#dcefe8", "#0e1a18"], secondary: ["#0f6b66", "#4fb3aa"], tertiary: ["#a81c62", "#ff93c0"], text: ["#10211f", "#e2f0ec"] }) },
@@ -165,6 +165,6 @@ const choices = {
 };
 
 export const themes = {
-  scorebook: { name: "Scorebook", first: "blue", choices },
-  courtside: { name: "Courtside", first: "cobalt", choices },
+  scorebook: { name: "Scorebook" },
+  courtside: { name: "Courtside" },
 };

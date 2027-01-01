@@ -79,7 +79,7 @@ html:root[data-theme] {
 /* Every grey surface gets the panels' hairline edge (--border-inner), not only the panels. :where keeps this weak, so an
    element's own coloured or state border still wins. Buttons, avatars and tiny badges stay borderless. */
 :root[data-theme] :where(.week-nav, .ap-who, .chips, .profile-tabs, header.top nav, .block-bar, .mu-card, .sp-stat, .lm-card, .bid-cell,
-  .live-big, .live-card, .nom-ideas, .sync-box, .sync-result, .section-card .panel, .wv-chip, .team-ranks-side,
+  .live-big, .live-card, .nom-ideas, .sync-box, .sync-result, .wv-chip, .team-ranks-side,
   .room-slot.filled, pre) { border: 1px solid var(--border-inner); }
 /* Card-shaped buttons (tonight's game rows, lockable-game cards) are grey surfaces too: the button reset above blanks them. */
 :root[data-theme] .ap :is(.ap-game, .ap-lock) { border-color: var(--border-inner); }
