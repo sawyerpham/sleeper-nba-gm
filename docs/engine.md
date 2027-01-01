@@ -1,9 +1,11 @@
-# How the engine decides
+# Decision Engine
 
 The math behind the lineup calls, and how it was measured. Function and file names refer to `backend/app/lockin/`.
 The formulas are also written out in [calculations.tex](calculations.tex). Back to the [README](../README.md).
 
-## The interesting problems
+The README has a diagram of each decision, starting at [Decision Pipeline](../README.md#decision-pipeline).
+
+## Technical Challenges
 
 **Lock or wait, decided by win probability.** In Lock-In each starting slot scores exactly one game a week: the game
 you lock, or else the slot's last game. Locking a finished game is final; waiting risks a worse last game. For each
@@ -14,7 +16,7 @@ computed backwards from his last game:
     V_k    = p · E[max(X_k, V_k+1)] + (1 − p) · V_k+1,     X_k ~ Normal(μ_k, μ_k · swing)
 
 where *p* is his chance to play (from his injury tag, back-to-backs and age), *μ* is Sleeper's projection scaled by
-0.925 (it runs high) and *swing* is one game's spread as a share of its mean: his own game-to-game variation pulled
+0.97 (it runs high) and *swing* is one game's spread as a share of its mean: his own game-to-game variation pulled
 toward the league's 0.45. The same recursion carries the second moment, so every open slot has its real variance:
 a questionable player's 60 % of a 20 is far less certain than a healthy player's 12. The call is not "which is
 bigger" but which gives the higher chance to win the matchup: the week's totals are summed and
@@ -69,7 +71,7 @@ card. Your answer also overrides the record, until he is seen on the bench after
 `data/season_lock_marks.json` for 14 days. For other teams an unsure game counts as lockable, so their chances aren't
 understated. A bench and return between two readings is missed: mark that game "Can't lock" on its card.
 
-## Measured
+## Model Evaluation
 
 The live finish estimate was backtested by replaying every finished game of the 2026-27 season so far (Oct 20 to
 Nov 11: **2,843 player games, 11,296 checkpoints** at the end of Q1, halftime, end of Q3 and mid-Q4), for rotation
@@ -89,17 +91,60 @@ the keep-or-swap call. The miss shrinks with the square root of the share of the
 0.36 of the pregame miss at those four checkpoints, against √share = 0.87 / 0.71 / 0.50 / 0.35), which is how a live
 game's spread is modelled. Reproduce with `python -m app.lockin.backtest_live` from `backend`.
 
-The week plan's inputs were fit on the first three weeks (**2,048 played games, 882 player weeks, 18 matchups**),
-replayed from Sleeper's own history. Reproduce with `python -m app.lockin.backtest_week` from `backend`.
+The week plan's original inputs, with projections scaled by 0.925, were fit on weeks 1-3 (**2,048 played games, 882 player weeks, 18 matchups**) and then tested,
+unchanged, on weeks 4-10 (**4,406 played games, 2,055 player weeks, 42 matchups**), all replayed from Sleeper's own history.
+Reproduce from `backend` with `python -m app.lockin.backtest_week <league_id> 1 3`, and `4 10` for the new weeks.
 
-| Check                                                        | before | now  | calibrated |
+| Check                                                        | weeks 1-3 (fit) | weeks 4-10 (new) | calibrated |
 |--------------------------------------------------------------|-------:|-----:|-----------:|
-| actual FP ÷ the plan's mean for a game                       | 0.926  | 1.00 | 1.00       |
-| actual one-game spread ÷ the plan's                          | 2.13   | 1.02 | 1.00       |
-| lock rule replayed: FP banked vs the wait value promised     | 8.58 vs 8.55 | 8.57 vs 8.71 | equal |
-| lock rule replayed: miss ÷ the plan's spread for the slot    | n/a    | 1.07 | 1.00       |
-| Monday win chance, Brier score (0.25 = coin flip)            | 0.246  | 0.247 | lower     |
-| real matchup margin ÷ the plan's spread for it               | 1.39   | 1.25 | 1.00       |
+| actual FP ÷ the plan's mean for a game                       | 1.00   | 1.05 | 1.00       |
+| actual one-game spread ÷ the plan's                          | 1.02   | 1.03 | 1.00       |
+| lock rule replayed: FP banked vs the wait value promised     | 8.57 vs 8.71 | 8.55 vs 8.25 | equal |
+| lock rule replayed: miss ÷ the plan's spread for the slot    | 1.07   | 1.10 | 1.00       |
+| Monday win chance, Brier score (0.25 = coin flip)            | 0.206  | 0.191 | lower     |
+| real matchup margin ÷ the plan's spread for it               | 1.54   | 1.32 | 1.00       |
 
-The game-level numbers are solid; 18 matchups are too few to judge the win chance itself (its Brier score moves by
-about 0.03 from sample noise alone), and real margins still run wider than the plan expects.
+Actual FP came to 0.926 of Sleeper's projections in weeks 1-3 and 0.970 in weeks 4-10, so the scale is now 0.97. To check
+that refitting helps on games it hasn't seen, each of weeks 4-10 was also graded with a scale fit only on the three weeks
+before it:
+
+| Weeks 4-10                                 | scale kept at 0.925 | refit on the 3 weeks before |
+|--------------------------------------------|-----:|-----:|
+| average miss per game, actual − expected FP | +0.39 | +0.12 |
+| lock rule: FP banked vs promised           | 8.55 vs 8.25 | 8.56 vs 8.54 |
+| win chance, Brier score                    | 0.191 | 0.191 |
+| real matchup margin ÷ the plan's spread    | 1.32 | 1.27 |
+
+Widening the matchup spread to fit past margins was tried the same way and left out: it made the win chance worse (Brier
+0.196). The first table was made with the scale at 0.925, so rerunning it now gives slightly different numbers.
+
+Real margins run wider than the plan expects in both periods. On the new weeks the team
+given the better chance won 30 of 42 matchups, and all 9 given 80% or more won, but 42 matchups are still few.
+
+Matchups are scored from the games Sleeper has each starter locked on (`real_points`), not its public matchup points, which
+name the wrong winner in 11 of these 60 matchups. Scored this way, every team's wins match the standings and its points come
+within 0.5 FP over the ten weeks. Earlier versions of this table used the public points. The replay takes each week's final
+rosters and Sleeper's saved projections, with no injury tags, so it knows a little more than anyone did on Monday.
+
+### Against the managers' own choices
+
+`backtest_managers.py` replays each team's week day by day with the app's lineup and lock calls, then compares the score with
+what the manager really got and with the same opponent's real score. The app sees no later scores, gets no credit for a
+game played on the bench, and may only use players who were on the team at the end of the week before and of that week. If
+a player's projection is missing because he sat out, the app expects him to play until that day. Weeks 4-10, without the
+app owner's own team (77 team weeks, 11 teams):
+
+| | managers | app, scale 0.925 (fit on weeks 1-3) | app, scale 0.97 (fit on these weeks) |
+|---|---:|---:|---:|
+| FP a week | 107.1 | 118.1 (+10.3%) | 118.2 (+10.4%) |
+| win rate  | 46.8% | 62.3% | 63.6% |
+
+With the 0.925 scale, the 95% range from resampling whole teams is +6.9 to +15.1 FP a week and +6.5 to +26.0 points of win
+rate. The app scored more in 83% of team weeks. The owner's own team, over 7 weeks, scored 1.6 FP a week more than the app.
+
+Limits: it is one league and a simulation, it assumes every call is followed, and part of the gain is never forgetting a
+lineup. Sleeper's saved projections are its final ones, which may be better than what managers saw. It makes no swaps
+during a day's games and decides by expected FP rather than win chance, so those features aren't measured. Any manager
+who already used the app has its help in their real score.
+
+Reproduce from `backend` with `python -m app.lockin.backtest_managers <league_id> 4 10 <your_roster_id>`.

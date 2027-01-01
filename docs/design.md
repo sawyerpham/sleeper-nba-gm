@@ -80,6 +80,8 @@ plain tags are grey text, and red, green and yellow are left for bad, good and d
 score has a pen circle, and the small possession arrow points at your row (and at the open page when the sidebar is collapsed). Numbers are in Geist Mono, no text is heavier than 600, and the win chance ring has 24 ticks, like a
 shot clock.
 
+![The lineup in the Scorebook theme, in light mode](scorebook.png)
+
 ## Courtside
 
 Courtside (`frontend/src/courtside/`) has its own layout for every page: a bar on top instead of a sidebar (at the bottom on a

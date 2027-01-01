@@ -35,7 +35,7 @@ from ..core.engine import roster
 from .calls import decided
 
 MIN_SWING, MAX_SWING, MIN_GAMES_FOR_SWING = 0.12, 0.6, 15
-PROJ_SCALE = 0.925
+PROJ_SCALE = 0.97
 SWING_CENTER, SWING_SHRINK = 0.45, 0.4
 PLAY_CHANCE = {"healthy": (0.97, 0.93), "day_to_day": (0.6, 0.9), "out_short_term": (0.0, 0.3),
                "out_long_term": (0.0, 0.0), "out_season": (0.0, 0.0)}

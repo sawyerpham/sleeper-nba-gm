@@ -53,7 +53,7 @@ played); \api{projections/nba/{year}/{week}} stats.}
 \section{One game's distribution}
 \subsection{Mean and spread before the tip}
 \begin{align}
-\mu &= 0.925\cdot\mathrm{FP}_{\text{proj}} &&\text{(\textbf{fitted}: Sleeper's projections ran 7.5\,\% high)}\\
+\mu &= 0.97\cdot\mathrm{FP}_{\text{proj}} &&\text{(\textbf{fitted} on weeks 4--10: Sleeper's projections ran 3\,\% high)}\\
 \sigma_{\text{own}} &= \clamp\!\Big(\frac{\operatorname{std}(\mathrm{FP}_{\text{last season}})}{\operatorname{mean}(\mathrm{FP}_{\text{last season}})},\,0.12,\,0.6\Big) \\
 s &= \begin{cases} 0.45 + 0.4\,(\sigma_{\text{own}} - 0.45) & n_{\text{last}}\ge 15,\ \text{mean}>0\\ 0.45 & \text{otherwise}\end{cases} &&\text{(\textbf{fitted})}\\
 \text{game} &\sim \mathcal N(\mu,\; s\,\mu)

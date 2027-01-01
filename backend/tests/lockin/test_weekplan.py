@@ -467,11 +467,13 @@ def test_lock_a_pf_c_player_at_pf_when_the_centers_need_the_c_slots():
     assert sab.slot == "PF" and c2.slot == "BN"
 
 
-def test_pg_sgs_locking_the_same_night_leave_a_pg_slot_for_the_pg_only_bench_player():
+def test_pg_sgs_locking_the_same_night_leave_a_pg_slot_for_the_pg_only_bench_player(monkeypatch):
     """Thursday 2026-12-10: Reaves and Porter (PG/SG) lock at SG, so the open PG slot gets Harden's (PG only) Saturday
     game and then SGA's Sunday one. Each call alone tied PG and SG and kept both at PG, shutting Harden out."""
+    from app.lockin import weekplan
     from app.lockin.weekplan import lock_slots, open_slot
 
+    monkeypatch.setattr(weekplan, "PROJ_SCALE", 0.925)
     thu = lambda fp, proj: Game("2026-12-10", proj, fp=fp, started=True)
     ps = [pp("reaves", ["PG", "SG"], "PG", [thu(14.9, 13.72)]),
           pp("porter", ["PG", "SG"], "PG", [thu(12.75, 4.5), Game("2026-12-12", 4.78)]),

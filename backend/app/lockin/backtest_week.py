@@ -1,6 +1,6 @@
 """Backtest of the week plan's inputs and win chance on finished weeks (weekplan.py).
 
-Run from backend: python -m app.lockin.backtest_week [league_id]
+Run from backend: python -m app.lockin.backtest_week [league_id] [first_week] [last_week]
 
   games     every projected game of a rotation player: did he play, and how far from Sleeper's projection he landed.
             Fits the one-game spread (swing_of) and the chance to play (PLAY_CHANCE, B2B_PLAY).
@@ -8,7 +8,8 @@ Run from backend: python -m app.lockin.backtest_week [league_id]
             worth): what the rule really banked against the wait value W it promised on Monday, and how far off it
             was against the spread wait_moments promised.
   matchups  each finished matchup replayed from Monday morning: every game still to come, the week planned for both
-            teams, then the predicted totals and win chance against Sleeper's final score.
+            teams, then the predicted totals and win chance against the real score, added up from the games
+            Sleeper has each starter locked on (its public matchup points name some wrong winners).
 
 Sleeper serves projections, stats and matchups for past weeks; responses are cached under data/cache/backtest_live/.
 ponytail: the lineup is the roster the week ended with (Sleeper keeps no Monday snapshot) and nobody carries an
@@ -25,7 +26,7 @@ import requests
 from ..main import build_default_state
 from . import weekplan
 from .backtest_live import cached
-from .service import SLEEPER, _slot_counts, actual_fp, projected_fp
+from .service import SLEEPER, _slot_counts, actual_fp, http_fetch, projected_fp, read_picks
 from .weekplan import MAX_SWING, MIN_GAMES_FOR_SWING, MIN_SWING, Game, PlanPlayer, plan_week, swing_of, team_total, wait_moments, wait_value, win_chance
 
 MIN_PROJ_MIN = 15.0
@@ -44,20 +45,23 @@ def rms(xs: list[float]) -> float:
     return math.sqrt(sum(x * x for x in xs) / len(xs)) if xs else 0.0
 
 
-def load(league_id: str) -> dict:
+def load(league_id: str, first: int = 1, last: int | None = None) -> dict:
     """Everything the reports need: the session, the finished weeks' projections, stats and matchups, the schedule."""
-    session = build_default_state().get_session(league_id)
+    state = build_default_state()
+    session = state.get_session(league_id)
     lg = session.league
     year, lid = lg.roster_season.split("-")[0], lg.sleeper_league_id
     get = lambda name, url: cached(name, lambda: requests.get(url, timeout=30).json())
     now = requests.get(f"{SLEEPER}/v1/state/nba", timeout=30).json()["week"]
-    weeks = list(range(1, now))
+    weeks = list(range(first, min(now, (last or now) + 1)))
+    fetch = http_fetch(state.platform)
     return {"session": session, "weeks": weeks,
             "schedule": get(f"wk_schedule_{year}_{now}.json", f"{SLEEPER}/schedule/nba/regular/{year}"),
             "league": get(f"wk_league_{lid}_{now}.json", f"{SLEEPER}/v1/league/{lid}"),
             "proj": {w: get(f"wk_proj_{year}_{w}.json", f"{SLEEPER}/projections/nba/{year}/{w}?season_type=regular") for w in weeks},
             "stats": {w: get(f"wk_stats_{year}_{w}.json", f"{SLEEPER}/stats/nba/{year}/{w}?season_type=regular") for w in weeks},
-            "matchups": {w: get(f"wk_matchups_{lid}_{w}.json", f"{SLEEPER}/v1/league/{lid}/matchups/{w}") for w in weeks}}
+            "matchups": {w: get(f"wk_matchups_{lid}_{w}.json", f"{SLEEPER}/v1/league/{lid}/matchups/{w}") for w in weeks},
+            "picks": {w: read_picks(fetch, lid, w) for w in weeks}}
 
 
 def game_rows(d: dict) -> list[dict]:
@@ -139,6 +143,26 @@ def report_policy(rows: list[dict]) -> None:
           f"  miss / predicted spread {rms([(o[2] - o[1]) / o[4] for o in out if o[4]]):.2f}   (1.0 = calibrated)\n")
 
 
+def real_points(d: dict, week: int) -> dict[int, float]:
+    if not d["picks"].get(week):
+        raise SystemExit(f"Sleeper's locks for week {week} couldn't be read, so its matchups can't be scored")
+    scoring = d["session"].league.scoring
+    stats = {(str(e["player_id"]), str(e["game_id"])): e.get("stats") or {} for e in d["stats"][week] or []}
+    team_of = {str(e["player_id"]): e.get("team") for e in d["stats"][week] or []}
+    last_game: dict[str, tuple[str, str]] = {}
+    for g in d["schedule"]:
+        if int(g["week"]) == week:
+            for side in ("home", "away"):
+                team = g[side]["team"]
+                last_game[team] = max(last_game.get(team, ("", "")), (g["date"], str(g["game_id"])))
+    out = {}
+    for m in d["matchups"][week] or []:
+        locked = d["picks"][week].get(m["roster_id"], {})
+        games = [(sid, locked.get(sid) or last_game.get(team_of.get(sid), ("", ""))[1]) for sid in m.get("starters") or []]
+        out[m["roster_id"]] = round(sum(actual_fp(stats[g], scoring) for g in games if g in stats), 2)
+    return out
+
+
 def matchup_rows(d: dict) -> list[dict]:
     """One row per finished matchup: both teams' predicted (mean, variance) on Monday, the win chance, the real scores."""
     session = d["session"]
@@ -168,13 +192,14 @@ def matchup_rows(d: dict) -> list[dict]:
             plan_week(players, counts)
             return team_total(players)
 
+        points = real_points(d, w)
         pairs: dict[int, list[dict]] = {}
         for m in d["matchups"][w] or []:
             if m.get("matchup_id"):
                 pairs.setdefault(m["matchup_id"], []).append(m)
         for a, b in (p for p in pairs.values() if len(p) == 2):
             ta, tb = team(a), team(b)
-            out.append({"week": w, "a": ta, "b": tb, "pa": a["points"], "pb": b["points"], "win": win_chance(ta, tb)})
+            out.append({"week": w, "a": ta, "b": tb, "pa": points[a["roster_id"]], "pb": points[b["roster_id"]], "win": win_chance(ta, tb)})
     return out
 
 
@@ -199,7 +224,7 @@ def report_matchups(rows: list[dict]) -> None:
 
 
 if __name__ == "__main__":
-    data = load(sys.argv[1] if len(sys.argv) > 1 else "tobedecided")
+    data = load(sys.argv[1] if len(sys.argv) > 1 else "tobedecided", *map(int, sys.argv[2:4]))
     report_games(game_rows(data))
     report_policy(game_rows(data))
     report_matchups(matchup_rows(data))
