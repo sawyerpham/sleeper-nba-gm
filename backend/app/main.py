@@ -32,7 +32,7 @@ from .core.services.app_state import AppState, PullAlreadyRunning
 from .core.services.league_repository import LeagueNotFound
 from .draft import api as draft
 from .lockin import api as season
-from .lockin import service
+from .lockin import lineups, service
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +103,7 @@ def create_app(state: AppState | None = None) -> FastAPI:
             notify.start_watcher(app.state.app_state)
             ai.start(app.state.app_state)
             warm.start(app.state.app_state)
+            lineups.start(app.state.app_state)
             threading.Thread(target=upgrade_leagues, args=(app.state.app_state,), name="upgrade-leagues", daemon=True).start()
         yield
 

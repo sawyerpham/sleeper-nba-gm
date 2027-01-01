@@ -237,10 +237,12 @@ export const lockableOf = (p) => {
 };
 export const pct = (x) => `${((x ?? 0) * 100).toFixed(1)}%`;   // win chances: one decimal everywhere
 
-export function gameFacts(g, i, { games, today, lockDate, lockable, benched, stuck, hurt, day, team, full }) {
+export function gameFacts(g, i, { games, today, lockDate, lockable, check, benched, stuck, hurt, day, team, full }) {
   const played = g.fp != null, live = g.state === "in" || (played && g.state !== "post");
   const later = games.slice(i + 1).some((x) => x.state !== "pre" || x.fp != null);
-  const dead = lockDate ? g.date !== lockDate : (g.state === "post" && (later || !lockable)) || (live && benched);
+  const known = !lockDate && check?.date === g.date ? check.state : null;
+  const unsure = known === "unsure" && g.state === "post" && !later;
+  const dead = lockDate ? g.date !== lockDate : known === "no" || (g.state === "post" && !unsure && (later || !lockable)) || (live && benched);
   const upcoming = g.state === "pre" && !played && !dead;
   const out = hurt && upcoming && (g.date === today || g.proj == null);
   const sits = !out && stuck && upcoming && (g.date === day || g.date === today);
@@ -251,19 +253,19 @@ export function gameFacts(g, i, { games, today, lockDate, lockable, benched, stu
     played && g.min != null && !g.box && `${Math.round(g.min)} MIN`,
     g.b2b && g.state === "pre" && "2nd night of a back-to-back",
     g.beat != null && `${Math.round(g.beat * 100)}% to score higher this week`,
-    lockDate === g.date ? "locked" : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead && "can't be locked",
+    lockDate === g.date ? "locked" : out ? "he's out" : sits ? `can't be locked: ${stuck}` : dead ? "can't be locked" : unsure && "check Sleeper: this may not be lockable",
   ].filter(Boolean).join("\n") + (g.box ? `\n${boxLine(g.box, g.min)}` : "");
   const pace = live && g.pace != null && g.proj != null ? (g.pace >= g.proj ? "up" : "down") : "";
-  return { played, live, dead, upcoming, out, sits, exp, tip, pace };
+  return { played, live, dead, unsure, upcoming, out, sits, exp, tip, pace };
 }
 
 export const EstMark = ({ pace }) => (pace ? <span className="est-mark" role="img" aria-label={pace === "up" ? "Above projection" : "Below projection"}>{pace === "up" ? "▲" : "▼"} </span> : null);
 
-function GameChips({ games, today, lockDate, lockable, benched, stuck, hurt, day, lane, team, onOpen }) {
+function GameChips({ games, today, lockDate, lockable, check, benched, stuck, hurt, day, lane, team, onOpen }) {
   const graph = useNarrow();
   if (!games.length) return lane ? <span className="chips-lane"><span className="muted small">no games</span></span> : <span className="muted small">no games</span>;
   const chips = games.map((g, i) => {
-        const { played, live, dead, upcoming, out, sits, exp, tip, pace } = gameFacts(g, i, { games, today, lockDate, lockable, benched, stuck, hurt, day, team, full: graph });
+        const { played, live, dead, upcoming, out, sits, exp, tip, pace } = gameFacts(g, i, { games, today, lockDate, lockable, check, benched, stuck, hurt, day, team, full: graph });
         const at = timeOf(g.tip).replace(":00", "").replace(/\sPM/, "p").replace(/\sAM/, "a");
         return (
           <span key={g.date} data-press={onOpen && g.event ? "" : undefined} onClick={onOpen && g.event ? (e) => { e.stopPropagation(); onOpen(g); } : undefined}
@@ -363,7 +365,7 @@ const PlayerCard = React.memo(function PlayerCard({ data, r, open, openGame, stu
             {p.nick && nicks && <span className="nick"> “{p.nick}”</span>}</div>
         </div>
         </div>
-        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={day} lockDate={locked ? r.lock_date : null} lockable={r.x != null} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane}
+        <GameChips key={r.sid} games={p.games} team={p.team} today={data.today} day={day} lockDate={locked ? r.lock_date : null} lockable={r.x != null} check={r.lock_check} benched={!starter} stuck={stuck} hurt={isOut(p.injury_tag)} lane={lane}
           onOpen={openGame ? (g) => openGame({ game: g, team: p.team, sid: r.sid, name: r.name }) : null} />
       </div>
     </div>

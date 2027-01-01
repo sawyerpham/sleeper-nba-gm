@@ -228,6 +228,19 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-lock-who > span:last-child { display: grid; min-width: 0; line-height: 1.35; }
   & .sb-lock-who b { overflow: hidden; font-size: 15px; text-overflow: ellipsis; }
   & .sb-lock-who small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  & .sb-asks { margin-top: 24px; }
+  & .sb-asks h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  & .sb-asks p { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
+  & .sb-asks ul { margin: 0; padding: 0; list-style: none; }
+  & .sb-asks li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; border-top: var(--hair); }
+  & .sb-asks button.sb-lock-who { padding: 0; border: 0; background: none; font-weight: 400; text-align: left; }
+  & .sb-answer { display: grid; justify-items: end; gap: 4px; }
+  & .sb-answer .sb-seg { width: auto; }
+  & .sb-answer .sb-seg button { flex: none; padding: 2px 10px; overflow: visible; white-space: nowrap; }
+  & .sb-answer small { color: var(--danger); font-size: 13px; }
+  & .sb-can-lock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 16px 0; }
+  & .sb-can-lock > span { display: grid; }
+  & .sb-can-lock > span small { color: var(--muted); font-size: 13px; }
   & .sb-track { position: relative; height: 40px; margin: 0 28px; }
   & .sb-track i { position: absolute; top: 12px; }
   & .sb-track .line { inset: 12px -28px auto; height: 1px; background: var(--border); }
@@ -273,6 +286,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-legend .ring { width: 18px; height: 10px; border: 1.5px solid var(--you); border-radius: 50%; transform: rotate(-6deg); }
   & .sb-legend .due { width: 12px; height: 12px; border-radius: 3px; background: var(--today); }
   & .sb-legend .gone { width: 14px; border-top: 1.5px solid var(--muted); }
+  & .sb-legend .ask { color: var(--you-t); font-style: normal; font-weight: 600; }
   & .sb-legend .bar { width: 16px; height: 8px; border-radius: 2px; background: var(--secondary); }
   & .sb-legend .bar.rest { background: var(--progress); }
   & .sb-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--panel-2); }
@@ -320,6 +334,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-cell.locked b::after { content: ""; position: absolute; inset: -3px -9px; border: 1.5px solid var(--you); border-radius: 50%; transform: rotate(-6deg); }
   & .sb-cell.locked b + small { margin-top: 3px; }
   & .sb-cell.dead b { color: var(--muted); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; }
+  & .sb-cell.unsure b::after { content: "?"; position: absolute; left: calc(100% + 2px); color: var(--you-t); }
   & .sb-cell:is(.out, .sits) b { color: var(--muted); font-weight: 400; }
   & .ap-flash { animation: none; background: var(--you-soft); }
 

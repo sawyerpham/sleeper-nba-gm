@@ -70,6 +70,7 @@ class Game:
     clock: float = 0.0
     b2b: bool = False
     vet: bool = False
+    dead: bool = False
 
 
 @dataclass
@@ -99,6 +100,7 @@ class PlanPlayer:
     slot_zero: float = 0.0
     slot_from: list = field(default_factory=list)
     lock_at: list = field(default_factory=list)
+    lock_check: dict | None = None
 
 
 @dataclass
@@ -298,13 +300,13 @@ def plan_week(players: list[PlanPlayer], slot_counts: dict[str, int], sit=frozen
         played = [g for g in p.games if g.fp is not None]
         remaining = [g for g in p.games if not g.started]
         live = next((g for g in p.games if g.live), None)
-        if live and p.locked is None and p.slot in starting:
+        if live and not live.dead and p.locked is None and p.slot in starting:
             remaining = [live] + remaining
         p.x, p.x_final, p.win_lock, p.win_wait = None, False, None, None
         if p.locked is None and p.slot in starting and played:
             last = played[-1]
             later_started = any(g.started for g in p.games if g.date > last.date)
-            if not later_started:
+            if not later_started and not last.dead:
                 p.x, p.x_final = last.fp, not last.live
         p.w, p.w_var, p.w_zero = wait_moments(remaining, p.swing, p.injury) if p.locked is None else (0.0, 0.0, 0.0)
         p.value = p.locked if p.locked is not None else max(p.x or 0.0, p.w)
@@ -349,8 +351,12 @@ class TodayLineup:
 
 
 def sits_out(p: PlanPlayer, g: Game | None) -> bool:
-    """Ruled OUT and hasn't played a minute of this game: he scores exactly 0 in it."""
-    return p.injury in OUT and g is not None and not (g.min or g.fp)
+    """This game can't count for his slot: it can't be locked (Game.dead), or he is ruled OUT and hasn't played a minute of it."""
+    return g is not None and (g.dead or (p.injury in OUT and not (g.min or g.fp)))
+
+
+def awaits_answer(p: PlanPlayer) -> bool:
+    return p.locked is None and bool(p.lock_check) and p.lock_check["final"] and p.lock_check["state"] == "unsure"
 
 
 def _today(p: PlanPlayer, today: str) -> Game | None:
@@ -407,7 +413,7 @@ def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: st
     check-in a call on a game still being played is only a check (_unsettled)."""
     playing = {id(p) for p in players if _today(p, today) and _today(p, today).started and not sits_out(p, _today(p, today))}
     live_today = {id(p) for p in players if id(p) in playing and _today(p, today).live}
-    pinned = [p for p in players if p.slot in slot_counts and (p.locked is not None or id(p) in playing)]
+    pinned = [p for p in players if p.slot in slot_counts and (p.locked is not None or id(p) in playing or awaits_answer(p))]
     free = [p for p in players if p not in pinned and id(p) not in live_today and p.slot != "IR" and p.locked is None]
     tier1 = [p for p in free if p.action == "LOCK"]
     plays = [p for p in free if p not in tier1 and _today(p, today) and not _today(p, today).started and p.injury not in OUT]
@@ -515,6 +521,8 @@ def given_up(p: PlanPlayer) -> float:
     last = next((g for g in reversed(p.games) if g.fp is not None), None)
     if last is None:
         return p.value
+    if last.dead:
+        return 0.0
     return live_estimate(replace(last, live=True)) if not last.final and last.period else last.fp
 
 
@@ -607,7 +615,7 @@ def today_watch(players: list[PlanPlayer], today: str, seat: dict[int, str | Non
     judge(starter, backup, call, his slot) -> (win chance keeping, swapping) decides KEEP / SWAP, and which starter makes
     way, instead of expected FP. Not asked when his game beats the backup's and he has later games (call "open" False)."""
     lines, candidates = [], {}
-    starters = [p for p in players if seat.get(id(p)) and p.locked is None and _today(p, today)]
+    starters = [p for p in players if seat.get(id(p)) and p.locked is None and _today(p, today) and not _today(p, today).dead]
     bench = [p for p in players if not seat.get(id(p)) and p.slot != "IR" and p.locked is None
              and _today(p, today) and not _today(p, today).started and p.injury not in OUT]
     for p in players:

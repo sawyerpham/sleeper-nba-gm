@@ -51,6 +51,24 @@ games plus each unlocked starter's last scheduled one give all 108 results of we
 0.01 FP a team-week, where the public API's matchup points miss by 3.4 and get 90 results. If that
 endpoint can't be read, the last good answer stands.
 
+**Which games can still be locked.** Sleeper doesn't publish this: its endpoint has a `starters_by_date` field, but it
+was empty for every team in weeks 9-11 of 2026-27. A game is lockable only if the player was in a starting slot at
+tip-off and hasn't been benched since, so the app keeps its own record (`lineups.py`). It reads every linked league's
+starters each minute from two hours before a tip until the games end, and every 15 minutes otherwise, into
+`data/cache/lineups/`.
+
+| What the record shows | Result |
+|---|---|
+| Starting before and after the tip, never benched since | lockable |
+| On the bench 15 minutes or more after the tip, at any later time | not lockable |
+| Anything else: swapped in around the tip, or no reading within 20 minutes of it | unsure |
+
+The 15 minutes allow for games that tip later than scheduled. An unsure game of yours isn't offered as a lock, and its
+player isn't benched by today's lineup, until you answer "Can lock" or "Can't lock" on the Today page or the game's
+card. Your answer also overrides the record, until he is seen on the bench after it. Answers are kept in
+`data/season_lock_marks.json` for 14 days. For other teams an unsure game counts as lockable, so their chances aren't
+understated. A bench and return between two readings is missed: mark that game "Can't lock" on its card.
+
 ## Measured
 
 The live finish estimate was backtested by replaying every finished game of the 2026-27 season so far (Oct 20 to

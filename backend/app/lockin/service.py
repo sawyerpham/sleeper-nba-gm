@@ -36,6 +36,7 @@ from nba_fantasy_shared.storage.json_store import JsonStore
 
 from ..config import DEFAULT_DATA_DIR
 from ..history import log_averages
+from .lineups import forget_marks, lock_state, mark_key, read_lineups, read_marks
 
 CT = ZoneInfo("America/Chicago")
 ET = ZoneInfo("America/New_York")   # the NBA's game dates are Eastern
@@ -582,6 +583,11 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
     for m in (m for sides in pairs.values() for m in sides):
         m["picks"] = {sid: day_of[g] for sid, g in picks.get(m["roster_id"], {}).items() if g in day_of}
         picked_score(m, players)
+    if week == current_week(weeks, today):
+        seen, marks = read_lineups(DATA_STORE, lid, week), read_marks(DATA_STORE, lg.league_id)
+        my_rosters = {t["roster_id"] for t in teams if t["is_user"]}
+        for m in (m for sides in pairs.values() for m in sides):
+            m["lockable"] = lockable_games(m, players, seen.get(str(m["roster_id"]), []), marks if m["roster_id"] in my_rosters else {})
 
     team_games: dict[str, int] = {}
     for (d, team) in plays:
@@ -761,6 +767,12 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
     return out
 
 
+def lockable_games(side: dict, players: dict[str, dict], spans: list[dict], marks: dict[str, dict]) -> dict[str, dict[str, str]]:
+    return {sid: {g["date"]: lock_state(spans, sid, g["tip"], marks.get(mark_key(sid, g["date"])))
+                  for g in players[sid]["games"] if g["state"] != "pre" or g["fp"] is not None}
+            for sid in side["starters"] or [] if sid in players}
+
+
 def picked_score(side: dict, players: dict[str, dict]) -> None:
     """A matchup side's points from Sleeper's own locks (side["picks"]): each player counts the game he is locked on, else
     his latest scheduled game that has started, 0 if he missed it (Sleeper's rule for the last game of the week)."""
@@ -791,6 +803,7 @@ def forget_league(store, league_id: str) -> None:
                 if data.pop(league_id, None) is not None:
                     store.write_json(rel, data)
     forget_brief(store, league_id)
+    forget_marks(store, league_id)
 
 
 def read_watch(store, league_id: str) -> list[int]:
@@ -837,6 +850,7 @@ def _plan_players(session, view: dict, team: dict):
         return bool(now and g["tip"] and datetime.fromisoformat(g["tip"].replace("Z", "+00:00")) <= now)
     out, locks = [], {}
     picks = side.get("picks") or {}
+    lockable = {} if over else side.get("lockable") or {}
     for sid in roster_ids:
         p = view["players"].get(sid)
         if p is None:
@@ -856,9 +870,26 @@ def _plan_players(session, view: dict, team: dict):
         if locked is None and final:
             locked = 0.0
         locks[sid] = ("no" if locked is None else "locked", when if locked is not None else None)
+        check = None
+        if slot not in ("BN", "IR") and locked is None and sid in lockable:
+            check = _lock_check(games, lockable[sid], bool(team.get("is_user")))
+        elif slot in ("BN", "IR") and lockable:
+            for g in games:
+                g.dead = g.final
         out.append(PlanPlayer(sid=sid, name=p["name"], eligibility=p["pos"], games=games, slot=slot, locked=locked,
-                              swing=swing, injury=p["injury"]))
+                              swing=swing, injury=p["injury"], lock_check=check))
     return out, locks, {**side, "over": over}
+
+
+def _lock_check(games, states: dict[str, str], mine: bool) -> dict | None:
+    for g in games:
+        state = states.get(g.date, "yes")
+        g.dead = g.started and (state == "no" or (state == "unsure" and mine and not g.live))
+    last = next((g for g in reversed(games) if g.started), None)
+    if last is None or last.fp is None or last.date not in states:
+        return None
+    state = states[last.date]
+    return {"date": last.date, "fp": last.fp, "final": not last.live, "state": "yes" if state == "unsure" and not mine else state}
 
 
 def locked_scores(session, view: dict) -> None:
@@ -1111,7 +1142,7 @@ def _player_out(q, locks: dict) -> dict:
             "win_lock": round(q.win_lock, 3) if q.win_lock is not None else None,
             "win_wait": round(q.win_wait, 3) if q.win_wait is not None else None,
             "slot_w": round(q.slot_w, 2) if q.slot_w is not None else None, "slot_from": [list(d) for d in q.slot_from],
-            "lock_at": q.lock_at, "x_final": q.x_final}
+            "lock_at": q.lock_at, "x_final": q.x_final, "lock_check": q.lock_check}
 
 
 INJURY_TTL = 10 * 60   # this week's projections, the injury feed: Sleeper's CDN refreshes them every 10 min (max-age=600)
