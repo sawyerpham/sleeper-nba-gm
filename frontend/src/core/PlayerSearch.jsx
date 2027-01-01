@@ -37,18 +37,20 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   };
   const [q, setQ] = useState("");
   const [hits, setHits] = useState([]);
-  const [open, setOpen] = useState(false), [answered, setAnswered] = useState("");
+  const [open, setOpen] = useState(false), [answered, setAnswered] = useState(""), [settled, setSettled] = useState("");
   const timer = useRef(null);
   const input = useRef(null);
 
   const needle = q.trim().toLowerCase();
   const teams = onSelectTeam && needle.length >= 2 ? TEAMS.filter((t) => t.abbr.toLowerCase() === needle || t.name.toLowerCase().includes(needle)) : [];
-  const mgrs = onSelectManager && managers && needle.length >= 2
-    ? managers.filter((m) => [m.user, m.name].some((x) => x?.toLowerCase().includes(needle))) : [];
+  const settledNeedle = settled.trim().toLowerCase();
+  const mgrs = onSelectManager && managers && needle.length >= 2 && settledNeedle.length >= 2
+    ? managers.filter((m) => [m.user, m.name].some((x) => x?.toLowerCase().includes(settledNeedle))) : [];
 
   useEffect(() => {
     if (!q.trim()) {
       setHits([]);
+      setSettled("");
       return undefined;
     }
     clearTimeout(timer.current);
@@ -56,8 +58,9 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
       api.get("/players" + qs({ q, limit: 12, league_id: leagueId, everything: recent || undefined })).then((rows) => {
         setHits(rows);
         setAnswered(q);
+        setSettled(q);
         if (document.activeElement === input.current) setOpen(true);
-      }).catch(() => setHits([]));
+      }).catch(() => { setHits([]); setSettled(q); });
     }, 150);
     return () => clearTimeout(timer.current);
   }, [q, leagueId]);
@@ -72,7 +75,7 @@ export default function PlayerSearch({ leagueId, onSelect, onSelectTeam, manager
   // A misspelling comes back as the closest players, teams and managers (close): only shown when nothing here matches as typed.
   const found = hits.filter((r) => !r.close || !(mgrs.length || teams.length))
     .map((r) => (r.roster_id != null ? managers?.find((m) => m.roster_id === r.roster_id) : r.abbr ? TEAMS.find((t) => t.abbr === r.abbr) : r)).filter(Boolean);
-  const rows = needle ? [...mgrs, ...teams, ...found] : [];
+  const rows = needle ? [...teams, ...found, ...mgrs] : [];
   const showPast = !needle && past.length > 0;
 
   /** One result: a manager, an NBA team or a player. `extra`: what goes at its right end. */
