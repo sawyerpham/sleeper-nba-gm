@@ -137,7 +137,7 @@ flowchart TB
     end
 
     subgraph disk["Data folder"]
-        json[("<b>JSON files</b><br/>leagues, pulled stats, lineup record,<br/>your lock answers, news facts")]
+        json[("<b>JSON files</b><br/>leagues, pulled stats, lineup record,<br/>news facts")]
         sqlite[("<b>SQLite</b><br/>accounts, past seasons")]
     end
 
@@ -180,7 +180,7 @@ flowchart TB
 flowchart TD
     data["<b>Sleeper and ESPN</b><br/>projections, scores, tip times, injuries, locks"] --> players
     news["<b>News facts, premium only</b><br/>ruled out, cleared, minutes limit"] --> players
-    record["<b>Lineup record and your answers</b><br/>which games can still be locked"] --> players
+    record["<b>Lineup record</b><br/>which games can still be locked"] --> players
     players["<b>Each player's week, for you and your opponent</b><br/>chance to play, expected points and spread of every game"]
     players --> seat["<b>Seat both teams</b><br/>highest value first, players slide<br/>between positions they fit"]
     seat --> win["<b>Win chance</b><br/>your total and spread against theirs"]
@@ -206,16 +206,12 @@ First whether the game can still be locked (`lock_state`), then whether it shoul
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 35}}}%%
 flowchart TD
-    start(["A starter's latest game is final and he isn't locked"]) --> cant{{"Did you answer<br/>Can't lock?"}}
-    cant -->|yes| no["<b>NOT LOCKABLE</b><br/>this game can't count"]
-    cant -->|no| benched{{"Seen on the bench 15+ min after tip,<br/>and after any Can lock answer?"}}
-    benched -->|yes| no
-    benched -->|no| can{{"Did you answer<br/>Can lock?"}}
-    can -->|yes| next
-    can -->|no| seen{{"Recorded as starting before and after tip,<br/>with readings 20 min apart at most,<br/>and never benched since?"}}
+    start(["A starter's latest game is final and he isn't locked"]) --> benched{{"Seen on the bench 15+ min after tip?"}}
+    benched -->|yes| no["<b>NOT LOCKABLE</b><br/>this game can't count"]
+    benched -->|no| seen{{"Recorded as starting before and after tip,<br/>with readings 20 min apart at most,<br/>and never benched since?"}}
     seen -->|yes| next
     seen -->|"no: unsure"| whose{{"Whose player?"}}
-    whose -->|yours| ask["<b>ASK YOU</b><br/>Can lock or Can't lock, on Today<br/>he keeps his slot until you answer"]
+    whose -->|yours| keep["<b>NO SUGGESTION</b><br/>he keeps his slot"]
     whose -->|"another team's"| next
     next{{"Has his next game started?"}} -->|yes| gone["<b>TOO LATE</b><br/>the newer game replaces it"]
     next -->|no| seated{{"Does the best plan for the week<br/>give him a slot?"}}
@@ -240,7 +236,7 @@ Players line up for slots in this order (`plan_today`, `seat_players`).
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 35}}}%%
 flowchart TD
-    start(["Every player on your roster, except IR"]) --> fixed{{"In a starting slot, and locked,<br/>already tipped today,<br/>or waiting for your lock answer?"}}
+    start(["Every player on your roster, except IR"]) --> fixed{{"In a starting slot, and locked,<br/>already tipped today,<br/>or not sure his game can be locked?"}}
     fixed -->|yes| stay["<b>STAYS</b><br/>in his slot"]
     fixed -->|no| tolock{{"Has a finished game<br/>the plan says to lock?"}}
     tolock -->|yes| first["<b>1st in line</b>"]

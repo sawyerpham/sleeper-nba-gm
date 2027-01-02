@@ -1,13 +1,11 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
 
 from app.lockin import lineups, service
-from app.lockin.service import _plan_players, week_view
+from app.lockin.service import _plan_players
 from app.lockin.weekplan import Game, PlanPlayer, plan_today, plan_week
-from tests.lockin.test_season import _lock_world
-from tests.test_session import fixture_world  # noqa: F401
 
 TIP = datetime(2026, 10, 21, 0, 0, tzinfo=timezone.utc)
 ISO = "2026-10-21T00:00Z"
@@ -37,24 +35,8 @@ def test_moving_between_starting_slots_keeps_the_game():
     assert len(spans) == 1 and lineups.lock_state(spans, "a", ISO) == "yes"
 
 
-def test_your_answer_wins_until_he_is_seen_benched_again():
-    spans = watched(service.DATA_STORE, (-10, ["b"]), (60, ["b"]), (70, ["a"]))
-    mark = lambda ok: {"lockable": ok, "at": (TIP + timedelta(minutes=80)).isoformat()}
-    assert lineups.lock_state(spans, "a", ISO, mark(True)) == "yes"
-    assert lineups.lock_state(watched(service.DATA_STORE, (90, ["b"]), (95, ["a"])), "a", ISO, mark(True)) == "no"
-    assert lineups.lock_state([], "a", None, mark(True)) == "yes"
-    assert lineups.lock_state([], "a", None, mark(False)) == "no"
+def test_a_game_without_a_tip_time_is_unsure():
     assert lineups.lock_state([], "a", None) == "unsure"
-
-
-def test_marks_are_kept_per_league_and_old_ones_dropped():
-    store = service.DATA_STORE
-    lineups.write_mark(store, "one", "a", date(2026, 10, 1), False, TIP)
-    lineups.write_mark(store, "one", "a", date(2026, 10, 20), False, TIP)
-    lineups.write_mark(store, "two", "a", date(2026, 10, 20), True, TIP)
-    assert list(lineups.read_marks(store, "one")) == ["a|2026-10-20"]
-    service.forget_league(store, "one")
-    assert lineups.read_marks(store, "one") == {} and lineups.read_marks(store, "two")["a|2026-10-20"]["lockable"]
 
 
 def _jenkins(state, is_user=True):
@@ -77,7 +59,7 @@ def test_a_game_played_on_the_bench_is_never_offered_as_a_lock():
         assert p.lock_check == {"date": "2026-12-30", "fp": 9.4, "final": True, "state": state}
 
 
-def test_an_unsure_starter_keeps_his_slot_until_you_answer():
+def test_an_unsure_starter_keeps_his_slot():
     day = "2026-10-22"
     for state, seated in (("unsure", "s"), ("no", "b")):
         check = {"date": "2026-10-21", "fp": 10.0, "final": True, "state": state}
@@ -100,16 +82,6 @@ def test_a_starter_swapped_in_mid_game_can_make_way_for_a_later_player():
     assert live.x is None and live.value == 0
     lineup = plan_today([live, later], {"PG": 1}, day, now="2026-10-22T00:30Z")
     assert lineup.seats["PG"] == ["b"] and not [w for w in lineup.watch if w["kind"] == "swap"]
-
-
-def test_the_week_view_marks_your_games_only(fixture_world):
-    s, canned, fetch = _lock_world(fixture_world)
-    s.managers[0] = s.managers[0].model_copy(update={"is_user": True})
-    store, view = service.DATA_STORE, lambda: week_view(s, fetch, 1, today=date(2026, 10, 23))["matchups"][0]
-    for sid in ("a", "c"):
-        lineups.write_mark(store, s.league.league_id, sid, date(2026, 10, 20), False, TIP)
-    mine, theirs = view()
-    assert mine["lockable"]["a"]["2026-10-20"] == "no" and theirs["lockable"]["c"]["2026-10-20"] == "unsure"
 
 
 def test_the_recorder_reads_each_sleeper_league_once(monkeypatch):

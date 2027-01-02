@@ -1,5 +1,5 @@
 """In-season: the fantasy week (matchups, standings, per-game projections and scores) from Sleeper + ESPN, the week
-plan (lock / pass / today's lineup), your lock answers, any player's season page and waiver claims."""
+plan (lock / pass / today's lineup), any player's season page and waiver claims."""
 
 from __future__ import annotations
 
@@ -9,14 +9,13 @@ import time
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from ..auth import limited
 from ..core.api.deps import _session, get_state
 from ..core.api.players import _team_role, team_rosters
 from ..core.services.app_state import AppState
 from ..history import DB_NAME, career, depth_chart, draft_class, log_averages, player_log, player_seasons
-from .lineups import write_mark
 from .service import (
     LIMITER,
     _cache,
@@ -298,18 +297,6 @@ def news(league_id: str, request: Request, state: AppState = Depends(get_state))
         for n in out.get("mine", []):
             n["ai"] = take.get(story_key(n["sid"], n))
     return out
-
-
-class LockMark(BaseModel):
-    sid: str = Field(pattern=r"^[A-Za-z0-9]{1,16}$")
-    date: date
-    lockable: bool
-
-
-@router.post("/lockable")
-def set_lockable(league_id: str, body: LockMark, state: AppState = Depends(get_state)) -> dict:
-    _session(state, league_id)
-    return {"marks": write_mark(state.store, league_id, body.sid, body.date, body.lockable, datetime.now(timezone.utc))}
 
 
 class Watch(BaseModel):

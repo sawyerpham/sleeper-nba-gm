@@ -23,7 +23,6 @@ import { BestPicks, DraftYears, ResearchLink } from "../lockin/DraftLook.jsx";
 import { PlayerOrigin } from "../core/OriginLogo.jsx";
 import { SeasonCareer, SeasonHistory, SeasonLog } from "../lockin/SeasonProfile.jsx";
 import { fmt, tipInfo, todayIso } from "../lockin/tz.js";
-import LockAnswer from "./LockAnswer.jsx";
 import { Note } from "./News.jsx";
 import { Section, Tabs, Who } from "./parts.jsx";
 
@@ -253,12 +252,6 @@ function Team({ abbr, s, leagueId }) {
   );
 }
 
-const CAN_LOCK = {
-  yes: "The app has this as lockable. Change it if Sleeper says otherwise.",
-  no: "The app has this as not lockable. Change it if Sleeper says otherwise.",
-  unsure: "The app isn't sure. Check in Sleeper.",
-};
-
 function Game({ sel, s, leagueId }) {
   const { event, date, team, opp, state } = sel.game, data = s.data;
   const [g, error] = useCard(`/leagues/${leagueId}/season/game` + qs(event ? { event } : { date, team, opp }), event || state !== "post" ? data.now : null);
@@ -266,7 +259,6 @@ function Game({ sel, s, leagueId }) {
   if (!g) return error ? <p className="sb-quiet">{error}</p> : <Skeleton kind="game" label="Loading the game" />;
   const owner = {};
   for (const t of data.teams) for (const sid of t.players) { const n = data.players[sid]?.name; if (n) owner[normName(n)] = { team: t.user || t.name, mine: t.is_user }; }
-  const asked = s.plan?.players?.find((r) => r.sid === sel.sid && r.lock_check?.final && r.lock_check.date === date);
   const { countdown, when } = tipInfo(g.tip), pre = g.state !== "in" && g.state !== "post";
   const top = g.teams.flatMap((t) => t.players.map((r) => ({ ...r, abbr: t.abbr }))).sort((a, b) => b.fp - a.fp).slice(0, 6);
   const t = g.teams.find((x) => x.abbr === side) || g.teams.find((x) => x.abbr === team) || g.teams[0];
@@ -277,7 +269,6 @@ function Game({ sel, s, leagueId }) {
         {g.teams.map((x, i) => <div key={x.abbr} className={i ? "right" : ""}>{x.logo && <TeamLink abbr={x.abbr}><img className="pic" src={x.logo} alt="" /></TeamLink>}<span><TeamLink abbr={x.abbr}>{x.name}</TeamLink><small>{x.record}</small></span>{!pre && <strong><Num>{x.score ?? "-"}</Num></strong>}</div>)}
         <p>{pre ? <b>{countdown}</b> : <GameStatus state={g.state} detail={g.detail} />}<span>{when}</span></p>
       </div>
-      {asked && <div className="sb-can-lock"><span><b>Can you still lock {asked.name}?</b><small>{CAN_LOCK[asked.lock_check.state]}</small></span><LockAnswer leagueId={leagueId} sid={asked.sid} name={asked.name} check={asked.lock_check} reload={s.reload} /></div>}
       {top.length > 0 && <Section title="Most fantasy points" data-testid="game-leaders"><ol className="sb-top">{top.map((r) => {
         const own = owner[normName(r.name)];
         return <li key={r.name}><Who src={r.head} name={r.name} team={r.abbr} sub={own && <span className={own.mine ? "is-mine" : ""}>{own.mine ? "Yours" : own.team}</span>} onClick={r.player_id ? () => s.openPid(r.player_id) : undefined} /><span>{r.lead.map(([k, v]) => `${v} ${k}`).join(", ")}</span><b><Num>{fp(r.fp)}</Num></b></li>;

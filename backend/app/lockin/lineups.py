@@ -3,17 +3,14 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 log = logging.getLogger(__name__)
 
 WATCHED_GAP = timedelta(minutes=20)
 TIP_SLACK = timedelta(minutes=15)
-MARKS_FILE = "season_lock_marks.json"
-MARKS_KEPT = timedelta(days=14)
 
 _record_lock = threading.Lock()
-_marks_lock = threading.Lock()
 
 
 def lineups_rel(sleeper_id: str, week: int) -> str:
@@ -50,46 +47,17 @@ def _time(iso: str | None) -> datetime | None:
     return datetime.fromisoformat(iso.replace("Z", "+00:00")) if iso else None
 
 
-def lock_state(spans: list[dict], sid: str, tip: str | None, mark: dict | None = None) -> str:
-    if mark and not mark["lockable"]:
-        return "no"
+def lock_state(spans: list[dict], sid: str, tip: str | None) -> str:
     tipped = _time(tip)
+    if not tipped:
+        return "unsure"
     benched = [_time(s["to"]) for s in spans if sid not in s["starters"]]
-    since = max(t for t in (tipped and tipped + TIP_SLACK, mark and _time(mark["at"])) if t) if tipped or mark else None
-    if since and any(t >= since for t in benched):
+    if any(t >= tipped + TIP_SLACK for t in benched):
         return "no"
-    if mark:
-        return "yes"
-    if tipped and not any(t >= tipped for t in benched) and any(
+    if not any(t >= tipped for t in benched) and any(
             sid in s["starters"] and _time(s["from"]) <= tipped <= _time(s["to"]) for s in spans):
         return "yes"
     return "unsure"
-
-
-def read_marks(store, league_id: str) -> dict[str, dict]:
-    return (store.read_json(MARKS_FILE) if store.exists(MARKS_FILE) else {}).get(league_id, {})
-
-
-def write_mark(store, league_id: str, sid: str, day: date, lockable: bool, at: datetime) -> dict[str, dict]:
-    oldest = (at - MARKS_KEPT).date().isoformat()
-    with _marks_lock:
-        data = store.read_json(MARKS_FILE) if store.exists(MARKS_FILE) else {}
-        marks = {k: v for k, v in data.get(league_id, {}).items() if k.split("|")[1] >= oldest}
-        marks[mark_key(sid, day.isoformat())] = {"lockable": lockable, "at": at.isoformat()}
-        data[league_id] = marks
-        store.write_json(MARKS_FILE, data)
-        return marks
-
-
-def forget_marks(store, league_id: str) -> None:
-    with _marks_lock:
-        data = store.read_json(MARKS_FILE) if store.exists(MARKS_FILE) else {}
-        if data.pop(league_id, None) is not None:
-            store.write_json(MARKS_FILE, data)
-
-
-def mark_key(sid: str, day: str) -> str:
-    return f"{sid}|{day}"
 
 
 def record_once(state, last: dict[str, float]) -> None:

@@ -16,7 +16,6 @@ import { watchUrl } from "../lockin/streams.jsx";
 import { canStart, isLocked } from "../lockin/swaps.js";
 import { fmt, timeOf } from "../lockin/tz.js";
 import { liveWords } from "../scorebook/App.jsx";
-import LockAnswer from "./LockAnswer.jsx";
 import { More, Section, ShotClock, initialed, recordOf, signed } from "./parts.jsx";
 
 const LOCKS = 6;
@@ -29,7 +28,7 @@ export default function Today({ leagueId, s, shown, rid, onPick }) {
       <Ticker leagueId={leagueId} data={data} mine={plan.roster_id} rid={rid} onPick={onPick} />
       <Board data={data} plan={shown} mine={plan.roster_id} />
       <div className="sb-decide">
-        <LockOrWait data={data} plan={shown} open={s.open} leagueId={leagueId} reload={s.reload} />
+        <LockOrWait plan={shown} open={s.open} />
         <UpNext data={data} plan={shown} />
         <Slate data={data} s={s} />
       </div>
@@ -99,10 +98,9 @@ function Board({ data, plan, mine }) {
   );
 }
 
-function LockOrWait({ data, plan, open, leagueId, reload }) {
+function LockOrWait({ plan, open }) {
   const [all, setAll] = useState(false);
   const byPoints = decided(plan), rows = lockableOf(plan), shown = all ? rows : rows.slice(0, LOCKS);
-  const asks = plan.players.filter((r) => r.lock_check?.final && r.lock_check.state === "unsure");
   const ends = rows.flatMap((r) => (byPoints ? [r.x, r.slot_w ?? r.w] : [r.win_lock, r.win_wait])).filter((x) => x != null);
   const low = Math.min(...ends), high = Math.max(...ends), pad = Math.max((high - low) * 0.12, byPoints ? 0.5 : 0.01);
   const at = (x) => `${(100 * (x - low + pad)) / (high - low + 2 * pad)}%`;
@@ -133,18 +131,6 @@ function LockOrWait({ data, plan, open, leagueId, reload }) {
             );
           })}
           <More all={rows.length} shown={LOCKS} open={all} onToggle={() => setAll(!all)} noun="games" />
-        </div>
-      )}
-      {asks.length > 0 && (
-        <div className="sb-asks" data-testid="lock-asks">
-          <h3>Can you still lock these?</h3>
-          <p>The app only recently started recording lineups, so it missed who was starting in these games. Check in Sleeper and answer once for each. You shouldn't have to do this again once a new week starts. Until you answer, the app won't suggest locking or benching them.</p>
-          <ul>{asks.map((r) => (
-            <li key={r.sid}>
-              <button type="button" className="sb-lock-who" onClick={() => open(r.sid)}><Headshot sleeperId={r.sid} name={r.name} /><span><b>{r.name}</b><small>{fp(r.lock_check.fp)} FP, {dayName(r.lock_check.date)}</small></span></button>
-              <LockAnswer leagueId={leagueId} sid={r.sid} name={r.name} check={r.lock_check} reload={reload} />
-            </li>
-          ))}</ul>
         </div>
       )}
     </Section>

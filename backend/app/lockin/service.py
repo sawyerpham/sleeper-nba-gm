@@ -36,7 +36,7 @@ from nba_fantasy_shared.storage.json_store import JsonStore
 
 from ..config import DEFAULT_DATA_DIR
 from ..history import log_averages
-from .lineups import forget_marks, lock_state, mark_key, read_lineups, read_marks
+from .lineups import lock_state, read_lineups
 from .outlook import (
     ACTIVE_DAYS,
     MIN_GAMES,
@@ -616,10 +616,9 @@ def week_view(session, fetch: Fetch, week: int | None = None, today: date | None
         m["picks"] = {sid: day_of[g] for sid, g in picks.get(m["roster_id"], {}).items() if g in day_of}
         picked_score(m, players)
     if week == current_week(weeks, today):
-        seen, marks = read_lineups(DATA_STORE, lid, week), read_marks(DATA_STORE, lg.league_id)
-        my_rosters = {t["roster_id"] for t in teams if t["is_user"]}
+        seen = read_lineups(DATA_STORE, lid, week)
         for m in (m for sides in pairs.values() for m in sides):
-            m["lockable"] = lockable_games(m, players, seen.get(str(m["roster_id"]), []), marks if m["roster_id"] in my_rosters else {})
+            m["lockable"] = lockable_games(m, players, seen.get(str(m["roster_id"]), []))
 
     team_games: dict[str, int] = {}
     for (d, team) in plays:
@@ -799,8 +798,8 @@ def best_games(session, fetch: Fetch, week: int | None = None, n: int = 10, toda
     return out
 
 
-def lockable_games(side: dict, players: dict[str, dict], spans: list[dict], marks: dict[str, dict]) -> dict[str, dict[str, str]]:
-    return {sid: {g["date"]: lock_state(spans, sid, g["tip"], marks.get(mark_key(sid, g["date"])))
+def lockable_games(side: dict, players: dict[str, dict], spans: list[dict]) -> dict[str, dict[str, str]]:
+    return {sid: {g["date"]: lock_state(spans, sid, g["tip"])
                   for g in players[sid]["games"] if g["state"] != "pre" or g["fp"] is not None}
             for sid in side["starters"] or [] if sid in players}
 
@@ -829,13 +828,12 @@ def forget_league(store, league_id: str) -> None:
     from ..ai import forget_brief
 
     with _file_lock:
-        for rel in ("season_locks.json", "season_widget_answers.json", WATCH_FILE):
+        for rel in ("season_locks.json", "season_lock_marks.json", "season_widget_answers.json", WATCH_FILE):
             if store.exists(rel):
                 data = store.read_json(rel)
                 if data.pop(league_id, None) is not None:
                     store.write_json(rel, data)
     forget_brief(store, league_id)
-    forget_marks(store, league_id)
 
 
 def read_watch(store, league_id: str) -> list[int]:

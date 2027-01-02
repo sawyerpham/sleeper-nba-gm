@@ -355,7 +355,7 @@ def sits_out(p: PlanPlayer, g: Game | None) -> bool:
     return g is not None and (g.dead or (p.injury in OUT and not (g.min or g.fp)))
 
 
-def awaits_answer(p: PlanPlayer) -> bool:
+def lock_unsure(p: PlanPlayer) -> bool:
     return p.locked is None and bool(p.lock_check) and p.lock_check["final"] and p.lock_check["state"] == "unsure"
 
 
@@ -413,7 +413,7 @@ def plan_today(players: list[PlanPlayer], slot_counts: dict[str, int], today: st
     check-in a call on a game still being played is only a check (_unsettled)."""
     playing = {id(p) for p in players if _today(p, today) and _today(p, today).started and not sits_out(p, _today(p, today))}
     live_today = {id(p) for p in players if id(p) in playing and _today(p, today).live}
-    pinned = [p for p in players if p.slot in slot_counts and (p.locked is not None or id(p) in playing or awaits_answer(p))]
+    pinned = [p for p in players if p.slot in slot_counts and (p.locked is not None or id(p) in playing or lock_unsure(p))]
     free = [p for p in players if p not in pinned and id(p) not in live_today and p.slot != "IR" and p.locked is None]
     tier1 = [p for p in free if p.action == "LOCK"]
     plays = [p for p in free if p not in tier1 and _today(p, today) and not _today(p, today).started and p.injury not in OUT]

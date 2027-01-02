@@ -66,10 +66,8 @@ starters each minute from two hours before a tip until the games end, and every 
 | Anything else: swapped in around the tip, or no reading within 20 minutes of it | unsure |
 
 The 15 minutes allow for games that tip later than scheduled. An unsure game of yours isn't offered as a lock, and its
-player isn't benched by today's lineup, until you answer "Can lock" or "Can't lock" on the Today page or the game's
-card. Your answer also overrides the record, until he is seen on the bench after it. Answers are kept in
-`data/season_lock_marks.json` for 14 days. For other teams an unsure game counts as lockable, so their chances aren't
-understated. A bench and return between two readings is missed: mark that game "Can't lock" on its card.
+player isn't benched by today's lineup; the lineup marks the game with a "?". For other teams an unsure game counts as
+lockable, so their chances aren't understated. A bench and return between two readings is missed.
 
 ## Injury Tag Refresh
 
