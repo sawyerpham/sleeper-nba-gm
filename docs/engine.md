@@ -200,6 +200,32 @@ graded after 14 days (2 or more games). Later requests include how its last chan
 forecast. Admin > AI tools shows the score, and gives no verdict until 100 changed forecasts are graded. The news sent is saved
 too, so a new prompt can be tried on it, though only on news from after the model's training.
 
+### Tried and left out: blended projections and opponent defense
+
+Both were tested on 2027-01-01 with one-off scripts that weren't kept.
+
+**Blending Sleeper's projection with the app's own forecast** (about 60% / 40%), using only games played before each decision.
+Each half of weeks 3-10 used weights fit on the other half. The simulated leagues were 200 random 12-team drafts for each week
+(19,200 team weeks), replayed like `backtest_managers.py`.
+
+| | current | blended | difference |
+|---|---:|---:|---:|
+| average miss per game, weeks 7-10 (FP)             | 2.614 | **2.593** | -0.8% |
+| this league, FP a team week (96 team weeks)        | **119.2** | 118.7 | -0.5 (95% range -1.5 to +0.5) |
+| this league, win rate against the real opponents   | 63.5% | 64.6% | one more win |
+| simulated leagues, FP a team week                  | 120.90 | 120.84 | -0.06 (95% range -0.47 to +0.34) |
+| simulated leagues, win rate against the current app | 50.0% | 49.9% | none |
+
+Single games are predicted slightly better, but too few decisions change for it to add points. The ranges come from the eight weeks,
+since every simulated league shares the same real games. The replay decides by expected FP and uses Sleeper's final projections,
+so a gain over the earlier ones seen when deciding can't be ruled out.
+
+**Adjusting for the opponent's defense** (fantasy points allowed before each game, 5,403 games). Sleeper's projections already do
+it: they run 3.1% below a player's average against the toughest fifth of defenses and 3.6% above it against the weakest, and
+actual FP ÷ projection is about the same for both (0.969 and 0.961). Applying the defense numbers in full on weeks 6-10 raised the
+average miss from 2.595 to 2.609 FP and changed 37 of 1,488 lock calls for no gain (9.286 and 9.287 FP a player week). Defense by
+position didn't help either.
+
 ### Against the managers' own choices
 
 `backtest_managers.py` replays each team's week day by day with the app's lineup and lock calls, then compares the score with
