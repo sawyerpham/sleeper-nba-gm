@@ -10,7 +10,7 @@ import { BOX_COLS, TEAM_TABS, useMedia, useMobile } from "../lockin/SeasonPage.j
 import { BOX } from "./Cards.jsx";
 import { STATS as PLAYER_STATS, TEAM_STATS, VIEWS, saved } from "./Research.jsx";
 import { LEGEND } from "./Today.jsx";
-import { BEST_PICKS, BEST_STATS, FIRST_PICKS, LINES as DRAFT_LINES, LOOK_STATS, STATS as DRAFT_STATS } from "../lockin/draftClass.jsx";
+import { BEST_PICKS, BEST_STATS, FIRST_PICKS, LINES as DRAFT_LINES, LOOK_STATS, STAR_STATS, STATS as DRAFT_STATS } from "../lockin/draftClass.jsx";
 import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN } from "../core/pickups.js";
 import { STATS as WAIVER_STATS } from "./Waivers.jsx";
 import { PageHead, Section, ShotClock, Tabs } from "./parts.jsx";
@@ -215,7 +215,7 @@ const DraftLook = () => <><Section title="Best so far"><BestShape /></Section><S
 
 const NbaDraft = ({ owned = true }) => (
   <>
-    <ol className="sb-top-picks">{many(5, (i) => <li><button type="button" disabled><span className="sb-top-art"><strong>{i + 1}</strong></span><b><T w={nameWidth(i)} /></b><span className="sb-top-from"><Pic size="sm" kind="" /><span><T w={5} /></span></span></button></li>)}</ol>
+    <Section title="Best so far" note="NBA career, per game"><ol className="sb-stars">{many(BEST_PICKS, (i) => <li><button type="button" disabled><span className="sb-star-art"><span className="sb-star-pick">Pick<strong><T>0</T></strong></span></span><b><T w={nameWidth(i)} /></b><span className="sb-star-from"><Pic size="sm" kind="" /><span><T w={5} /></span></span><span className="sb-star-stats">{STAR_STATS.map(([k, label]) => <span key={k}><T>00.0</T><small>{label}</small></span>)}</span></button></li>)}</ol></Section>
     <p className="sb-foot"><T w={5} /></p>
     <div className="sb-scroll"><table className="sb-table sb-picks">
       <thead><tr><th className="num">#</th>{["Player", "From", "Drafted by", owned && "Fantasy team"].filter(Boolean).map((l) => <th key={l}>{l}</th>)}{DRAFT_STATS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>

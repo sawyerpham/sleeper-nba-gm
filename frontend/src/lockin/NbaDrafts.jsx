@@ -49,7 +49,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners, 
 
   return (
     <div data-testid="nba-drafts">
-      <TagBar filter={filter} searches="Search players or colleges, Enter to tag" label={tagLabel} pickers={pickers}>
+      <TagBar filter={filter} searches="Search players or colleges, Enter to tag" label={tagLabel} pickers={pickers} waiting={draft.loading}>
         <div className="nd-year">
           {step(draft.before, "chevron-left", "Previous draft")}
           <Picker single title={year ? `${year} draft` : "Draft"} values={draft.years.map(String)} label={(y) => `${y} draft`} has={(y) => y === String(year)} toggle={changeYear} testid="draft-year" />
@@ -57,7 +57,7 @@ export default function NbaDrafts({ leagueId, openPid, players, teamOf, owners, 
         </div>
         {draft.lineOffered && <Picker single title={lineTitle} values={LINES.map(([k]) => k)} label={(v) => LINES.find(([k]) => k === v)[1]} has={(v) => v === draft.line} toggle={draft.setLine} testid="draft-line" />}
       </TagBar>
-      {draft.loading ? <Skeleton kind="nbaDraft" owned={stillPlaying} label="Loading the draft" /> : draft.error ? <div className="warn-text">{draft.error}</div> : (
+      {draft.loading ? <Skeleton kind="nbaDraft" owned={draft.likelyPlaying} label="Loading the draft" /> : draft.error ? <div className="warn-text">{draft.error}</div> : (
         <div className="players-scroll">
           {note && <div className="small muted nd-note">{note}</div>}
           <StatTable className="wv-table players-list nd-table">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useGet from "../core/useGet.js";
 import Skeleton from "../core/Skeleton.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
@@ -20,7 +20,9 @@ const TEAM_NAME = Object.fromEntries(TEAMS.map((t) => [t.abbr, t.name]));
 const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 
 /** After the draft: every player and every NBA team, sortable by their season numbers, and past NBA draft classes; a player opens his card. */
-export default function PlayersView({ leagueId, data, openPid, draftYear }) {
+export default function PlayersView({ leagueId, data, openPid, draftYear, onDraftYearUsed }) {
+  const [startYear] = useState(draftYear);
+  useEffect(() => onDraftYearUsed?.(), []);
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
   // The open tab (VIEWS), remembered across reloads.
   const [view, setViewState] = useState(() => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } });
@@ -80,7 +82,7 @@ export default function PlayersView({ leagueId, data, openPid, draftYear }) {
           <button key={k} role="tab" aria-selected={view === k} className={view === k ? "active" : ""} onClick={() => setView(k)} data-testid={`players-view-${k}`}>{l}</button>
         ))}
       </div>
-      {draftsOpened && <div hidden={view !== "drafts"}><NbaDrafts startYear={draftYear} leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={{ pick: ownerPick, label: tagLabel, fits: test.owner }} /></div>}
+      {draftsOpened && <div hidden={view !== "drafts"}><NbaDrafts startYear={startYear} leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={{ pick: ownerPick, label: tagLabel, fits: test.owner }} /></div>}
       {view !== "drafts" && <>
       <TagBar filter={filter} searches={`Search ${isPlayers ? "players" : "teams"}, Enter to tag`} pickers={pickers} label={tagLabel} />
       {isPlayers ? (

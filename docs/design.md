@@ -114,9 +114,10 @@ names a single number (`SubLabel` is the same look for a part inside a box). The
 
 Research's NBA drafts tab shows one draft at a time and follows its sibling tabs in each theme:
 
-- Courtside, `courtside/Drafts.jsx`: the same filter column and `sb-table` as Players. Above the table, the first five picks sit on the
-  scoreboard panel Today uses. From 2010 on they are shown by photo; earlier classes are missing too many NBA photos, so they get
-  their college's logo.
+- Courtside, `courtside/Drafts.jsx`: the same filter column and `sb-table` as Players. Above the table, the class's five best
+  players so far sit on the scoreboard panel Today uses, each with the pick he was taken with. They are ranked as on the draft card
+  (`bestOf` in `lockin/draftClass.jsx`); a class nobody has played from yet shows its first five picks. From 2003 on they are shown by
+  photo; earlier classes are missing too many NBA photos, so they get their college's logo.
 - Scorebook, `lockin/NbaDrafts.jsx`: the same filter bar and table as Players, with the year and NBA or college stats in that bar.
 
 What both share is in `lockin/draftClass.jsx`: loading a class, its filters and sorting, and the "Drafted by" cell. A player traded on

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PosTag } from "../core/Pos.jsx";
 import { TEAMS } from "../core/PlayerSearch.jsx";
 import SearchInput from "../core/SearchInput.jsx";
@@ -18,7 +18,9 @@ const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 const fold = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const saved = () => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } };
 
-export default function Research({ leagueId, data, openPid, draftYear }) {
+export default function Research({ leagueId, data, openPid, draftYear, onDraftYearUsed }) {
+  const [startYear] = useState(draftYear);
+  useEffect(() => onDraftYearUsed?.(), []);
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
   const [view, setView] = useState(saved), [draftsOpened, setDraftsOpened] = useState(false);
   if (view === "drafts" && !draftsOpened) setDraftsOpened(true);
@@ -43,7 +45,7 @@ export default function Research({ leagueId, data, openPid, draftYear }) {
   return (
     <div data-testid="players-tab">
       <Tabs prefix="players-view-" label="Research" value={view} onPick={pick} items={VIEWS} />
-      {draftsOpened && <div hidden={view !== "drafts"}><Drafts startYear={draftYear} leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={owners} /></div>}
+      {draftsOpened && <div hidden={view !== "drafts"}><Drafts startYear={startYear} leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={owners} /></div>}
       {view !== "drafts" && (
         <div className="sb-research">
           <aside className={open ? "open" : ""}>

@@ -19,7 +19,7 @@ const keepOnScreen = (menu) => {
  *  a check and a highlight, and a tap unticks it. Closes on a click outside or Escape. A {head, group} entry in `values`
  *  is a section title whose checkbox ticks or unticks every value in `group` (a dash when only some are). `single`: exactly one
  *  value is on (the title says which), and picking one closes the menu. */
-export function Picker({ title, values, label, has, toggle, setAll, single, testid }) {
+export function Picker({ title, values, label, has, toggle, setAll, single, testid, inert }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -33,7 +33,7 @@ export function Picker({ title, values, label, has, toggle, setAll, single, test
   }, [open, single]);
   const n = single ? 0 : values.filter((v) => typeof v === "string" && has(v)).length;
   return (
-    <div className="pl-pick" ref={box}>
+    <div className="pl-pick" ref={box} inert={inert}>
       <button type="button" className={`pl-pick-btn ${n ? "on" : ""}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testid}>
         {title}{n > 0 && <span className="pl-pick-n">{n}</span>}<Icon name="chevron-down" />
       </button>
@@ -78,7 +78,7 @@ export function useTags(kinds) {
 /** A search bar (Enter keeps the text as a tag), a menu per tag kind and the chosen tags, each removed by a tap. filter: from useTags; searches: what the search looks through, read out by screen readers;
  *  pickers: [kind, title, values]; label: ({kind, value}) => what a tag shows;
  *  children: shown before the menus. */
-export default function TagBar({ filter, searches, pickers, label, children }) {
+export default function TagBar({ filter, searches, pickers, label, waiting, children }) {
   const { q, setQ, tags, setTags, grouped } = filter;
   const has = (kind, value) => tags.some((t) => t.kind === kind && t.value === value);
   const add = (kind, value) => { if (!has(kind, value)) setTags([...tags, { kind, value }]); };
@@ -88,7 +88,7 @@ export default function TagBar({ filter, searches, pickers, label, children }) {
         onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { add("name", q.trim()); setQ(""); } }} data-testid="players-search" />
       {children}
       {pickers.map(([kind, title, values]) => (
-        <Picker key={kind} title={title} values={values} label={(value) => label({ kind, value })} has={(v) => has(kind, v)} testid={`players-add-${kind}`}
+        <Picker key={kind} inert={waiting} title={title} values={values} label={(value) => label({ kind, value })} has={(v) => has(kind, v)} testid={`players-add-${kind}`}
           toggle={(v) => (has(kind, v) ? setTags(tags.filter((t) => !(t.kind === kind && t.value === v))) : add(kind, v))}
           setAll={(vals, on) => setTags([...tags.filter((t) => !(t.kind === kind && vals.includes(t.value))), ...(on ? vals.map((value) => ({ kind, value })) : [])])} />
       ))}

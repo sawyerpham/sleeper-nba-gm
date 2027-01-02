@@ -4,10 +4,10 @@ import OriginLogo from "../core/OriginLogo.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 import Skeleton from "../core/Skeleton.jsx";
-import { DraftedBy, LINES, POS, STATS, conferenceName, photoOf, statText, statTip, teamName, unplacedNote, useDraftClass } from "../lockin/draftClass.jsx";
-import { Manager, Who, useOrder } from "./parts.jsx";
+import { BEST_PICKS, BEST_TIP, DraftedBy, LINES, POS, STAR_STATS, STATS, conferenceName, photoOf, statText, statTip, teamName, unplacedNote, useDraftClass } from "../lockin/draftClass.jsx";
+import { Manager, Section, Who, useOrder } from "./parts.jsx";
 
-const TOP = 5, FIRST_FULL_PHOTOS = 2010;
+const FIRST_FULL_PHOTOS = 2003;
 const NO_FILTERS = { pos: [], from: [], conf: "", team: "", owner: "" };
 
 export default function Drafts({ leagueId, openPid, players, teamOf, owners, startYear }) {
@@ -35,7 +35,7 @@ export default function Drafts({ leagueId, openPid, players, teamOf, owners, sta
       <aside className={open ? "open" : ""}>
         <SearchInput aria-label="Search players or colleges" value={q} onChange={setQ} data-testid="players-search" />
         <button type="button" className="sb-filter-open" aria-expanded={open} onClick={() => setOpen(!open)}>Filters{count > 0 && <span className="sb-count">{count}</span>}</button>
-        <div className="sb-facets">
+        <div className="sb-facets" inert={draft.loading}>
           <fieldset><legend>Position</legend><div className="sb-chips">{POS.map((v) => chip("pos", v, <PosTag text={v} />))}</div></fieldset>
           {draft.stillPlaying && choose("owner", "Fantasy team", owners.pick[2], (v) => owners.label({ value: v }))}
           {choose("team", "Drafted by", draft.teams, teamName)}
@@ -48,8 +48,8 @@ export default function Drafts({ leagueId, openPid, players, teamOf, owners, sta
       </aside>
       <div className="sb-results">
         <DraftHead draft={draft} changeYear={changeYear} />
-        {draft.loading ? <Skeleton kind="nbaDraft" owned={draft.stillPlaying} label="Loading the draft" /> : draft.error ? <p className="sb-quiet">{draft.error}</p> : <>
-          <TopPicks draft={draft} openPid={openPid} />
+        {draft.loading ? <Skeleton kind="nbaDraft" owned={draft.likelyPlaying} label="Loading the draft" /> : draft.error ? <p className="sb-quiet">{draft.error}</p> : <>
+          <Stars draft={draft} openPid={openPid} />
           <Picks draft={draft} columns={columns} keep={keep} placing={filters.pos.length > 0} openPid={openPid} />
         </>}
       </div>
@@ -70,20 +70,25 @@ function DraftHead({ draft, changeYear }) {
   );
 }
 
-function TopPicks({ draft, openPid }) {
-  const photos = draft.year >= FIRST_FULL_PHOTOS;
+const showWhenTabbedTo = ({ currentTarget: card }) => card.matches(":focus-visible") && card.scrollIntoView({ block: "nearest", inline: "nearest" });
+
+function Stars({ draft, openPid }) {
+  const photos = draft.year >= FIRST_FULL_PHOTOS, played = draft.best.length > 0;
   return (
-    <ol className={`sb-top-picks ${photos ? "photos" : ""}`} aria-label="First five picks">
-      {draft.picks.slice(0, TOP).map((p) => (
-        <li key={p.pick}>
-          <button type="button" disabled={!p.card} onClick={() => openPid(p.player_id)}>
-            <span className="sb-top-art"><strong>{p.pick}</strong>{photos ? <img src={photoOf(p, "1040x760")} alt="" /> : <OriginLogo path={p.logo} name={p.school_name || p.name} size="lg" onDark />}</span>
-            <b>{p.name}</b>
-            <span className="sb-top-from">{photos && p.school && <OriginLogo path={p.logo} name={p.school_name} size="sm" onDark />}<span>{p.school_name || p.team_name}</span></span>
-          </button>
-        </li>
-      ))}
-    </ol>
+    <Section title={played ? <span data-tip={BEST_TIP}>Best so far</span> : "First five picks"} note={played && "NBA career, per game"} data-testid="draft-stars">
+      <ol className="sb-stars">
+        {(played ? draft.best : draft.picks.slice(0, BEST_PICKS)).map((p) => (
+          <li key={p.pick}>
+            <button type="button" disabled={!p.card} onFocus={showWhenTabbedTo} onClick={() => openPid(p.player_id)}>
+              <span className="sb-star-art"><span className="sb-star-pick">Pick<strong>{p.pick}</strong></span>{photos ? <img src={photoOf(p, "1040x760")} alt="" /> : <OriginLogo path={p.logo} name={p.school_name || p.name} size="lg" onDark />}</span>
+              <b>{p.name}</b>
+              <span className="sb-star-from">{photos && p.school && <OriginLogo path={p.logo} name={p.school_name} size="sm" onDark />}<span data-tip={p.school || p.team_name}>{p.school_name || p.team_name}</span></span>
+              {played && <span className="sb-star-stats">{STAR_STATS.map(([k, label]) => <span key={k}>{statText(p.career, k)}<small>{label}</small></span>)}</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }
 

@@ -174,7 +174,7 @@ function Season({ leagueId, leagueName, view, onWeek, onResearch, onSettings, re
       {view === "league" && <League leagueId={leagueId} s={s} />}
       {view === "news" && <News leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} />}
       {view === "waivers" && <Waivers leagueId={leagueId} onSelect={s.openPid} />}
-      {view === "players" && <Research key={s.researchDraft.asked} draftYear={s.researchDraft.year} leagueId={leagueId} data={data} openPid={s.openPid} />}
+      {view === "players" && <Research key={s.researchDraft.asked} draftYear={s.researchDraft.year} onDraftYearUsed={s.forgetResearchDraft} leagueId={leagueId} data={data} openPid={s.openPid} />}
       <CardDrawer s={s} leagueId={leagueId} />
     </TeamLinkContext.Provider>
   );

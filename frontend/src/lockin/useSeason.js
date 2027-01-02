@@ -70,6 +70,7 @@ export default function useSeason(leagueId, onWeek, onResearch) {
 
   const openMatchup = (rid, sid) => { setWeek(null); setMatchup({ rid, sid }); close(); onWeek?.(); };   // sid: highlight that player, else the whole side
 
+  const forgetResearchDraft = () => setResearchDraft((r) => ({ ...r, year: null }));
   const openResearchDraft = (year) => {
     setResearchDraft(({ asked: n }) => ({ year, asked: n + 1 }));
     close();
@@ -81,7 +82,7 @@ export default function useSeason(leagueId, onWeek, onResearch) {
     // Another week forgets a jump to a manager's matchup, or that week's Today flashes their side again.
     week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
-    openDraft: (year, pid) => go({ draft: { year: Number(year), pid } }), researchDraft, openResearchDraft,
+    openDraft: (year, pid) => go({ draft: { year: Number(year), pid } }), researchDraft, openResearchDraft, forgetResearchDraft,
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,
   };

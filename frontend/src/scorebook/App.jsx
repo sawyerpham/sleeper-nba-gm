@@ -281,7 +281,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResear
         {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} /></div>}
         {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
         {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} /></div>}
-        {view === "players" && <div className="ap-scroll"><PlayersView key={s.researchDraft.asked} draftYear={s.researchDraft.year} leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
+        {view === "players" && <div className="ap-scroll"><PlayersView key={s.researchDraft.asked} draftYear={s.researchDraft.year} onDraftYearUsed={s.forgetResearchDraft} leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
       </div>
       {s.cur && (
         <div className="ap-sheet-wrap" {...backdrop}>

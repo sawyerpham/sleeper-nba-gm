@@ -10,9 +10,10 @@ export const LOOK_STATS = STATS.filter(([k]) => !["min", "to"].includes(k));
 export const BEST_STATS = LOOK_STATS.filter(([k]) => k !== "gp");
 export const FIRST_PICKS = 10, BEST_PICKS = 5;
 export const BEST_TIP = "Most points, rebounds, assists, steals and blocks a game, minus turnovers, among players with at least a quarter of the games of the class's most used player";
+export const STAR_STATS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"]];
 export const LINES = [["career", "NBA stats"], ["college", "College stats"]];
 export const POS = ["PG", "SG", "SF", "PF", "C"];
-const FIRST_COLLEGE_STATS = 2002, FULL_COLLEGE_STATS = 2005;
+const LONGEST_CAREER = 23, FIRST_COLLEGE_STATS = 2002, FULL_COLLEGE_STATS = 2005;
 const TEAM_NAME = Object.fromEntries(TEAMS.map((t) => [t.abbr, t.name]));
 
 const OLD_TEAM = { CHH: "Charlotte Hornets", NJN: "New Jersey Nets", NOH: "New Orleans Hornets", NOK: "New Orleans/Oklahoma City Hornets", SEA: "Seattle SuperSonics", VAN: "Vancouver Grizzlies" };
@@ -68,12 +69,12 @@ export function useDraftClass({ leagueId, players, teamOf, fitsOwner, startYear,
   const conferences = uniq(filterPicks.map((p) => p.conference));
   return {
     picks, year, years, lineOffered: d ? hasCollege : year >= FIRST_COLLEGE_STATS, shown, line, setLine,
-    opening: !d && !settled, loading: !d, error: d?.error, empty: !!d && !d.error && !d.years.length,
+    opening: !d && !settled, likelyPlaying: year >= years[0] - LONGEST_CAREER, loading: !d, error: d?.error, empty: !!d && !d.error && !d.years.length,
     setYear: (y) => setPicked(String(y)), before: years[at + 1], after: at > 0 ? years[at - 1] : undefined,
     note: year ? noteFor(year) : "",
     stillPlaying: filterPicks.some((p) => p.owner || p.team_now),
     origins: originsOf(filterPicks), teams: uniq(filterPicks.flatMap(teamsOf)),
-    unplaced: picks.filter((p) => !p.pos.length).length,
+    best: bestOf(picks), unplaced: picks.filter((p) => !p.pos.length).length,
     conferences: [...conferences.filter((c) => c !== "other"), ...conferences.filter((c) => c === "other")],
     test: {
       name: (p, v) => fold(`${p.name} ${p.school || ""} ${p.school_name || ""} ${p.school_short || ""}`).includes(fold(v.trim())),
@@ -101,7 +102,7 @@ export function useDraftLook({ s, leagueId }) {
   const draft = useDraftClass({ leagueId, players: season?.players || [], teamOf: {}, fixedYear: s.cur.view?.year || opened });
   const { picks } = draft;
   return {
-    ...draft, pid, loading: draft.loading || !season, best: bestOf(picks), firstCount: Math.min(FIRST_PICKS, picks.length),
+    ...draft, pid, loading: draft.loading || !season, firstCount: Math.min(FIRST_PICKS, picks.length),
     error: draft.error || (!draft.loading && !picks.length ? "This draft isn't stored yet." : undefined),
     first: picks.filter((p, i) => i < FIRST_PICKS || p.player_id === pid),
   };

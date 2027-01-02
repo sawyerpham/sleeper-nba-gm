@@ -459,18 +459,23 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-draft-year select { padding-block: 0; padding-left: 0; border: 0; background-color: transparent; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
   & .sb-draft-year option { background: var(--panel-solid); font-size: 14px; }
   & .sb-draft-year .sb-seg { margin-left: auto; }
-  & .sb-top-picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 24px; padding: 0 12px; border-radius: 16px; background: var(--board); color: var(--board-text); list-style: none; }
-  & .sb-top-picks button { display: grid; align-content: start; width: 100%; min-height: 0; padding: 20px 12px; border: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; opacity: 1; }
-  & .sb-top-picks button:focus-visible { outline-offset: -4px; }
-  & .sb-top-picks button:hover:not(:disabled) b { text-decoration: underline; text-underline-offset: 3px; }
-  & .sb-top-picks b { overflow: hidden; font-size: 15px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-  & .sb-top-art { display: flex; align-items: flex-end; gap: 12px; height: 88px; margin-bottom: 12px; }
-  & .sb-top-art strong { align-self: flex-start; font-family: var(--font-num); font-size: 40px; font-weight: 500; line-height: 1; letter-spacing: -0.06em; }
-  & .sb-top-art img { min-width: 0; height: 100%; object-fit: contain; object-position: left bottom; border-radius: 0; }
-  & .sb-top-art .pic { --size: 72px; align-self: center; }
-  & .sb-top-from { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; color: var(--board-muted); font-size: 13px; }
-  & .sb-top-from .pic { --size: 18px; }
-  & .sb-top-from > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .sb-stars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 24px; padding: 0 12px; border-radius: 16px; background: var(--board); color: var(--board-text); list-style: none; }
+  & .sb-stars li { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
+  & .sb-stars button { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); align-items: start; width: 100%; min-height: 0; padding: 20px 12px; border: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; opacity: 1; }
+  & .sb-stars button:focus-visible { outline-offset: -4px; }
+  & .sb-stars button:hover:not(:disabled) b { text-decoration: underline; text-underline-offset: 3px; }
+  & .sb-stars b { font-size: 15px; font-weight: 500; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+  & .sb-star-art { display: flex; align-items: flex-end; gap: 12px; height: 88px; margin-bottom: 12px; }
+  & .sb-star-pick { align-self: flex-start; color: var(--board-muted); font-size: 13px; line-height: 1.3; }
+  & .sb-star-pick strong { display: block; min-width: 2ch; color: var(--board-text); font-family: var(--font-num); font-size: 36px; font-weight: 500; line-height: 1.1; letter-spacing: -0.06em; }
+  & .sb-star-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 16px; margin-top: 12px; font-size: 15px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  & .sb-star-stats small { display: block; color: var(--board-muted); font-size: 12px; }
+  & .sb-stars { --sk: color-mix(in srgb, var(--board-text) 18%, transparent); }
+  & .sb-star-art img { min-width: 0; height: 100%; object-fit: contain; object-position: left bottom; border-radius: 0; }
+  & .sb-star-art .pic { --size: 72px; align-self: center; }
+  & .sb-star-from { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; color: var(--board-muted); font-size: 13px; }
+  & .sb-star-from .pic { --size: 18px; }
+  & .sb-star-from > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .sb-look { width: 100%; }
   & .sb-look :is(th, td).num { width: 1%; }
   & .sb-look :is(th, td):nth-child(2) { width: 100%; max-width: 0; }
@@ -817,7 +822,8 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
     & aside.open .sb-facets { display: grid; }
     & .sb-drafts .sb-facets fieldset:has(.sb-options) { grid-column: 1 / -1; }
     & .sb-drafts .sb-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; max-height: 224px; }
-    & .sb-top-art img { height: 72px; }
+    & .sb-star-art { gap: 4px; }
+    & .sb-star-art img { height: 80px; }
     & .sb-draft-body { grid-template-columns: minmax(0, 1fr); }
     & .sb-block { grid-template-columns: minmax(0, 1fr); }
     & .sb-money { grid-template-columns: repeat(4, auto); padding: 0 0 16px; border-right: 0; border-bottom: var(--hair); }
@@ -828,6 +834,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
 }
 @media (max-width: 899px) {
   html:root[data-theme][data-theme="courtside"] {
+    & .sb-stars { grid-template-columns: repeat(5, 172px); overflow-x: auto; scrollbar-width: none; }
     & .sb-logo span { display: none; }
     & .sb-signin .sb-logo span { display: inline; }
     & .sb-news { grid-template-columns: minmax(0, 1fr); }
@@ -948,7 +955,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
     & .sb-pickups tbody td.num::before { content: attr(data-l); color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.2; }
     & .sb-scroll { margin-inline: -16px; padding-inline: 16px; }
     & .sb-facets { grid-template-columns: minmax(0, 1fr); }
-    & .sb-top-picks { grid-template-columns: repeat(5, 148px); margin-inline: -16px; padding-inline: 4px; border-radius: 0; overflow-x: auto; scrollbar-width: none; }
+    & .sb-stars { grid-template-columns: repeat(5, 156px); margin-inline: -16px; padding-inline: 4px; border-radius: 0; }
     & .sb-draft-year .sb-seg { margin-left: 0; }
     & .sb-table.sb-look :is(th, td) { padding-inline: 4px; }
     & .sb-table.sb-look thead th:nth-child(3) { font-size: 0; }
