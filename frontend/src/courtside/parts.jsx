@@ -5,7 +5,7 @@ import InjuryTag from "../core/InjuryTag.jsx";
 import { PosList } from "../core/Pos.jsx";
 import TeamLink from "../core/TeamLink.jsx";
 import { fp } from "../lockin/SeasonPage.jsx";
-import useSlide, { enter } from "./useSlide.js";
+import useRedraw, { enter } from "./useRedraw.js";
 
 const enterBelow = (row) => {
   const head = row.closest(".sb-filters") ?? row;
@@ -26,7 +26,7 @@ export function PageHead({ title, note, children }) {
 }
 
 export function Tabs({ items, value, onPick, prefix, label }) {
-  const row = useSlide(value, enterBelow);
+  const row = useRedraw(value, enterBelow);
   return (
     <div className="sb-tabs" role="tablist" ref={row} aria-label={label}>
       {items.map(([id, text, count]) => (

@@ -28,7 +28,7 @@ import News from "./News.jsx";
 import { PageHead } from "./parts.jsx";
 import Research from "./Research.jsx";
 import Today from "./Today.jsx";
-import useSlide, { enter } from "./useSlide.js";
+import useRedraw, { enter } from "./useRedraw.js";
 import Waivers from "./Waivers.jsx";
 
 const WEEKLY = ["week", "league"];
@@ -71,7 +71,7 @@ function LeagueSwitch({ app }) {
 }
 
 function Bar({ app, side }) {
-  const pages = useSlide(app.tab, () => enter(document.getElementById("main")));
+  const pages = useRedraw(app.tab, () => enter(document.getElementById("main")));
   return (
     <header className="sb-bar">
       <button type="button" className="sb-logo" onClick={() => app.setTab("home")} aria-label="NBA Fantasy, home" aria-current={app.tab === "home" || undefined} data-testid="home"><Logo size={24} /><span>NBA Fantasy</span></button>

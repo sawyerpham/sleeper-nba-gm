@@ -203,7 +203,8 @@ page, change its placeholder too. `--sk` in `styles.css` sets the gray.
 Motion is short (under 300ms), eases out, and is off with the system's reduced motion setting. The timings are under "Motion" in
 `styles.css`.
 
-- In Courtside, the line under the open page or tab slides to the new one, and the content below fades up (`courtside/useSlide.js`).
+- In Courtside, the line under the open page or tab is erased, then drawn under the new one, and the content below fades up
+  (`courtside/useRedraw.js`).
 - Menus grow from the button that opened them. A menu too wide for the screen shifts left and still grows from its button
   (`keepOnScreen` in `lockin/TagBar.jsx`). On a phone, Research's filter menus rise from the bottom.
 - The first tooltip fades in. The next one appears at once if it follows within 0.4 seconds (`core/Terms.jsx`).

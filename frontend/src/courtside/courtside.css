@@ -90,7 +90,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-nav button { position: relative; min-height: 0; padding: 0 12px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 400; }
   & .sb-nav button:hover { color: var(--text); }
   & .sb-nav button[aria-current] { color: var(--text); font-weight: 500; }
-  & .sb-nav [data-mark] { position: absolute; inset: auto 8px 9px; height: 6px; background: var(--you); transform-origin: 0 50%; mask: url(/pen/underline.svg) center / 100% 100% no-repeat; }
+  & .sb-nav [data-mark] { position: absolute; inset: auto 8px 9px; height: 6px; background: var(--you); mask: url(/pen/underline.svg) center / 100% 100% no-repeat; }
   & .sb-nav svg { display: none; }
   & .sb-offline { color: var(--danger); font-size: 14px; white-space: nowrap; }
   & .sb-tools { flex: 1; display: flex; justify-content: flex-end; min-width: 0; }
@@ -132,7 +132,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-tabs button { position: relative; flex: none; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 400; }
   & .sb-tabs button:hover { color: var(--text); }
   & .sb-tabs button[aria-selected="true"] { color: var(--text); font-weight: 500; }
-  & .sb-tabs [data-mark] { position: absolute; inset: auto 0 0; height: 2px; background: var(--action); transform-origin: 0 50%; }
+  & .sb-tabs [data-mark] { position: absolute; inset: auto 0 0; height: 2px; background: var(--action); }
   & .sb-tabs button:focus-visible { outline-offset: -2px; }
 
   & .sb-who { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; text-align: left; }
