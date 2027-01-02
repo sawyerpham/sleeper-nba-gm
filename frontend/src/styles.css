@@ -1302,6 +1302,7 @@ html:root[data-theme][data-theme] .skel img.sk-pic.sk-pic { border-radius: 50%; 
   .nd-table .team-user { display: none; }
   .nd-table .team-name-lines > :first-child { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
   .nd-table .nd-from { max-width: 150px; }
+  .nd-table .wv-player strong { white-space: normal; }
 }
 .players-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
 .players-filters .search-box { flex: 1 1 200px; max-width: 320px; }

@@ -10,7 +10,7 @@ export const LOOK_STATS = STATS.filter(([k]) => !["min", "to"].includes(k));
 export const BEST_STATS = LOOK_STATS.filter(([k]) => k !== "gp");
 export const FIRST_PICKS = 10, BEST_PICKS = 5;
 export const BEST_TIP = "Most points, rebounds, assists, steals and blocks a game, minus turnovers, among players with at least a quarter of the games of the class's most used player";
-export const STAR_STATS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"]];
+export const STAR_STATS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"]];
 export const LINES = [["career", "NBA stats"], ["college", "College stats"]];
 export const POS = ["PG", "SG", "SF", "PF", "C"];
 const LONGEST_CAREER = 23, FIRST_COLLEGE_STATS = 2002, FULL_COLLEGE_STATS = 2005;
