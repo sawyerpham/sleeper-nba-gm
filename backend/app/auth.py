@@ -202,7 +202,7 @@ def known_zone(name: str) -> str:
 
 
 UI_CHOICES = {
-    "theme": ("scorebook", "courtside"),
+    "theme": ("courtside", "scorebook"),
     "color": UI_COLORS,
 }
 
@@ -223,7 +223,7 @@ def get_ui(user: dict) -> dict:
 class UiIn(BaseModel):
     """PUT /auth/ui body: the display settings (Settings > Appearance, Time zone)."""
     nicknames: bool = True
-    theme: Literal[UI_CHOICES["theme"]] = "scorebook"
+    theme: Literal[UI_CHOICES["theme"]] = UI_DEFAULTS["theme"]
     color: Literal[UI_CHOICES["color"]] = UI_DEFAULTS["color"]
     side_collapsed: bool = False
     timezone: str = Field("", max_length=64)   # an IANA name; "" follows the device

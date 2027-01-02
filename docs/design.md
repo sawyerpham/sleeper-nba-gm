@@ -59,8 +59,10 @@ accounts that still have it saved.
 Settings > Appearance picks a theme and, separately, a palette. A theme is only a layout. The palette stays the same when the theme
 changes, and both are saved on the account. The page carries both as `data-theme` and `data-color`, and `data-tone` is `dark` or `light`. The picker shows each palette's
 first three colors, wider for the ones used more, and each theme as a small picture of its loading placeholder
-(`core/ThemePicture.jsx`), drawn in the current palette. Redraw it if Today's layout changes. An account saved with a theme that no
-longer exists gets Scorebook.
+(`core/ThemePicture.jsx`), drawn in the current palette. Redraw it if Today's layout changes.
+
+The default theme is Courtside: the first one in `themes` in `colors.js` and `UI_DEFAULTS` in `backend/app/accounts.py`. Change both
+together. New accounts, signed-out visitors with no saved theme and accounts saved with a theme that no longer exists get it.
 
 ## Logo
 

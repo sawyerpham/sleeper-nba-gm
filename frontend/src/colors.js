@@ -230,6 +230,6 @@ export const DEFAULT_COLOR = "cobalt";
 export default choices[DEFAULT_COLOR].colors;
 
 export const themes = {
-  scorebook: { name: "Scorebook" },
   courtside: { name: "Courtside" },
+  scorebook: { name: "Scorebook" },
 };

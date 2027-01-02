@@ -40,7 +40,7 @@ LIMITS = {
 }
 PALETTES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "palettes.json"
 UI_COLORS = tuple(name.lower() for name in json.loads(PALETTES.read_text(encoding="utf-8")))
-UI_DEFAULTS = {"nicknames": True, "theme": "scorebook", "color": "cobalt",
+UI_DEFAULTS = {"nicknames": True, "theme": "courtside", "color": "cobalt",
                "side_collapsed": False, "timezone": ""}   # display settings, per account (Settings > Appearance, Time zone); timezone "": the device's
 EVENT_KEEP_DAYS = 90
 CONTACT_KEEP_S = 24 * 3600

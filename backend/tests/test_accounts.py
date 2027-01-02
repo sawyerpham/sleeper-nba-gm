@@ -516,9 +516,9 @@ def test_display_settings_are_saved_on_the_account(app):
     on; a PUT sticks and comes back with /auth/me."""
     c = TestClient(app)
     sign_in(c)
-    first = {"nicknames": True, "theme": "scorebook", "color": UI_DEFAULTS["color"], "side_collapsed": False, "timezone": ""}
+    first = {"nicknames": True, "theme": "courtside", "color": UI_DEFAULTS["color"], "side_collapsed": False, "timezone": ""}
     assert c.get("/api/auth/me").json()["ui"] == first
-    changed = {"nicknames": True, "theme": "courtside", "color": UI_COLORS[-1], "side_collapsed": True, "timezone": "Asia/Manila"}
+    changed = {"nicknames": True, "theme": "scorebook", "color": UI_COLORS[-1], "side_collapsed": True, "timezone": "Asia/Manila"}
     assert c.put("/api/auth/ui", json=changed).json() == changed
     assert c.get("/api/auth/me").json()["ui"] == changed
     for color in UI_COLORS:
@@ -530,10 +530,10 @@ def test_display_settings_are_saved_on_the_account(app):
     assert c.put("/api/auth/ui", json=old_page).json()["color"] == UI_COLORS[1]
 
 
-def test_an_account_saved_with_a_deleted_theme_gets_scorebook():
+def test_an_account_saved_with_a_deleted_theme_gets_courtside():
     for saved in ('{"theme": "navy", "gradient": false}', '{"x_theme": true}', '{"theme": "default"}', "{}"):
         ui = get_ui({"ui": saved})
-        assert (ui["theme"], ui["color"]) == ("scorebook", UI_DEFAULTS["color"])
+        assert (ui["theme"], ui["color"]) == ("courtside", UI_DEFAULTS["color"])
         assert not {"gradient", "x_theme"} & ui.keys()
 
 
