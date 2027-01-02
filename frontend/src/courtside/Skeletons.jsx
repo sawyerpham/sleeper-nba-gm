@@ -13,7 +13,8 @@ import { LEGEND } from "./Today.jsx";
 import { BEST_PICKS, BEST_STATS, FIRST_PICKS, LINES as DRAFT_LINES, LOOK_STATS, STAR_STATS, STATS as DRAFT_STATS } from "../lockin/draftClass.jsx";
 import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN } from "../core/pickups.js";
 import { STATS as WAIVER_STATS } from "./Waivers.jsx";
-import { PageHead, Section, ShotClock, Tabs } from "./parts.jsx";
+import Hoop from "./Hoop.jsx";
+import { PageHead, Section, Tabs } from "./parts.jsx";
 
 const idle = () => {};
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -59,9 +60,9 @@ function Week() {
   return (
     <>
       <nav className="sb-ticker">{many(6, (i) => <div>{many(2, (k) => <button type="button"><Pic size="sm" /><span><T w={nameWidth(i + k * 3)} /></span><small><T>00%</T></small><b><T>00.00</T></b></button>)}</div>)}</nav>
-      <section className="sb-board"><Side /><ShotClock value={0}><strong><T>00.0%</T></strong><span>to win</span></ShotClock><Side right /></section>
+      <section className="sb-board"><Side /><Hoop value={0}><strong><T>00.0%</T></strong><span>to win</span></Hoop><Side right /></section>
       <div className="sb-decide">
-        <Section title="Lock or wait" note="Your win chance if you lock the score, against waiting" className="sb-locks">
+        <Section title="Lock or wait" className="sb-locks">
           <div className="sb-lock-list">
             <div className="sb-lock-head"><span>Finished game</span><span className="sb-key"><i className="lock" />Lock<i className="wait" />Wait</span><span>Lock gains</span></div>
             {many(3, (i) => (

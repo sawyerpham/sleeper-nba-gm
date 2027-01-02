@@ -60,6 +60,8 @@ const dark = {
   // ---------- Text ----------
   muted: mix("text", 76, "primary"), // Grey text: labels, times, records, anything less important
 
+  faint: mix("text", 58, "primary"),
+
   // ---------- Meaning: good, maybe, bad ----------
   ok: use("green"), // Solid green: a good number, a win, a locked game, the "copied" check
   danger: use("red"), // Solid red: a bad number, OUT, an error message, a field that failed
@@ -106,11 +108,11 @@ const dark = {
   southwest: "#cdb364", // DAL, HOU, MEM, NOP, SAS
 
   // ---------- Player positions ----------
-  "pos-PG": use("muted"), // Point guard
-  "pos-SG": use("muted"), // Shooting guard
-  "pos-SF": use("muted"), // Small forward
-  "pos-PF": use("muted"), // Power forward
-  "pos-C": use("muted"), // Center
+  "pos-PG": "#ff2c6d",
+  "pos-SG": "#ff7a00",
+  "pos-SF": "#00ffc6",
+  "pos-PF": "#00d7ff",
+  "pos-C": "#c96cff",
 
   // ---------- Team card ranks, 1st to 30th ----------
   "rank-0": use("ok"), // The best few
@@ -177,6 +179,11 @@ const light = {
   northwest: "#3f7f55",
   pacific: "#2f7d8c",
   southwest: "#8f7420",
+  "pos-PG": "#d6134f",
+  "pos-SG": "#c25e00",
+  "pos-SF": "#00a383",
+  "pos-PF": "#0089ad",
+  "pos-C": "#8f35d6",
   "role-premium": "#2f7d8c",
   "user-card": fade("you", 7),
   "user-b": fade("you", 45),
@@ -201,8 +208,9 @@ export function highlighted(colors, surface) {
 export const READABLE = 4.5;
 export const MARK = 3;
 const SURFACES = ["page", "panel-solid", "panel-2", "sidebar"];
+const POSITIONS = ["pos-PG", "pos-SG", "pos-SF", "pos-PF", "pos-C"];
 const ON_TODAY = ["muted", "ok", "danger"];
-const TEXT_ON = { "you-t": SURFACES, muted: SURFACES, ok: SURFACES, danger: SURFACES, q: SURFACES, "board-muted": ["board"], "board-you": ["board"], "bid-low": ["board"] };
+const TEXT_ON = { "you-t": SURFACES, muted: SURFACES, ok: SURFACES, danger: SURFACES, q: SURFACES, "board-muted": ["board"], "board-you": ["board"], "bid-low": ["board"], faint: ["page"], ...Object.fromEntries(POSITIONS.map((name) => [name, ["page"]])) };
 const TEXT_STEPS = Array.from({ length: 26 }, (_, i) => i * 4);
 
 function readable(colors) {

@@ -6,7 +6,7 @@ import { injuryTip, isOut } from "../core/InjuryTag.jsx";
 import { Num } from "../core/motion.jsx";
 import Headshot from "../core/Headshot.jsx";
 import InjuryTag from "../core/InjuryTag.jsx";
-import { PosTag } from "../core/Pos.jsx";
+import { PosList, PosTag } from "../core/Pos.jsx";
 import TeamLink, { teamLogo } from "../core/TeamLink.jsx";
 import useGet from "../core/useGet.js";
 import { useUiPref } from "../core/uiPrefs.js";
@@ -16,7 +16,8 @@ import { watchUrl } from "../lockin/streams.jsx";
 import { canStart, isLocked } from "../lockin/swaps.js";
 import { fmt, timeOf } from "../lockin/tz.js";
 import { liveWords } from "../scorebook/App.jsx";
-import { More, Section, ShotClock, initialed, recordOf, signed } from "./parts.jsx";
+import Hoop from "./Hoop.jsx";
+import { More, Section, initialed, recordOf, signed } from "./parts.jsx";
 
 const LOCKS = 6;
 export const LEGEND = <span className="sb-legend"><span><i className="ring" />Locked</span><span><i className="due" />Plays next</span><span><i className="gone" />Can't be locked</span><span><i className="ask">?</i>Check Sleeper</span><span>Grey: estimated FP</span><span><b className="sb-good">▲</b> <b className="sb-bad">▼</b> Live vs projection</span></span>;
@@ -90,9 +91,9 @@ function Board({ data, plan, mine }) {
   return (
     <section className="sb-board" aria-label="Scoreboard" data-testid="status-tiles">
       <Side t={plan} team={teamOf(plan.roster_id)} mine={plan.roster_id === mine} />
-      <ShotClock value={plan.win_chance ?? 0} mine={plan.roster_id === mine}>
+      <Hoop value={plan.win_chance ?? 0} mine={plan.roster_id === mine}>
         <strong><Num key={plan.roster_id}>{pct(plan.win_chance)}</Num></strong><span>to win</span>
-      </ShotClock>
+      </Hoop>
       <Side t={o} team={o && teamOf(o.roster_id)} mine={o?.roster_id === mine} right />
     </section>
   );
@@ -106,7 +107,7 @@ function LockOrWait({ plan, open }) {
   const at = (x) => `${(100 * (x - low + pad)) / (high - low + 2 * pad)}%`;
   return (
     <Section title="Lock or wait" className="sb-locks" data-testid="lockable"
-      note={byPoints ? "The week is decided, so this compares points" : "Your win chance if you lock the score, against waiting"}>
+      note={byPoints ? "The week is decided, so this compares points" : null}>
       {!rows.length ? <p className="sb-quiet">No lock is worth making right now.</p> : (
         <div className="sb-lock-list">
           <div className="sb-lock-head" aria-hidden="true"><span>Finished game</span><span className="sb-key"><i className="lock" />Lock<i className="wait" />Wait</span><span>Lock gains</span></div>
@@ -236,7 +237,7 @@ function Line({ r, data, days, rows, s }) {
       <button type="button" className={`sb-line-who ${starter ? "" : "sits"}`} onClick={() => s.open(r.sid)} data-testid={`mu-${r.sid}`}>
         <span data-tip={injuryTip(p.injury_tag, p.injury_note)}><Headshot sleeperId={r.sid} name={r.name} /></span>
         <span><b data-tip={p.nick && nicks ? `${r.name}, “${p.nick}”` : r.name}>{initialed(r.name)}</b>
-          <small>{p.injury_tag && <><InjuryTag tag={p.injury_tag} note={p.injury_note} /> </>}{p.team || (p.retired ? "Retired" : "FA")} {(r.pos || []).join(" ")}</small></span>
+          <small>{p.injury_tag && <><InjuryTag tag={p.injury_tag} note={p.injury_note} /> </>}{p.team || (p.retired ? "Retired" : "FA")} <PosList list={r.pos} /></small></span>
       </button>
       {days.map((d) => {
         const i = p.games.findIndex((g) => g.date === d);
@@ -282,7 +283,7 @@ function Book({ data, plan, mine, focus, s }) {
                 <div key={label} className="sb-part">
                   {label && <h4>{label}</h4>}
                   {Array.from({ length: count }, (_, i) => (
-                    <div key={i} className="sb-line"><span className="sb-slot">{list[i]?.slot || (label ? "" : left[i]?.slot)}</span><Line r={list[i]?.r} data={data} days={days} rows={rows} s={s} /></div>
+                    <div key={i} className="sb-line"><span className="sb-slot"><PosTag text={list[i]?.slot || (label ? "" : left[i]?.slot)} /></span><Line r={list[i]?.r} data={data} days={days} rows={rows} s={s} /></div>
                   ))}
                 </div>
               );

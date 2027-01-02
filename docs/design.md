@@ -27,9 +27,10 @@ A shade is named after its color: `primary-light`, `primary-lighter`, `secondary
 writing a new color. Before giving something `tertiary`, ask whether it should be one of the first things seen; if not, it is
 `secondary`.
 
-`text` is set beside the three. Grey text and faint lines are mixed from it and `primary`. Colors that carry a meaning stay outside
-the three, so they never change with the theme: red, green and yellow for bad, good and doubtful, the divisions, and the draft
-room's price colors. Avoid a red or green `tertiary`, since it colors names that sit beside good and bad numbers.
+`text` is set beside the three. Grey text and faint lines are mixed from it and `primary`. `muted` is ordinary grey text and `faint` is
+the quietest text. Colors that carry a meaning stay outside
+the three, so they never change with the theme: red, green and yellow for bad, good and doubtful, the divisions, the player
+positions (Sleeper's colors, darker on light palettes), and the draft room's price colors. Avoid a red or green `tertiary`, since it colors names that sit beside good and bad numbers.
 
 ## Picking and changing colors
 
@@ -69,16 +70,16 @@ together. New accounts, signed-out visitors with no saved theme and accounts sav
 The logo is a hoop sketched in pen: an ink net under a rim in the `you` color. It is the same drawing everywhere:
 
 - In the app (both themes, sign-in and the legal pages): `frontend/src/core/Logo.jsx`. Its rim follows the color picked in Settings.
-- Browser tab: `frontend/public/favicon.svg`, with slightly thicker lines. Its colors follow the browser's own light or dark tabs, so it can be seen on both.
+- Browser tab: `frontend/public/favicon.svg`, with slightly thicker lines and an orange rim. Its colors follow the browser's own light or dark tabs, so it can be seen on both.
 - iPhone home screen and link preview: `apple-touch-icon.png` and `preview.png` in `frontend/public/`.
 
-The last three are pictures and always use a blue rim.
+These are pictures, so their colors don't follow the palette. The home screen icon and link preview have a blue rim.
 
 ## Scorebook
 
 Scorebook (`frontend/src/scorebook/`) looks like the page a scorer keeps courtside. Rules replace boxes: a
-section starts under a `section-line` and its rows, matchups included, are split by faint ones. Player positions and
-plain tags are grey text, and red, green and yellow are left for bad, good and doubtful. The open page has a pen underline, a locked
+section starts under a `section-line` and its rows, matchups included, are split by faint ones. Plain tags are grey
+text, and red, green and yellow are left for bad, good and doubtful. The open page has a pen underline, a locked
 score has a pen circle, and the small possession arrow points at your row (and at the open page when the sidebar is collapsed). Numbers are in Geist Mono, no text is heavier than 600, and the win chance ring has 24 ticks, like a
 shot clock.
 
@@ -87,15 +88,24 @@ shot clock.
 ## Courtside
 
 Courtside (`frontend/src/courtside/`) has its own layout for every page: a bar on top instead of a sidebar (at the bottom on a
-phone), a dark scoreboard with the shot clock on Today, the lineup as a grid with a column per day and locked scores circled, and
+phone), a dark scoreboard with the hoop on Today, the lineup as a grid with a column per day and locked scores circled, and
 player, team and game cards that open from the right. It shares the data hooks and some inner parts (the game log, the depth
 chart, the bidding panels) with Scorebook; `.sb-old` in `courtside.css` restyles those. Your own players and team are marked by
 their colored name, never by a bar on the row's edge.
+
+The hoop is the win chance: its rim has 24 parts that fill clockwise from the back, with the number in the opening. The rim is drawn by
+`courtside/Hoop.jsx`, and the net and the faint key and three-point line around each score are `net.svg` and `key.svg` in `frontend/public/pen/`, used as
+masks so they take the scoreboard's text color. The drawings stay small and faint so the scores are seen first; on narrow screens
+those court lines are left out. The scores and the win chance use Big Shoulders Display (`--font-score`), whose file holds only digits, `.`, `-`
+and `%`. Add any other character to the file before using it there.
 
 ## Shared by both
 
 The pen circle and underline are `circle.svg` and `underline.svg` in `frontend/public/pen/`, used as CSS masks so they take the
 theme's `primary`.
+
+In Courtside's lineup, text has three strengths: names and scores that count are bright, estimates of games to come are `muted`, and
+opponents, times, old estimates and crossed-out scores are `faint`.
 
 Every game in the lineup shows its estimated FP without hovering, on its own line under the score. While the game is live it is
 the live finish estimate, green with ▲ when at or above the pregame projection and red with ▼ when below.
@@ -103,7 +113,8 @@ the live finish estimate, green with ▲ when at or above the pregame projection
 Every game's state on screen (Q4 6:15, Halftime, Final, a tip time) comes from `frontend/src/core/GameStatus.jsx`: change its
 words there, and its colors in `frontend/src/colors.js` (`live` for the dot, `game-live`, `game-final`, `game-upcoming`).
 
-Hovering turns things grey and underlines text links. In the sidebar the icons have no color of their own, the open page is
+When the whole box is one target (icon buttons, menu items, game cells, rows), hovering turns it grey. When the text is the link
+(names, "Show more"), hovering underlines the text. Page links, tabs and sort headers only get brighter. In the sidebar the icons have no color of their own, the open page is
 bold, and the hover highlight is a pill as wide as the icon and its label.
 
 Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` names a box that holds a list or table, `Label`
@@ -191,6 +202,7 @@ page, change its placeholder too. `--sk` in `styles.css` sets the gray.
 Motion is short (under 300ms), eases out, and is off with the system's reduced motion setting. The timings are under "Motion" in
 `styles.css`.
 
+- In Courtside, the line under the open page or tab slides to the new one, and the content below fades up (`courtside/useSlide.js`).
 - Menus grow from the button that opened them. A menu too wide for the screen shifts left and still grows from its button
   (`keepOnScreen` in `lockin/TagBar.jsx`). On a phone, Research's filter menus rise from the bottom.
 - The first tooltip fades in. The next one appears at once if it follows within 0.4 seconds (`core/Terms.jsx`).

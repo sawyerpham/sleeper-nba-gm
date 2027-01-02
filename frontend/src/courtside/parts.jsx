@@ -5,28 +5,12 @@ import InjuryTag from "../core/InjuryTag.jsx";
 import { PosList } from "../core/Pos.jsx";
 import TeamLink from "../core/TeamLink.jsx";
 import { fp } from "../lockin/SeasonPage.jsx";
+import useSlide, { enter } from "./useSlide.js";
 
-const TICKS = 24;
-
-export function ShotClock({ value, mine = true, children }) {
-  const lit = value * TICKS;
-  return (
-    <div className={`sb-clock ${mine ? "mine" : ""}`}>
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        {Array.from({ length: TICKS }, (_, i) => {
-          const share = Math.min(1, Math.max(0, lit - i));
-          return (
-            <g key={i} transform={`rotate(${(360 / TICKS) * (i + 0.5)} 100 100)`}>
-              <rect x="95" y="4" width="10" height="24" rx="2" className="off" />
-              {share > 0 && <rect x="95" y={28 - 24 * share} width="10" height={24 * share} rx="2" className="lit" />}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="sb-clock-face">{children}</div>
-    </div>
-  );
-}
+const enterBelow = (row) => {
+  const head = row.closest(".sb-filters") ?? row;
+  for (let next = head.nextElementSibling; next; next = next.nextElementSibling) enter(next);
+};
 
 export function Section({ title, note, tools, className = "", children, ...rest }) {
   return (
@@ -42,11 +26,12 @@ export function PageHead({ title, note, children }) {
 }
 
 export function Tabs({ items, value, onPick, prefix, label }) {
+  const row = useSlide(value, enterBelow);
   return (
-    <div className="sb-tabs" role="tablist" aria-label={label}>
+    <div className="sb-tabs" role="tablist" ref={row} aria-label={label}>
       {items.map(([id, text, count]) => (
         <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onPick(id)} data-testid={`${prefix}${id}`}>
-          {text}{count != null && <span className="sb-count">{count}</span>}
+          {text}{count != null && <span className="sb-count">{count}</span>}{value === id && <i data-mark="" aria-hidden="true" />}
         </button>
       ))}
     </div>

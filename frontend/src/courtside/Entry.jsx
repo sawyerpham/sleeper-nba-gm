@@ -3,7 +3,7 @@ import { HomeMap, LeagueImport } from "../core/HomePage.jsx";
 import { useSignIn } from "../core/Auth.jsx";
 import { Consent } from "../core/Policies.jsx";
 import { Err, Swap } from "../core/motion.jsx";
-import { ShotClock } from "./parts.jsx";
+import Hoop from "./Hoop.jsx";
 
 export function Home({ app }) {
   return (
@@ -31,7 +31,7 @@ const SAMPLE = [
 function Sample() {
   return (
     <figure className="sb-sample" aria-label="Example of a week: a win chance of 68.4% and a lineup with two locked scores">
-      <div className="sb-board"><ShotClock value={0.684}><strong>68.4%</strong><span>to win</span></ShotClock></div>
+      <div className="sb-board"><Hoop value={0.684}><strong>68.4%</strong><span>to win</span></Hoop></div>
       <table aria-hidden="true"><thead><tr><th />{DAYS.map((d) => <th key={d}>{d}</th>)}</tr></thead><tbody>{SAMPLE.map(([slot, name, days]) => (
         <tr key={slot}><th>{slot}<small>{name}</small></th>{days.map((c, i) => <td key={i} className={i === 3 ? "now" : ""}>{c && <span className={c[1]}>{c[0]}</span>}</td>)}</tr>
       ))}</tbody></table>

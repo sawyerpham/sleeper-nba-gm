@@ -28,6 +28,7 @@ import News from "./News.jsx";
 import { PageHead } from "./parts.jsx";
 import Research from "./Research.jsx";
 import Today from "./Today.jsx";
+import useSlide, { enter } from "./useSlide.js";
 import Waivers from "./Waivers.jsx";
 
 const WEEKLY = ["week", "league"];
@@ -70,13 +71,14 @@ function LeagueSwitch({ app }) {
 }
 
 function Bar({ app, side }) {
+  const pages = useSlide(app.tab, () => enter(document.getElementById("main")));
   return (
     <header className="sb-bar">
       <button type="button" className="sb-logo" onClick={() => app.setTab("home")} aria-label="NBA Fantasy, home" aria-current={app.tab === "home" || undefined} data-testid="home"><Logo size={24} /><span>NBA Fantasy</span></button>
       <LeagueSwitch app={app} />
-      <nav className="sb-nav" aria-label="Pages">
+      <nav className="sb-nav" aria-label="Pages" ref={pages}>
         {side.map(([id, icon, label]) => (
-          <button key={id} type="button" aria-current={app.tab === id ? "page" : undefined} onClick={() => app.setTab(id)} data-testid={`tab-${id}`}><Icon name={icon} size={20} /><span>{label}</span></button>
+          <button key={id} type="button" aria-current={app.tab === id ? "page" : undefined} onClick={() => app.setTab(id)} data-testid={`tab-${id}`}><Icon name={icon} size={20} /><span>{label}</span>{app.tab === id && <i data-mark="" aria-hidden="true" />}</button>
         ))}
       </nav>
       {app.health && !app.health.ok && <span className="sb-offline" data-testid="health"><Icon name="alert" /><span> Can't connect</span></span>}

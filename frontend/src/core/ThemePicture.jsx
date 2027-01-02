@@ -43,8 +43,9 @@ const Courtside = () => (
     <Bar x={20} y={33.8} w={18} fill={OFF} />
     <Bar x={12} y={41} w={26} h={8} fill={OFF} />
     <Bar x={12} y={53} w={20} fill={OFF} />
-    <Ring x={80} y={44} r={11} thick={3.2} color={OFF} />
-    <Bar x={75} y={42.5} w={10} h={3} fill={OFF} />
+    <path d="M70 42L74.5 56M90 42L85.5 56M74 44L82 56M86 44L78 56" fill="none" stroke={OFF} strokeWidth="0.7" />
+    <ellipse cx="80" cy="40" rx="11" ry="4.7" fill="none" stroke={OFF} strokeWidth="1.8" pathLength="48" strokeDasharray="1.5 0.5" />
+    <Bar x={76} y={39} w={8} h={2} fill={OFF} />
     <Dot x={145} y={35} r={3} fill={OFF} />
     <Bar x={122} y={33.8} w={18} fill={OFF} />
     <Bar x={122} y={41} w={26} h={8} fill={OFF} />

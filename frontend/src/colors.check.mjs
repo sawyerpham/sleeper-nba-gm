@@ -25,13 +25,15 @@ const known = new Set([...Object.keys(colors), ...[...all.matchAll(/(?:^|[\s;{"'
 assert.deepEqual([...used].filter((n) => !known.has(n) && !n.endsWith("-")), [], "names that don't exist");
 
 const SURFACES = ["page", "panel-solid", "panel-2"];
+const PAGE_TEXT = ["faint", "pos-PG", "pos-SG", "pos-SF", "pos-PF", "pos-C"];
 const WANTED = [
-  [READABLE, [["on-action", "action"], ...["board-text", "board-muted", "board-you", "bid-low"].map((name) => [name, "board"]), ...["text", "muted", "info-t", "you-t"].flatMap((name) => [...SURFACES, "sidebar"].map((surface) => [name, surface]))]],
-  [MARK, [["danger", "sidebar"], ...["ok", "danger", "q"].flatMap((name) => SURFACES.map((surface) => [name, surface]))]],
+  [READABLE, [["on-action", "action"], ...["board-text", "board-muted", "board-you", "bid-low"].map((name) => [name, "board"]), ...["text", "muted", "info-t", "you-t"].flatMap((name) => [...SURFACES, "sidebar"].map((surface) => [name, surface])), ...PAGE_TEXT.map((name) => [name, "page"])]],
+  [MARK, [...PAGE_TEXT.flatMap((name) => [...SURFACES, "sidebar"].map((surface) => [name, surface])), ["danger", "sidebar"], ...["ok", "danger", "q"].flatMap((name) => SURFACES.map((surface) => [name, surface]))]],
 ];
 const ON_TODAY = [["text", READABLE], ["muted", READABLE], ["ok", MARK], ["danger", MARK]];
 const faint = looks.flatMap(([id, set]) => [
   ...WANTED.flatMap(([least, pairs]) => pairs.map(([name, surface]) => [`${id}: ${name} on ${surface}`, contrast(hexOf(set, name), hexOf(set, surface)), least])),
+  [`${id}: faint on today`, contrast(hexOf(set, "faint"), highlighted(set, "page")), MARK],
   ...["page", "panel-solid"].flatMap((surface) => ON_TODAY.map(([name, least]) => [`${id}: ${name} on today (${surface})`, contrast(hexOf(set, name), highlighted(set, surface)), least])),
 ].filter(([, ratio, least]) => ratio < least).map(([what, ratio]) => `${what}: ${ratio.toFixed(2)}`));
 assert.deepEqual(faint, [], "too faint to read");
