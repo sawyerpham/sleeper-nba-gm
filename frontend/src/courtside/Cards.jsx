@@ -146,7 +146,7 @@ function Form({ sea, s }) {
         <i className="avg" style={{ bottom: `${(100 * avg) / top}%` }} />
         {games.map((r) => <button key={r.date} type="button" aria-label={`${r.date} ${r.home ? "vs" : "at"} ${r.opp}: ${fp(r.fp)} FP`} data-tip={`${fmt(`${r.date}T18:00:00Z`, { month: "short", day: "numeric" })} ${r.home ? "vs" : "@"} ${r.opp}\n${fp(r.fp)} FP`} onClick={() => open(r)}><i className={r.week === sea.week ? "now" : ""} style={{ height: `${Math.max(1, (100 * Math.max(0, r.fp)) / top)}%` }} /></button>)}
       </div>
-      <div className="sb-form-axis"><span>{fmt(`${games[0].date}T18:00:00Z`, { month: "short", day: "numeric" })}</span><span>{games.length} games, this week in blue</span><span>{fmt(`${games.at(-1).date}T18:00:00Z`, { month: "short", day: "numeric" })}</span></div>
+      <div className="sb-form-axis"><span>{fmt(`${games[0].date}T18:00:00Z`, { month: "short", day: "numeric" })}</span><span>{games.length} games, this week highlighted</span><span>{fmt(`${games.at(-1).date}T18:00:00Z`, { month: "short", day: "numeric" })}</span></div>
     </figure>
   );
 }
