@@ -235,7 +235,7 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-track { position: relative; height: 40px; margin: 0 28px; }
   & .sb-track i { position: absolute; top: 12px; }
   & .sb-track .line { inset: 12px -28px auto; height: 1px; background: var(--border); }
-  & .sb-track .gap { height: 3px; margin-top: -1px; background: var(--secondary); }
+  & .sb-track .gap { height: 3px; margin-top: -1px; background: var(--faint); }
   & .sb-track :is(.lock, .wait) { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 999px; }
   & .sb-track .lock { background: var(--tertiary); }
   & .sb-track .wait { border: 2px solid var(--muted); background: var(--page); }

@@ -21,6 +21,7 @@ with both, so it is where the eye goes: what to press and what is yours.
 | Your name, your matchup, the win chance ring, the possession arrow (`you`) | `tertiary` |
 | Your row in a table | `tertiary-light` |
 | The line flying between teams on Home, the logo's rim, what to do now, the lock dot | `tertiary` |
+| The line between the lock and wait dots (`faint`) | `primary` mixed with `text` |
 
 A shade is named after its color: `primary-light`, `primary-lighter`, `secondary-light`, `secondary-lighter`,
 `secondary-dark`, `tertiary-light`. They are mixed from the three, so they follow when one changes. Add a shade there instead of
