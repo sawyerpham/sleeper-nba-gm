@@ -224,6 +224,106 @@ actual FP ÷ projection is about the same for both (0.969 and 0.961). Applying t
 average miss from 2.595 to 2.609 FP and changed 37 of 1,488 lock calls for no gain (9.286 and 9.287 FP a player week). Defense by
 position didn't help either.
 
+### Against simply following Sleeper's projections
+
+Run on 2027-01-02 on weeks 4-10, all 12 teams (84 team weeks), replayed like `backtest_managers.py` against the same opponents' real
+scores. Every rule below uses the app's lineups, so only the lock decision differs. Ranges are 95%, resampling whole teams.
+
+| Lock rule | FP a week | win rate | app's FP lead | app's win rate lead |
+|---|---:|---:|---:|---:|
+| **the app** | **118.7** | **64.3%** | | |
+| lock if the score beats his best projection left | 115.0 | 58.3% | +3.7 (2.5 to 5.2) | +6.0 points (-3.6 to +14.3) |
+| lock if the score beats his next projection | 113.5 | 54.8% | +5.2 (3.7 to 7.3) | +9.5 points (+3.6 to +14.3) |
+| never lock | 95.4 | 27.4% | +23.3 (20.6 to 25.7) | +36.9 points (+25 to +50) |
+| what managers really did | 108.6 | 50.0% | +10.1 (5.6 to 15.0) | +14.3 points (+4.8 to +25) |
+
+Single-game projections are barely better than Sleeper's: scaling by 0.97 cuts the average miss from 2.550 to 2.537 FP (5,428 games).
+The lead comes from the decisions. The 0.97 was fit on these weeks, and the limits of `backtest_managers.py` apply. The script was a one-off.
+
+### Do the ideas overlap? All signals in one model
+
+Tested on 2027-01-02: seven signals were added to Sleeper's projection in one linear (ridge) model, refit each week on earlier weeks
+only and graded on weeks 4-10 (5,428 games projected for 15+ minutes). The refit projection alone misses by 2.535 FP a game. The
+table shows how much each signal lowers that alone, and how much it adds once the other six are in. Ranges are 95%, resampling days.
+
+| Signal | alone | on top of the other six |
+|---|---:|---:|
+| the app's own forecast vs the projection (season rate x recent minutes) | **0.022** (0.014 to 0.028) | **0.027** (0.019 to 0.035) |
+| how far Sleeper has missed on him so far | -0.003 | 0.002 (0.000 to 0.005) |
+| regular teammates out              | -0.001 | 0.002 (-0.004 to 0.007) |
+| opponent's defense                 | 0.000 | 0.000 |
+| home court                         | 0.000 | 0.000 |
+| back-to-back                       | 0.000 | 0.000 |
+| his record against this opponent last season | -0.001 | 0.000 |
+| **all seven together**             | **0.023** (0.014 to 0.033) | |
+
+All seven together gain 0.9%, about the same as the blend below (0.8%), because nearly all of it is the blend. The others don't stack.
+The blend added no points or wins when replayed, so this model wasn't replayed or shipped. Limits: it is linear, so combinations of
+signals aren't covered; Sleeper's saved projections are its final ones; teammates out are read from box scores. The script was a one-off.
+
+### Do certain teams hold back certain players?
+
+A team with the right defenders for one star should hold him below his usual every time they meet, whatever the reason. Tested on
+2027-01-02 on 2025-26 games of 10 or more minutes (291 players with 40 or more, 15,155 pairs of games against the same opponent).
+Each game's FP was measured against the player's average, after removing the opponent's effect on everyone and home court. The
+repeat between meetings was compared with 400 shuffles of each player's opponents.
+
+| Players | one game's spread (FP) | player-and-opponent effect (FP) | 95% upper limit | chance of a repeat this big from luck |
+|---|---:|---:|---:|---:|
+| all 291 | 3.27 | 0.35 | 0.52 | 9% |
+| top 120 | 3.68 | 0.35 | 0.64 | 25% |
+| top 30  | 4.45 | 0.58 | 1.08 | 26% |
+
+No clear effect was found, and it is at most about 3% of the game-to-game variance for all players (6% for the top 30). The top 30 are too
+few to rule out an effect near 1 FP. Limits: one season, and a defender who was hurt or traded between meetings blurs the effect. Who
+guarded whom (NBA matchup data) wasn't tested. The script was a one-off.
+
+### Design review: reasoning models, market signals and residual error
+
+Reviewed on 2027-01-02, using the tests in the next four sections. The engine takes Sleeper's projections as input, so a new signal
+helps only if it carries information they lack and changes enough decisions to raise win probability.
+
+| Question | Finding | Status |
+|---|---|---|
+| **Selective inference.** Can a reasoning model improve high-leverage lock calls where the policy is nearly indifferent? | Not tested directly. Perfect foresight on those calls is worth about one matchup per 20 weeks, which caps the gain. | dropped |
+| **Latent matchup effects.** Do player-specific opponent effects, such as elite perimeter defenders on a weak team, persist beyond team defense? | No clear effect: 0.35 FP against a 3.27 FP single-game spread. Who guarded whom wasn't tested. | dropped |
+| **Signal redundancy.** Do weak signals add up, or share the same information? | Mostly redundant: seven together cut the average miss by 0.9%, nearly all from the blend, which added no meaningful wins. | dropped |
+| **Market-implied projections.** Do player prop lines hold information Sleeper's projections lack? | Not tested. Past lines may cost money. | on hold |
+| **Unstructured news.** Can a model with search find role, minutes or availability changes before the structured feeds do? | Not tested. Overlaps with injury tags, the notes DeepSeek already reads and prop lines. | on hold |
+
+**Constraints for future work**
+
+- **Irreversible decisions:** a lock is final, but a finished game stays lockable until the player's next tip-off. Use the last
+  pre-game line before that deadline. Lines usually come out about a day ahead, so they cover his next game at most.
+- **Order of tests:** check the AI forecast test's verdict first, then test prop lines, then news search. News search has to beat
+  Sleeper plus prop lines, not Sleeper alone.
+- **Routing:** pick players by whether realistic news could flip a start, swap or lock, not by how small the win chance gap is.
+- **Model output:** dated, sourced facts only (out, limited minutes, new role), never a score or a lock call. Log whether each was
+  found before the app's other sources had it.
+- **Leakage:** search can't be tested on past games, because it can find the results. Prop lines can, if each is timestamped before tip-off.
+- **Sources:** DeepSeek's API can search (`deepseek_web_search` with `deepseek-flash`, only tokens billed). The Odds API has player
+  lines from May 2023 on paid plans; seven stats for the 478 games of weeks 1-10 would take about 33,000 credits, within its $59 a
+  month plan. OddsPapi says its free plan includes past player lines; that wasn't checked.
+
+### How much a better call on close locks could win
+
+Measured on 2027-01-02, before building a reasoning model for close calls. Weeks 1-10 were replayed with both teams in each of
+the 60 matchups following the app (120 team weeks), deciding by win chance. Each close lock-or-wait call was then flipped on its
+own and the rest of the week replayed. "Close" means locking and waiting are within the given win chance of each other, and the
+better one is between 20% and 80%, so the week is still open.
+
+| Win chance gap | calls | per team week | flip turns a loss into a win | flip turns a win into a loss | result unchanged |
+|---|---:|---:|---:|---:|---:|
+| under 1% | 108 | 0.9 | 2 | 4 | 102 |
+| 1-2%     | 107 | 0.9 | 5 | 0 | 102 |
+| 2-3%     | 108 | 0.9 | 0 | 3 | 105 |
+| 3-5%     | 166 | 1.4 | 3 | 5 | 158 |
+
+Under 2%, only 11 of 215 calls decided a week. Fixing all 7 that the app got wrong, which needs perfect foresight, would win about one more
+matchup per 20 weeks. The replay has the limits of `backtest_managers.py` and no injury tags, so it can't show what late news is
+worth. The script was a one-off: it replays like `follow_app`, for both teams at once, with `decide_by_win_chance` making the calls.
+No reasoning model has been tested yet.
+
 ### Against the managers' own choices
 
 `backtest_managers.py` replays each team's week day by day with the app's lineup and lock calls, then compares the score with
