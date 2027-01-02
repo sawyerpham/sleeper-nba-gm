@@ -2,7 +2,23 @@
 
 from datetime import date
 
-from app.history import career, career_id, college_averages, connect, depth_chart, draft_class, drafted_position, last_college, origin, player_log, player_origin, player_seasons, school_name, school_short, store
+from app.history import (
+    career,
+    career_id,
+    college_averages,
+    connect,
+    depth_chart,
+    draft_class,
+    drafted_position,
+    last_college,
+    origin,
+    player_log,
+    player_origin,
+    player_seasons,
+    school_name,
+    school_short,
+    store,
+)
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
