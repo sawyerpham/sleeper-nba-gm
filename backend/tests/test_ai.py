@@ -82,3 +82,29 @@ def test_around_the_nba_gets_only_injuries_reported_in_the_last_three_days(tmp_p
     report = {"injuries": [{"injuries": [{"athlete": {"displayName": n}, "date": d, "details": {"returnDate": "2027-01-20"}} for n, d in names.items()]}]}
     got = ai.nba_data(lambda url, ttl: report if "injuries" in url else {}, store, "2026-12-02", {"New Injury", "Old Injury"})
     assert [x["player"] for x in got["long_injuries"]] == ["New Injury"]
+
+
+def test_a_traded_teammate_left_the_team_and_placeholder_return_dates_are_dropped(monkeypatch):
+    from datetime import date, timedelta
+
+    from app.lockin import service
+
+    days = [(date(2026, 12, 20) + timedelta(days=i)).isoformat() for i in range(6)]
+    row = lambda sid, day, team: {"player_id": sid, "game_id": f"{team}{day}", "date": day, "team": team, "opponent": "LAL", "stats": {"sp": 1800, "pts": 10},
+                                  "player": {"first_name": "P", "last_name": sid}}
+    rows = [row("me", d, "GSW") for d in days] + [row("gone", d, "GSW") for d in days[:3]] + [row("hurt", d, "GSW") for d in days[:4]]
+    rows += [row("new", d, "WAS") for d in days[:4]] + [row("new", days[5], "GSW")]
+    monkeypatch.setattr(service, "week_stats", lambda fetch, year, week, live: rows if week == 10 else [])
+    monkeypatch.setattr(service, "_player_feed", lambda fetch: ("2026", {"me": {"team": "GSW"}, "gone": {"team": "WAS"}, "hurt": {"team": "GSW"}, "new": {"team": "GSW"}}))
+    monkeypatch.setattr(ai, "search_news", lambda name: [])
+    injury = lambda name, back, tag: {"athlete": {"displayName": name, "team": {"abbreviation": "GS"}}, "status": "Out",
+                                      "details": {"returnDate": back, "fantasyStatus": {"abbreviation": tag}}}
+    report = {"injuries": [{"injuries": [injury("Soon", "2026-12-28", "OUT"), injury("Later", "2027-01-10", "OUT"), injury("Daily", "2027-01-10", "GTD"), injury("None", "", "OUT")]}]}
+    fetch = lambda url, ttl: report if url == service.ESPN_INJURIES else [{"game_id": r["game_id"], "status": "complete"} for r in rows] if "/schedule/" in url else []
+    scoring = type("S", (), {})()
+    monkeypatch.setattr(service, "actual_fp", lambda stats, scoring: 1.0)
+    (me,) = ai.why_data(fetch, "2026", 10, "2026-12-27", scoring, [{"sleeper_id": "me", "name": "Me", "team": "GSW"}])["players"]
+    assert [(m["player"], m["missed_of_last_games"]) for m in me["teammates_missing_games"]] == [("P hurt", "2 of 6")]
+    assert [(m["player"], m["now_with"]) for m in me["left_team"]] == [("P gone", "WAS")]
+    assert [m["player"] for m in me["joined_team"]] == ["P new"] and me["came_from"] is None
+    assert [(h["player"], h["back"]) for h in me["team_injury_report"]] == [("Soon", None), ("Later", "2027-01-10"), ("Daily", None), ("None", None)]
