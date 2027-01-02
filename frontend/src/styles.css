@@ -661,6 +661,9 @@ button.tiny { font-size: var(--fs-3xs); padding: 1px 6px; }
 @media (max-width: 1100px) { .news-wrap { flex-direction: column; } .news-teams { width: auto; max-height: 40svh; } }
 @media (max-width: 1199px) { .news-col { margin-left: 0; } }
 .wv-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } .wv-head :is(h2, h3) { margin: 0 6px 0 0; }
+.wv-run .wv-head { margin-bottom: 0; }
+.wv-head .dl-research { margin-left: auto; }
+:is(.wv-head, .sb-sec-tools) .dl-research { margin-block: -10px; }
 .wv-chip { font-size: var(--fs-2xs); font-weight: 600; padding: 3px 9px; border-radius: 4px; background: var(--badge); color: var(--badge-text); }
 .wv-faab { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 @media (max-width: 699px) { .wv-faab { margin-left: 0; } }

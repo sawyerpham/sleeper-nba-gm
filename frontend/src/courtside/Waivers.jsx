@@ -3,6 +3,7 @@ import { FORECAST_TIP, LOCKED_TIP, PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN, gai
 import Skeleton from "../core/Skeleton.jsx";
 import { PosTag } from "../core/Pos.jsx";
 import useGet from "../core/useGet.js";
+import { ResearchLink } from "../lockin/DraftLook.jsx";
 import { untilText } from "../lockin/SeasonPage.jsx";
 import { fmt, timeOf } from "../lockin/tz.js";
 import { Manager, More, Section, Who, useOrder } from "./parts.jsx";
@@ -35,7 +36,7 @@ function Pickups({ rows, onSelect }) {
   );
 }
 
-export default function Waivers({ leagueId, onSelect }) {
+export default function Waivers({ leagueId, onSelect, onAll }) {
   const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Try again in a minute." } });
   const { th, order } = useOrder(null);
   if (!w) return <Skeleton kind="waivers" label="Loading free agents" />;
@@ -65,7 +66,7 @@ export default function Waivers({ leagueId, onSelect }) {
               ))}</tbody></table></Section>}
         </div>
       )}
-      <Section title="Best available" note={`${w.claims.length} free agents, highest forecast first`}>
+      <Section title="Best available" note={`${w.claims.length} free agents, highest forecast first`} tools={onAll && <ResearchLink onOpen={onAll} testid="all-free-agents">See all free agents</ResearchLink>}>
         {!w.claims.length ? <p className="sb-quiet">No free agents found.</p> : (
           <div className="sb-scroll sb-claims"><table className="sb-table">
             <thead><tr>{th("name", "Player", { left: true, first: "asc" })}{th("forecast", "Forecast", { tip: FORECAST_TIP, testid: "sort-forecast" })}{th("gain", "Gain", { tip: gainTip(w.weakest), testid: "sort-gain" })}{STATS.map(([k, l]) => th(k, l, { testid: `sort-${k}` }))}

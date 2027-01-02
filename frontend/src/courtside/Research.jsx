@@ -18,13 +18,13 @@ const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 const fold = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const saved = () => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } };
 
-export default function Research({ leagueId, data, openPid, draftYear, onDraftYearUsed }) {
-  const [startYear] = useState(draftYear);
-  useEffect(() => onDraftYearUsed?.(), []);
+export default function Research({ leagueId, data, openPid, start, onStartUsed }) {
+  const [startYear] = useState(start.year);
+  useEffect(() => onStartUsed(), []);
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
   const [view, setView] = useState(saved), [draftsOpened, setDraftsOpened] = useState(false);
   if (view === "drafts" && !draftsOpened) setDraftsOpened(true);
-  const [q, setQ] = useState(""), [pos, setPos] = useState([]), [area, setArea] = useState([]), [owner, setOwner] = useState([]);
+  const [q, setQ] = useState(""), [pos, setPos] = useState([]), [area, setArea] = useState([]), [owner, setOwner] = useState(start.free ? ["free"] : []);
   const [open, setOpen] = useState(false);
   const pick = (v) => { setView(v); setOpen(false); try { localStorage.setItem("da.playersView", v); } catch { return; } };
   if (!res) return <Skeleton kind="players" label="Loading players" />;

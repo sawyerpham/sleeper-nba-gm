@@ -17,6 +17,7 @@ import TeamLink, { AbbrTag, TeamLinkContext, TeamTag, teamLogo } from "../core/T
 import DragScroll from "../core/DragScroll.jsx";
 import { useWatch } from "../core/watch.js";
 import InjuryTag, { injuryTip, isDoubt, isOut } from "../core/InjuryTag.jsx";
+import { ResearchLink } from "./DraftLook.jsx";
 import { fmt, timeOf, tipInfo, todayIso } from "./tz.js";
 import { canStart, isLocked, reseat, swapSteps } from "./swaps.js";
 import Icon from "../core/Icon.jsx";
@@ -891,7 +892,7 @@ function Pickups({ rows, onSelect }) {
   );
 }
 
-export function WaiversView({ leagueId, onSelect }) {
+export function WaiversView({ leagueId, onSelect, onAll }) {
   const w = useGet(`/leagues/${leagueId}/season/waivers`, { fallback: { error: "Free agents didn't load. Try again in a minute." } });
   const [sort, setSort] = useState(null);
   if (!w) return <Skeleton kind="waivers" label="Loading free agents" />;
@@ -910,13 +911,11 @@ export function WaiversView({ leagueId, onSelect }) {
   const runDay = fmt(w.next_run, { weekday: "short" });
   return (
     <>
-    {w.watch?.length > 0 && <FreeToWatch players={w.watch} weakest={w.weakest} onSelect={onSelect} />}
-    <div className="panel waivers" data-testid="waivers">
+    <div className="panel waivers wv-run" data-testid="waiver-run">
       <div className="wv-head">
-        <Title>Best available</Title>
+        <span className="wv-next" data-testid="waiver-next">Next run <strong>{runDay} {timeOf(w.next_run)}</strong> <span className="muted">in {until}</span></span>
         <span className="wv-chip">{faab ? "Blind FAAB" : `${w.type} priority`}</span>
         <span className="wv-chip">Runs {w.runs.map((r) => fmt(r, { weekday: "short" })).join(" & ")} at {timeOf(w.next_run)}</span>
-        <span className="wv-next" data-testid="waiver-next">Next run <strong>{runDay} {timeOf(w.next_run)}</strong> <span className="muted">in {until}</span></span>
         {faab && (
           <span className="wv-faab" data-tip="FAAB left this season">
             <span className="wv-meter"><span style={{ width: `${(w.faab_left / w.budget) * 100}%` }} /></span>
@@ -924,6 +923,13 @@ export function WaiversView({ leagueId, onSelect }) {
           </span>
         )}
         {w.bids && <span className="wv-chip">Winning bids: half ${w.bids.typical} or less, a quarter ${w.bids.high} or more</span>}
+      </div>
+    </div>
+    {w.watch?.length > 0 && <FreeToWatch players={w.watch} weakest={w.weakest} onSelect={onSelect} />}
+    <div className="panel waivers" data-testid="waivers">
+      <div className="wv-head">
+        <Title>Best available</Title>
+        {onAll && <ResearchLink onOpen={onAll} testid="all-free-agents">See all free agents</ResearchLink>}
       </div>
       {w.claims.length ? (
         <StatTable className="wv-table wv-claims">

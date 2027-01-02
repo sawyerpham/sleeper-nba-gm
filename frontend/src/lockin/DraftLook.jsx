@@ -16,8 +16,8 @@ export function BestPicks({ look, onOpenPid }) {
   );
 }
 
-export function ResearchLink({ onOpen }) {
-  return <button type="button" className="dl-research" onClick={onOpen} data-testid="draft-research">Open in Research<Icon name="chevron-right" /></button>;
+export function ResearchLink({ onOpen, children = "Open in Research", testid = "draft-research" }) {
+  return <button type="button" className="dl-research" onClick={onOpen} data-testid={testid}>{children}<Icon name="chevron-right" /></button>;
 }
 
 export function DraftYears({ look, onYear }) {

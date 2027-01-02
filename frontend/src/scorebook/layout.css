@@ -49,6 +49,7 @@ main.ap-main:not(:has(.ap-page)) { padding: 24px 28px 48px; }
 .ap-title span { font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 500; letter-spacing: 0; color: var(--muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
 .week-nav { display: flex; align-items: center; gap: 2px; flex: none; padding: 3px; border-radius: 4px; background: var(--panel-2); }.ap .week-nav button { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; background: transparent; }
 .week-nav-name { min-width: 92px; text-align: center; padding: 4px 12px; border-radius: 4px; background: var(--panel-solid); box-shadow: 0 1px 3px color-mix(in srgb, var(--shade) 14%, transparent); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; }
+.ap:not(.mini) .ap-title-league { display: none; }
 .season-tools-x { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(420px, 40%); flex: none; }
 .season-tools-x .season-search { flex: 1; min-width: 0; }
 .season-tools-x .season-search :is(.search-wrap, input) { width: 100%; min-width: 0; }

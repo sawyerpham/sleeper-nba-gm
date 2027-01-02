@@ -13,7 +13,7 @@ export default function useSeason(leagueId, onWeek, onResearch) {
   const [data, setData] = useState(() => (leagueId && peek(weekUrl(leagueId, null))) || null);
   const [plan, setPlan] = useState(() => (leagueId && peek(planUrl(leagueId, null))) || null);
   const [error, setError] = useState("");
-  const [researchDraft, setResearchDraft] = useState({ year: null, asked: 0 });
+  const [research, setResearch] = useState({ year: null, free: false, asked: 0 });
   const [nav, setNav] = useState({ stack: [], i: -1 });
 
   // asked: the newest load; the answer to an older one is dropped.
@@ -70,19 +70,20 @@ export default function useSeason(leagueId, onWeek, onResearch) {
 
   const openMatchup = (rid, sid) => { setWeek(null); setMatchup({ rid, sid }); close(); onWeek?.(); };   // sid: highlight that player, else the whole side
 
-  const forgetResearchDraft = () => setResearchDraft((r) => ({ ...r, year: null }));
-  const openResearchDraft = (year) => {
-    setResearchDraft(({ asked: n }) => ({ year, asked: n + 1 }));
+  const forgetResearch = () => setResearch((r) => ({ ...r, year: null, free: false }));
+  const openResearch = (view, { year = null, free = false }) => {
+    setResearch(({ asked: n }) => ({ year, free, asked: n + 1 }));
     close();
     onResearch?.();
-    try { localStorage.setItem("da.playersView", "drafts"); } catch { return; }
+    try { localStorage.setItem("da.playersView", view); } catch { return; }
   };
 
   return {
     // Another week forgets a jump to a manager's matchup, or that week's Today flashes their side again.
     week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
-    openDraft: (year, pid) => go({ draft: { year: Number(year), pid } }), researchDraft, openResearchDraft, forgetResearchDraft,
+    openDraft: (year, pid) => go({ draft: { year: Number(year), pid } }), research, forgetResearch,
+    openResearchDraft: (year) => openResearch("drafts", { year }), openFreeAgents: () => openResearch("players", { free: true }),
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,
   };

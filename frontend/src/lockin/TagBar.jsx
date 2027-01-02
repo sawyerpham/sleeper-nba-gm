@@ -66,9 +66,9 @@ export function Picker({ title, values, label, has, toggle, setAll, single, test
 
 /** The state of a TagBar: its search text and its tags, {kind, value}. kinds: the tag groups, in the order they are shown.
  *  fits(row, test): different kinds must all match, within a kind any one may: PG + SG + NYK is the Knicks' guards. test: {kind: (row, value) => bool}. */
-export function useTags(kinds) {
+export function useTags(kinds, initial = []) {
   const [q, setQ] = useState("");
-  const [tags, setTags] = useState([]);
+  const [tags, setTags] = useState(initial);
   const of = (kind) => tags.filter((t) => t.kind === kind);
   const grouped = kinds.map(of).filter((g) => g.length);
   const fits = (row, test) => grouped.every((g) => g.some((t) => test[t.kind](row, t.value))) && (!q || test.name(row, q));

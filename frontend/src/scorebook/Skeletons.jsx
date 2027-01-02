@@ -176,6 +176,7 @@ const Waivers = () => {
   const premium = usePremium();
   return (
   <>
+    <div className="panel waivers wv-run"><div className="wv-head"><span className="wv-next">Next run <strong><T w={6} /></strong></span><span className="wv-chip"><T w={5} /></span><span className="wv-chip"><T w={11} /></span><span className="wv-faab"><span className="wv-meter" /><T w={4.5} /></span></div></div>
     <div className="panel waivers"><Title>Free agents to watch</Title>
       <div className="fw-grid">{many(9, (i) => (
         <div className="wr-tile fw-card">
@@ -188,7 +189,7 @@ const Waivers = () => {
       <div className="small muted wv-weak"><T w={24} /></div>
     </div>
     <div className="panel waivers">
-      <div className="wv-head"><Title>Best available</Title><span className="wv-chip"><T w={5} /></span><span className="wv-chip"><T w={11} /></span><span className="wv-next">Next run <strong><T w={6} /></strong></span><span className="wv-faab"><span className="wv-meter" /><T w={4.5} /></span></div>
+      <div className="wv-head"><Title>Best available</Title></div>
       <StatTable className="wv-table wv-claims">
         <thead><tr><th>Player</th>{CLAIMS.map((l) => <th key={l} className="num clickable">{l}</th>)}{[["Rostered", "Rost."], ["Started", "Start"], ["Games this week", "This wk"], ["Games next week", "Next wk"]].map(([l, s]) => <th key={l} className="num clickable" data-short={s}>{l}</th>)}</tr></thead>
         <tbody>{many(12, (i) => <tr><td><div className="wv-player"><Pic /><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td>{cells(11)}{cells(2, "00.0%")}{cells(2, "0")}</tr>)}</tbody>
@@ -332,7 +333,7 @@ const Game = () => (
 
 const Draft = () => (
   <div className="ap-page ap-view-draft">
-    <div className="ap-top"><h1 className="ap-title">Draft<span><T w={7} /></span></h1></div>
+    <div className="ap-top"><h1 className="ap-title">Draft<span className="ap-title-league"><T w={7} /></span></h1></div>
     <div className="panel draft-top"><div className="draft-head"><span className="status-pill setup"><T w={5} /></span><div className="progress" /><span className="small muted"><T w={9} /></span>
       <button type="button" className="small ghost">Room ↓</button><button type="button" className="small"><Icon name="chevron-down" /> Order</button><span className="spacer" /><button type="button" className="small ghost"><Icon name="volume" /> Test sounds</button><button type="button" className="primary">Start draft…</button><button type="button" className="ghost">Export</button></div><OrderBar /></div>
     <div className="draft-grid no-draft">

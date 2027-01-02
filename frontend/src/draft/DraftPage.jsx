@@ -238,7 +238,7 @@ export default function DraftPage({ leagueId, leagueName }) {
     nominated, nominatedName, markDrafted, recordTarget, userName, nameOf, upcoming } = room;
   return (
     <div className="ap-page ap-view-draft">
-      <div className="ap-top"><h1 className="ap-title">Draft<span>{leagueName}</span></h1></div>
+      <div className="ap-top"><h1 className="ap-title">Draft<span className="ap-title-league">{leagueName}</span></h1></div>
       <div className="panel draft-top">
         <div className="draft-head">
           <span className={`status-pill ${view.status}`} data-testid="draft-status">{view.status === "setup" ? "not started" : view.status}</span>

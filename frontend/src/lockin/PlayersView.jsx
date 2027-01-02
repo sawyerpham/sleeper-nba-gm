@@ -20,16 +20,16 @@ const TEAM_NAME = Object.fromEntries(TEAMS.map((t) => [t.abbr, t.name]));
 const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 
 /** After the draft: every player and every NBA team, sortable by their season numbers, and past NBA draft classes; a player opens his card. */
-export default function PlayersView({ leagueId, data, openPid, draftYear, onDraftYearUsed }) {
-  const [startYear] = useState(draftYear);
-  useEffect(() => onDraftYearUsed?.(), []);
+export default function PlayersView({ leagueId, data, openPid, start, onStartUsed }) {
+  const [startYear] = useState(start.year);
+  useEffect(() => onStartUsed(), []);
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
   // The open tab (VIEWS), remembered across reloads.
   const [view, setViewState] = useState(() => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } });
   const setView = (v) => { setViewState(v); try { localStorage.setItem("da.playersView", v); } catch { /* storage blocked */ } };
   const [draftsOpened, setDraftsOpened] = useState(false);
   if (view === "drafts" && !draftsOpened) setDraftsOpened(true);
-  const filter = useTags(KINDS), { q, of } = filter;
+  const filter = useTags(KINDS, start.free ? [{ kind: "owner", value: FREE }] : []), { q, of } = filter;
   const ps = useSort(), ts = useSort();
   if (!res) return <Skeleton kind="players" label="Loading players" />;
   if (res.error) return <div className="panel waivers warn-text">{res.error}</div>;

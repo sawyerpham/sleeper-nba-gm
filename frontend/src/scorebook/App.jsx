@@ -185,7 +185,7 @@ export default function App({ app, user }) {
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
-        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} ready={app.leaguesReady} onWeek={() => setTab("season")} onResearch={() => setTab("players")} onSettings={() => app.setSettingsOpen(true)} />}
+        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} ready={app.leaguesReady} onWeek={() => setTab("season")} onResearch={() => setTab("players")} drafted={drafted} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
       <Settings app={app} user={user} />
@@ -227,7 +227,7 @@ export function useShownPlan(leagueId, s, focusRid, active) {
   return ready || (before?.leagueId === leagueId && before.week === week ? before.plan : plan);
 }
 
-function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResearch, onSettings }) {
+function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResearch, drafted, onSettings }) {
   const s = useSeason(leagueId, onWeek, onResearch);
   const [focusRid, setFocusRid] = useState(null);
   const shown = useShownPlan(leagueId, s, focusRid, view === "week");
@@ -248,7 +248,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResear
   if (!s.data || !s.plan) return (
     <div className={`ap-page ap-view-${view}`}>
       <div className="ap-top">
-        <h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1>
+        <h1 className="ap-title">{TITLES[view]}<span className="ap-title-league">{leagueName}</span></h1>
         {(view === "week" || view === "league") && <WeekNav s={s} />}
         <SeasonTools s={s} leagueId={leagueId} />
       </div>
@@ -261,7 +261,7 @@ function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResear
     <TeamLinkContext.Provider value={s.openTeam}>
       <div className={`ap-page ap-view-${view}`}>
         <div className="ap-top">
-          <h1 className="ap-title">{TITLES[view]}<span>{leagueName}</span></h1>
+          <h1 className="ap-title">{TITLES[view]}<span className="ap-title-league">{leagueName}</span></h1>
           {(view === "week" || view === "league") && <WeekNav s={s} />}
           <Err as="span" className="small warn-text">{s.error}</Err>
           <SeasonTools s={s} leagueId={leagueId} />
@@ -280,8 +280,8 @@ function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResear
         )}
         {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} /></div>}
         {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
-        {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} /></div>}
-        {view === "players" && <div className="ap-scroll"><PlayersView key={s.researchDraft.asked} draftYear={s.researchDraft.year} onDraftYearUsed={s.forgetResearchDraft} leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
+        {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} onAll={drafted ? s.openFreeAgents : null} /></div>}
+        {view === "players" && <div className="ap-scroll"><PlayersView key={s.research.asked} start={s.research} onStartUsed={s.forgetResearch} leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
       </div>
       {s.cur && (
         <div className="ap-sheet-wrap" {...backdrop}>

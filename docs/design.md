@@ -110,6 +110,11 @@ Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` nam
 names a single number (`SubLabel` is the same look for a part inside a box). Their look is `.box-title` and `.box-label` in
 `styles.css`.
 
+## Waivers
+
+Waivers stays its own page because it has a deadline: the next run and FAAB left come first in both themes. Once the draft
+is over, "See all free agents" above Best available opens Research's Players tab filtered to free agents.
+
 ## NBA drafts and college logos
 
 Research's NBA drafts tab shows one draft at a time and follows its sibling tabs in each theme:

@@ -116,7 +116,7 @@ export default function CourtsideApp({ app, user }) {
           {tab === "home" && <Home app={app} />}
           {tab === "draft" && <Draft leagueId={leagueId} leagueName={app.leagueName} />}
           {tab === "admin" && user.admin && <Admin onPoolChanged={app.refreshHealth} />}
-          {SEASON_VIEWS[tab] && <Season key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} ready={app.leaguesReady} onWeek={() => setTab("season")} onResearch={() => setTab("players")} onSettings={() => app.setSettingsOpen(true)} />}
+          {SEASON_VIEWS[tab] && <Season key={zoneKey} leagueId={leagueId} view={SEASON_VIEWS[tab]} ready={app.leaguesReady} onWeek={() => setTab("season")} onResearch={() => setTab("players")} drafted={drafted} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
       <Settings app={app} user={user} />
@@ -146,7 +146,7 @@ function Search({ s, leagueId }) {
   return slot && createPortal(<PlayerSearch leagueId={leagueId} onSelect={(p) => s.openPid(p.player_id)} onSelectTeam={s.openTeam} managers={s.data?.teams} onSelectManager={s.openMatchup} recent testId="season-search" />, slot);
 }
 
-function Season({ leagueId, leagueName, view, onWeek, onResearch, onSettings, ready }) {
+function Season({ leagueId, view, onWeek, onResearch, drafted, onSettings, ready }) {
   const s = useSeason(leagueId, onWeek, onResearch);
   const [picked, setPicked] = useState(null);
   const shown = useShownPlan(leagueId, s, picked, view === "week");
@@ -158,7 +158,7 @@ function Season({ leagueId, leagueName, view, onWeek, onResearch, onSettings, re
   if (!data || !plan) return (
     <>
       <Search s={s} leagueId={leagueId} />
-      {WEEKLY.includes(view) ? <PageHead title={<>Week <T>00</T></>} note={<T w={7.5} />}><WeekPick s={s} /></PageHead> : <PageHead title={TITLES[view]} note={leagueName} />}
+      {WEEKLY.includes(view) ? <PageHead title={<>Week <T>00</T></>} note={<T w={7.5} />}><WeekPick s={s} /></PageHead> : <PageHead title={TITLES[view]} />}
       <Skeleton kind={view} />
     </>
   );
@@ -166,15 +166,15 @@ function Season({ leagueId, leagueName, view, onWeek, onResearch, onSettings, re
   return (
     <TeamLinkContext.Provider value={s.openTeam}>
       <Search s={s} leagueId={leagueId} />
-      <PageHead title={weekly ? `Week ${data.week}` : TITLES[view]} note={weekly ? span(data.dates) : leagueName}>
+      <PageHead title={weekly ? `Week ${data.week}` : TITLES[view]} note={weekly ? span(data.dates) : null}>
         {weekly && <WeekPick s={s} />}
         <Err as="span" className="sb-bad">{s.error}</Err>
       </PageHead>
       {view === "week" && <Today key={data.week} leagueId={leagueId} s={s} shown={shown} rid={picked ?? plan.roster_id} onPick={setPicked} />}
       {view === "league" && <League leagueId={leagueId} s={s} />}
       {view === "news" && <News leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} />}
-      {view === "waivers" && <Waivers leagueId={leagueId} onSelect={s.openPid} />}
-      {view === "players" && <Research key={s.researchDraft.asked} draftYear={s.researchDraft.year} onDraftYearUsed={s.forgetResearchDraft} leagueId={leagueId} data={data} openPid={s.openPid} />}
+      {view === "waivers" && <Waivers leagueId={leagueId} onSelect={s.openPid} onAll={drafted ? s.openFreeAgents : null} />}
+      {view === "players" && <Research key={s.research.asked} start={s.research} onStartUsed={s.forgetResearch} leagueId={leagueId} data={data} openPid={s.openPid} />}
       <CardDrawer s={s} leagueId={leagueId} />
     </TeamLinkContext.Provider>
   );
