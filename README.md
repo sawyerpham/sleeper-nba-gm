@@ -15,7 +15,7 @@ games to lock, who to swap in before the next tip, and how much each move change
 
 Before the season it also runs an auction draft advisor. A 12-team league uses it every week.
 
-![Today: both scores around a hoop showing a 70.9% win chance, and the next times to check the lineup](docs/today.png)
+![Today: both scores around a hoop showing a 72.9% win chance, a lock or wait call with both win chances, and the next times to check the lineup](docs/today.png)
 
 <sub>Real data from week 11. The other managers' names and pictures are replaced.</sub>
 
