@@ -487,6 +487,22 @@ def test_depth_grid_puts_a_hurt_starter_first_at_his_spot(pulled):
     assert grid({session.players[pids[6]].sleeper_id}) == [pids[6], *pids[:4]]
 
 
+def test_depth_grid_gives_each_starter_his_own_spot(pulled):
+    from app.core.api.players import depth_grid
+
+    client, *_ = pulled
+    league(client, "lg-spots", "Spots League")
+    session = client.app.state.app_state.get_session("lg-spots")
+    chart = [(["PG", "SG"], None, None), (["SF", "SG"], "SG", 1), (["PG", "SF", "SG"], "SF", 1), (["C", "PF", "SF"], "C", 5), (["C"], "C", 1), (["C", "PF"], "PF", 1)]
+    pids = [p for p, r in session.players.items() if r.fantasy and r.sleeper_id][:6]
+    for pid, (eligible, pos, order) in zip(pids, chart):
+        session.players[pid].fantasy = session.players[pid].fantasy.model_copy(
+            update={"fantasy_positions": eligible, "depth_chart_position": pos, "depth_chart_order": order})
+    five = {session.players[p].sleeper_id for p in pids[:5]}
+    grid = {pos: [c["player_id"] for c in cells] for pos, cells in depth_grid(session, [(10.0, p) for p in pids], five=five).items()}
+    assert grid == {"PG": [pids[0]], "SG": [pids[1]], "SF": [pids[2]], "PF": [pids[3], pids[5]], "C": [pids[4]]}
+
+
 def test_player_detail_works_for_a_player_with_no_projection(pulled):
     """A deep-bench player with no projection or valuation (not in his team's roster list) still gets his Team block; it used to 500."""
     client, *_ = pulled

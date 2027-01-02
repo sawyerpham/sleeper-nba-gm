@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { Fragment, useContext, useEffect, useState } from "react";
 import { getKeep, peek } from "../api.js";
 import Headshot from "../core/Headshot.jsx";
 import { hang } from "../core/hang.js";
@@ -92,18 +92,27 @@ function Injuries({ leagueId, open, refreshKey }) {
   const r = useGet(`/leagues/${leagueId}/season/injuries`, { refresh: refreshKey, fallback: { teams: [], names: {} } });
   const openTeam = useContext(TeamLinkContext), [all, setAll] = useState(false);
   const order = (ps) => [...ps].sort((a, b) => !!b.starter - !!a.starter || (a.role?.rank ?? 99) - (b.role?.rank ?? 99));
-  const count = (t) => [t.starters_out > 0 && `${t.starters_out} out`, t.starters_q > 0 && `${t.starters_q} in doubt`].filter(Boolean).join(", ");
+  const count = (t) => {
+    const parts = [[t.starters_out, "out"], [t.starters_q, "in doubt"]].filter(([n]) => n > 0);
+    return parts.map(([n, word], i) => `${n} ${i ? "" : n === 1 ? "usual starter " : "usual starters "}${word}`).join(", ");
+  };
+  const groups = (ps) => [["starters", ps.filter((h) => h.starter)], ["bench", ps.filter((h) => !h.starter)]].filter(([, list]) => list.length);
   return (
-    <Section title="Teams missing starters" note="Most first" className="sb-injuries" data-testid="teams-report">
+    <Section title="Injuries by team" note="Most starters out first" className="sb-injuries" data-testid="teams-report">
       {!r ? <Skeleton kind="injuries" label="Loading injuries" /> : (all ? r.teams : r.teams.slice(0, 8)).map((t) => (
         <section key={t.abbr} data-testid={`report-${t.abbr}`}>
           <button type="button" className="sb-inj-team" onClick={() => openTeam?.(t.abbr)}><img className="pic sm" src={teamLogo(t.abbr)} alt="" /><b>{r.names[t.abbr] || t.abbr}</b><span>{count(t)}</span></button>
-          <ul>{order(t.players).map((h) => (
-            <li key={h.sid} className={h.starter ? "" : "bench"}>
-              <button type="button" disabled={!h.player_id} onClick={() => open(h.player_id)} data-tip={h.role?.label}>{h.name}</button>
-              <InjuryTag tag={h.status} /><span>{[h.body, h.note].filter(Boolean).join(" ")}</span>
-            </li>
-          ))}</ul>
+          {groups(order(t.players)).map(([group, list]) => (
+            <Fragment key={group}>
+              {group === "bench" && <h3 className="sb-inj-bench">Bench</h3>}
+              <ul aria-label={group === "bench" ? "Bench" : "Starters"}>{list.map((h) => (
+                <li key={h.sid} className={group === "bench" ? "bench" : ""}>
+                  <button type="button" disabled={!h.player_id} onClick={() => open(h.player_id)} data-tip={h.role?.label}>{h.name}</button>
+                  <InjuryTag tag={h.status} /><span>{[h.body, h.note].filter(Boolean).join(" ")}</span>
+                </li>
+              ))}</ul>
+            </Fragment>
+          ))}
         </section>
       ))}
       {r?.teams.length > 8 && <button type="button" className="sb-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${r.teams.length - 8} more teams`}</button>}

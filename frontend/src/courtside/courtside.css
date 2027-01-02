@@ -407,9 +407,10 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-injuries > .sb-sec-head { align-items: center; min-height: 41px; padding-bottom: 0; }
   & .sb-injuries section { padding: 12px 0; border-top: var(--hair); }
   & .sb-injuries section:first-of-type { border-top: var(--rule); }
-  & .sb-inj-team { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 0; padding: 0 0 4px; background: none; font-weight: 400; text-align: left; }
+  & .sb-inj-team { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; width: 100%; min-height: 0; padding: 0 0 4px; background: none; font-weight: 400; text-align: left; }
   & .sb-inj-team:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
   & .sb-inj-team span { margin-left: auto; color: var(--danger); font-size: 13px; }
+  & .sb-inj-bench { margin: 6px 0 0; padding-left: 37px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 20px; }
   & .sb-injuries ul { margin: 0; padding: 0 0 0 37px; list-style: none; }
   & .sb-injuries li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 14px; }
   & .sb-injuries li button { min-height: 0; padding: 0; background: none; font-size: 14px; font-weight: 500; }

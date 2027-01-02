@@ -150,9 +150,10 @@ const NoteLines = ({ i, plain }) => {
 const Notes = () => many(5, (i) => <NoteLines i={i} />);
 const Why = ({ i }) => usePremium() && <p><Lines n={1 + ((i * 2) % 4)} /></p>;
 
+const InjuredRows = ({ n, i, bench }) => <ul>{many(n, (k) => <li className={bench ? "bench" : ""}><button type="button"><T w={nameWidth(i + k)} /></button><T w={2} /><span><T w={4} /></span></li>)}</ul>;
 const Injuries = () => many(8, (i) => (
-  <section><button type="button" className="sb-inj-team"><Pic size="sm" kind="" /><b><T w={nameWidth(i) + 2} /></b><span><T w={3} /></span></button>
-    <ul>{many(4 + (i % 3), (k) => <li><button type="button"><T w={nameWidth(i + k)} /></button><T w={2} /><span><T w={4} /></span></li>)}</ul></section>
+  <section><button type="button" className="sb-inj-team"><Pic size="sm" kind="" /><b><T w={nameWidth(i) + 2} /></b><span><T w={9} /></span></button>
+    <InjuredRows n={2 + (i % 3)} i={i} /><h3 className="sb-inj-bench">Bench</h3><InjuredRows n={2} i={i + 3} bench /></section>
 ));
 
 const News = () => (
@@ -164,7 +165,7 @@ const News = () => (
       </div>
       <div>{[3, 4].map((n, d) => <section key={d} className="sb-newsday"><h2><T w={8} /></h2>{many(n, (i) => <NoteLines i={i + d} />)}</section>)}</div>
     </div>
-    <Section title="Teams missing starters" note="Most first" className="sb-injuries"><Injuries /></Section>
+    <Section title="Injuries by team" note="Most starters out first" className="sb-injuries"><Injuries /></Section>
   </div>
 );
 

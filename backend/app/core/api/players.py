@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from difflib import SequenceMatcher
+from itertools import permutations
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -283,6 +284,23 @@ def live_starters(state: AppState, abbr: str) -> set[str] | None:
     return season_starters(http_fetch(state.platform), abbr).get(abbr)
 
 
+DEPTH_SPOTS = ("PG", "SG", "SF", "PF", "C")
+
+
+def starter_spots(session, five: set[str] | None) -> dict[int, str]:
+    starters = sorted(pid for pid, r in session.players.items() if r.sleeper_id in (five or ()) and r.fantasy)[:len(DEPTH_SPOTS)]
+
+    def misfit(pid: int, spot: str) -> int:
+        f = session.players[pid].fantasy
+        if f.depth_chart_position == spot:
+            return 0
+        eligible = [str(getattr(p, "value", p)) for p in f.fantasy_positions]
+        listed = f.depth_chart_position if f.depth_chart_position in DEPTH_SPOTS else next((p for p in eligible if p in DEPTH_SPOTS), spot)
+        return max(1, abs(DEPTH_SPOTS.index(listed) - DEPTH_SPOTS.index(spot))) + (0 if spot in eligible else 10)
+    best = min(permutations(DEPTH_SPOTS, len(starters)), key=lambda spots: sum(map(misfit, starters, spots)))
+    return dict(zip(starters, best))
+
+
 def depth_grid(session, roster: list[tuple[float, int]], self_id: int | None = None, inj: dict | None = None,
                five: set[str] | None = None) -> dict:
     """Sleeper's depth chart for one NBA team (roster: team_rosters' [(projected FP/G, player id)]): PG -> C,
@@ -293,20 +311,22 @@ def depth_grid(session, roster: list[tuple[float, int]], self_id: int | None = N
     drafted = {p.player_id: p.manager_id for p in session.draft.picks}
     names = {m.manager_id: m.name for m in session.managers}
     fpg_of = {pid: f for f, pid in roster}
+    lead = starter_spots(session, five)
 
     def cell(pid: int) -> dict:
         """One depth-chart cell: the player with his projected FP/G, drafter and live injury tag."""
         rec = session.players[pid]
-        return {"player_id": pid, "name": rec.full_name, "sleeper_id": rec.sleeper_id, "fpg": round(fpg_of[pid], 1),
+        return {"player_id": pid, "name": rec.full_name, "sleeper_id": rec.sleeper_id, "fpg": round(fpg_of.get(pid, 0.0), 1),
                 "drafted_by": names.get(drafted.get(pid)), "is_self": pid == self_id,
                 **{k: (inj.get(rec.sleeper_id) or {}).get(f) for k, f in (("injury", "status"), ("health", "group"), ("injury_body", "body"))}}
 
     def at(pos: str) -> list[int]:
         """The (up to five) players at one position: starters first, then in depth-chart order."""
         f = lambda pid: session.players[pid].fantasy
-        return sorted((pid for pid in fpg_of if f(pid) and f(pid).depth_chart_position == pos and f(pid).depth_chart_order),
-                      key=lambda pid: (session.players[pid].sleeper_id not in (five or ()), f(pid).depth_chart_order))[:5]
-    return {pos: [cell(pid) for pid in at(pos)] for pos in ("PG", "SG", "SF", "PF", "C")}
+        bench = sorted((pid for pid in fpg_of if pid not in lead and f(pid) and f(pid).depth_chart_position == pos and f(pid).depth_chart_order),
+                       key=lambda pid: f(pid).depth_chart_order)
+        return ([pid for pid, spot in lead.items() if spot == pos] + bench)[:5]
+    return {pos: [cell(pid) for pid in at(pos)] for pos in DEPTH_SPOTS}
 
 
 def _team_role(session, roster: list[tuple[float, int]], player_id: int) -> dict | None:

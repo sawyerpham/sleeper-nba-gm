@@ -160,6 +160,12 @@ so the window's `zoom` cancels that out.
 A new setting needs an entry in `core/settingsIndex.js` and the same id in `data-setting` on its element.
 `node src/core/settingsIndex.check.mjs` fails if an entry points at nothing.
 
+## Usual starters
+
+A team's usual starters (most games started when healthy) each lead one depth chart spot, so the 1st column matches
+"usual starters out" in the News tab's injury list. Sleeper can list two starters at one spot: one then moves to
+another spot he is eligible at, or the nearest one.
+
 ## Loading placeholders
 
 While something loads, the page shows its own layout with gray bars where the unknown words and numbers will be. Headings, column
