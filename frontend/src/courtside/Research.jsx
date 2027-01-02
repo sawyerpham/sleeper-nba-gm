@@ -6,7 +6,7 @@ import Skeleton from "../core/Skeleton.jsx";
 import TeamLink, { teamLogo } from "../core/TeamLink.jsx";
 import { CONF_OF, DIVISIONS, divOf, inDiv } from "../core/divisions.js";
 import useGet from "../core/useGet.js";
-import NbaDrafts from "../lockin/NbaDrafts.jsx";
+import Drafts from "./Drafts.jsx";
 import { Manager, More, Tabs, Who, signed, useOrder } from "./parts.jsx";
 
 export const VIEWS = [["players", "Players"], ["teams", "NBA teams"], ["drafts", "NBA drafts"]];
@@ -18,9 +18,10 @@ const winPct = (r) => r.wins / Math.max(r.wins + r.losses, 1);
 const fold = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const saved = () => { try { return VIEWS.find(([k]) => k === localStorage.getItem("da.playersView"))?.[0] || "players"; } catch { return "players"; } };
 
-export default function Research({ leagueId, data, openPid }) {
+export default function Research({ leagueId, data, openPid, draftYear }) {
   const res = useGet(`/leagues/${leagueId}/season/players`, { fallback: { error: "Couldn't load the players." } });
-  const [view, setView] = useState(saved);
+  const [view, setView] = useState(saved), [draftsOpened, setDraftsOpened] = useState(false);
+  if (view === "drafts" && !draftsOpened) setDraftsOpened(true);
   const [q, setQ] = useState(""), [pos, setPos] = useState([]), [area, setArea] = useState([]), [owner, setOwner] = useState([]);
   const [open, setOpen] = useState(false);
   const pick = (v) => { setView(v); setOpen(false); try { localStorage.setItem("da.playersView", v); } catch { return; } };
@@ -42,7 +43,8 @@ export default function Research({ leagueId, data, openPid }) {
   return (
     <div data-testid="players-tab">
       <Tabs prefix="players-view-" label="Research" value={view} onPick={pick} items={VIEWS} />
-      {view === "drafts" ? <div className="sb-old"><NbaDrafts leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={owners} /></div> : (
+      {draftsOpened && <div hidden={view !== "drafts"}><Drafts startYear={draftYear} leagueId={leagueId} openPid={openPid} players={res.players} teamOf={teamOf} owners={owners} /></div>}
+      {view !== "drafts" && (
         <div className="sb-research">
           <aside className={open ? "open" : ""}>
             <SearchInput aria-label={`Search ${view}`} value={q} onChange={setQ} data-testid="players-search" />

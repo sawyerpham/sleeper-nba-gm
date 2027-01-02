@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.history import career, career_id, college_averages, connect, depth_chart, draft_class, drafted_position, origin, player_log, player_seasons, school_short, store
+from app.history import career, career_id, college_averages, connect, depth_chart, draft_class, drafted_position, last_college, origin, player_log, player_origin, player_seasons, school_name, school_short, store
 from app.lockin.service import find_event
 from nba_fantasy_shared.models.players import GameLine
 from nba_fantasy_shared.models.scoring import ScoringSettings
@@ -136,8 +136,40 @@ def test_where_a_player_came_from_by_its_official_name():
     """A college with its logo, a club with its country's flag, and a name nobody mapped as it is."""
     assert origin("California-Los Angeles") == ("University of California, Los Angeles", "ncaa/500/26")
     assert origin("Real Madrid Baloncesto (Spain)") == ("Real Madrid Baloncesto", "countries/500/esp")
-    assert origin("Ignite (G League)") == ("Ignite (G League)", None)
+    assert origin("Ignite (G League)") == ("G League Ignite", "nba-development/500/gli")
+    assert origin("Tampa") == ("University of Tampa", "ncaa.com/tampa")
+    assert origin("Overtime Elite") == ("Overtime Elite", None)
     assert origin("Princeton High School") == ("Princeton High School", None) and origin("Princeton")[0] == "Princeton University"
     assert origin("") == (None, None)
     assert [school_short(s) for s in ("California-Los Angeles", "Albany State (GA)", "Indian Hills Community College", "Real Madrid Baloncesto (Spain)", "Princeton High School", "", None)] == [
         "UCLA", "Albany State", "Indian Hills CC", "Real Madrid Baloncesto", "Princeton High School", None, None]
+
+
+def test_the_name_a_college_is_shown_by():
+    assert [school_name(s) for s in ("Kentucky", "California-Los Angeles", "Gardner-Webb", "Miami (FL)", "Indian Hills Community College", "Real Madrid Baloncesto (Spain)", "Ignite (G League)", "", None)] == [
+        "Kentucky", "UCLA", "Gardner-Webb", "Miami (FL)", "Indian Hills CC", "Real Madrid Baloncesto", "G League Ignite", None, None]
+
+
+def test_a_players_college_and_stats_whether_or_not_he_was_drafted(tmp_path):
+    path = tmp_path / "history.db"
+    assert player_origin(path, 1) is None
+    assert player_origin(path, 1, "Duke")["logo"] == "ncaa/500/150"
+    db = connect(path)
+    line = (30, 20.0, 10.0, 5.0, 2.0, 1.0, 0.5, 1.0, 3.0, 2.0)
+    db.execute("INSERT INTO drafts VALUES (2020, 4, 1, 7, 'A', 'SEA', 60, 'Seattle', 'Duke')")
+    db.execute("INSERT INTO drafts VALUES (2020, 5, 1, 8, 'B', 'SEA', 60, 'Seattle', 'Real Madrid (Spain)')")
+    db.execute(f"INSERT INTO college VALUES (2020, 4, 'SG', {', '.join('?' * 10)})", line)
+    db.execute(f"INSERT INTO college_careers VALUES (9, 2021, '150', {', '.join('?' * 10)})", line)
+    db.execute("INSERT INTO conferences VALUES (2020, '150', 'ACC')")
+    db.commit()
+    db.close()
+    drafted, abroad, undrafted = (player_origin(path, pid) for pid in (7, 8, 9))
+    assert drafted == undrafted
+    assert (drafted["name"], drafted["conference"], drafted["college"]["gp"], drafted["college"]["pts"]) == ("Duke", "ACC", 30, 10.0)
+    assert (abroad["name"], abroad["conference"], abroad["college"]) == ("Real Madrid", None, None)
+
+
+def test_a_transfers_last_college():
+    seasons = [{"teamId": "2", "season": {"year": 2024}}, {"teamId": "1", "season": {"year": 2022}}]
+    assert last_college({"categories": [{"name": "averages", "statistics": seasons}]}) == (2024, "2")
+    assert last_college({}) == (None, None)

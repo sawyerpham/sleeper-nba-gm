@@ -108,6 +108,45 @@ Box titles have two styles, both from `frontend/src/core/Title.jsx`: `Title` nam
 names a single number (`SubLabel` is the same look for a part inside a box). Their look is `.box-title` and `.box-label` in
 `styles.css`.
 
+## NBA drafts and college logos
+
+Research's NBA drafts tab shows one draft at a time and follows its sibling tabs in each theme:
+
+- Courtside, `courtside/Drafts.jsx`: the same filter column and `sb-table` as Players. Above the table, the first five picks sit on the
+  scoreboard panel Today uses. From 2010 on they are shown by photo; earlier classes are missing too many NBA photos, so they get
+  their college's logo.
+- Scorebook, `lockin/NbaDrafts.jsx`: the same filter bar and table as Players, with the year and NBA or college stats in that bar.
+
+What both share is in `lockin/draftClass.jsx`: loading a class, its filters and sorting, and the "Drafted by" cell. A player traded on
+draft night shows the team that picked him, with the team he first played for under it. The Fantasy team column and filter are left
+out of a class nobody plays from anymore, and the college stats choice out of a class without them. Changing the year clears the
+filters and keeps the sort. The tab stays loaded while another Research tab is open, so coming back finds it as it was left. The From list puts the colleges with the most picks first.
+
+The draft pick on a player's profile opens that year's draft class as a card, a quick look that leaves the full table to Research:
+the best five so far by photo, then the first 10 picks, plus the player it was opened from if he went later. His entry is
+highlighted. "Best so far" adds up points, rebounds, assists, steals and blocks a game, minus turnovers, for players with at least a
+quarter of the games of the class's most used player. The card is `DraftClass` in `courtside/Cards.jsx` and
+`lockin/DraftPanel.jsx` in Scorebook; `lockin/DraftLook.jsx` holds the photo row and year buttons both use.
+
+Where a player came from is in `backend/app/schools.json`, keyed by the NBA's own name for it:
+
+- `schools`: a college's official name (from Wikipedia, checked by hand), its logo and its ESPN code.
+- `teams`: G League teams, with their logo.
+- `clubs` and `countries`: the flag to show for a club abroad.
+
+The player profile shows the same college and logo under his draft pick, and his college averages at the bottom of the Career tab.
+Players the draft pages don't cover, mostly undrafted ones, get theirs from the `college_careers` table, which `python -m app.history`
+fills from ESPN for everyone in the last player pull.
+
+A logo is one of two kinds of path, turned into an address by `logoUrl` in `core/OriginLogo.jsx`, which also picks the version for a dark
+or light palette:
+
+- `ncaa/500/150`: ESPN's picture, by ESPN's college id.
+- `ncaa.com/tampa`: NCAA.com's picture, for small colleges ESPN has none for. NCAA.com answers with a plain gray pennant for some
+  colleges, so look at the picture before adding one.
+
+Without a logo, or if it fails to load, the college's initials are shown in a circle.
+
 ## Settings search
 
 The search bar at the top of Settings works the same in both themes (`core/SettingsSearch.jsx`). A menu under it lists the matches

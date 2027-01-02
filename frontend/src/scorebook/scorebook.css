@@ -30,7 +30,7 @@ html:root[data-theme][data-theme="scorebook"] {
   & :is(.dropdown, .tip, .pl-menu, .team-pick-list, .ap-league-menu, .toast) { border: 1px solid var(--border); border-radius: 10px; background: var(--panel-solid); box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 12%, transparent); }
   & :is(.dropdown div, .pl-menu button, .team-pick-list button, .ap-league-menu button) { border-radius: 6px; }
 
-  & :is(.badge, .role-tag, .abbr-tag, .conf, .fact, .wv-chip, .status-pill, .ap-admin-tag, .nd-level span) { padding-inline: 0; border-radius: 0; background: none; color: var(--muted); font-weight: 500; box-shadow: none; }
+  & :is(.badge, .role-tag, .abbr-tag, .conf, .fact, .wv-chip, .status-pill, .ap-admin-tag) { padding-inline: 0; border-radius: 0; background: none; color: var(--muted); font-weight: 500; box-shadow: none; }
   & :is(.role-tag, .role-tag.star, .abbr-tag, .conf, .badge.sleeper, .badge.info) { font-size: var(--fs-2xs); color: var(--muted); }
   & .role-tag.star { color: var(--text); }
   & .badge.you { color: var(--you-t); }

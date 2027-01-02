@@ -185,7 +185,7 @@ export default function App({ app, user }) {
         {tab === "home" && <HomePage leagueId={leagueId} setLeagueId={app.setLeagueId} setTab={app.goTab} />}
         {tab === "draft" && <DraftPage leagueId={leagueId} leagueName={app.leagueName} />}
         {tab === "admin" && user.admin && <AdminPage onPoolChanged={app.refreshHealth} />}
-        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} ready={app.leaguesReady} onWeek={() => setTab("season")} onSettings={() => app.setSettingsOpen(true)} />}
+        {SEASON_VIEWS[tab] && <AppleSeason key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} demo={user.demo} ready={app.leaguesReady} onWeek={() => setTab("season")} onResearch={() => setTab("players")} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
       <Settings app={app} user={user} />
@@ -227,8 +227,8 @@ export function useShownPlan(leagueId, s, focusRid, active) {
   return ready || (before?.leagueId === leagueId && before.week === week ? before.plan : plan);
 }
 
-function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onSettings }) {
-  const s = useSeason(leagueId, onWeek);
+function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onResearch, onSettings }) {
+  const s = useSeason(leagueId, onWeek, onResearch);
   const [focusRid, setFocusRid] = useState(null);
   const shown = useShownPlan(leagueId, s, focusRid, view === "week");
   // A jump to a manager's matchup is one-off: leaving Today forgets it, so coming back shows your own, without the flash.
@@ -281,13 +281,13 @@ function AppleSeason({ leagueId, leagueName, view, demo, ready, onWeek, onSettin
         {view === "news" && <div className="ap-fill"><NewsView leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} /></div>}
         {view === "league" && <div className="ap-scroll"><LeagueView data={data} leagueId={leagueId} openPid={s.openPid} openGame={s.openGame} openMatchup={s.openMatchup} Standings={AppleStandings} /></div>}
         {view === "waivers" && <div className="ap-scroll"><WaiversView leagueId={leagueId} onSelect={s.openPid} /></div>}
-        {view === "players" && <div className="ap-scroll"><PlayersView leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
+        {view === "players" && <div className="ap-scroll"><PlayersView key={s.researchDraft.asked} draftYear={s.researchDraft.year} leagueId={leagueId} data={data} openPid={s.openPid} /></div>}
       </div>
       {s.cur && (
         <div className="ap-sheet-wrap" {...backdrop}>
           <Dialog className="ap-sheet" label="Card" data-testid="card-sheet">
             <CardNav s={s} />
-            <ErrorBoundary at={JSON.stringify([s.cur.pid, s.cur.team, s.cur.game?.game.event])}><CurrentCard s={s} leagueId={leagueId} /></ErrorBoundary>
+            <ErrorBoundary at={JSON.stringify([s.cur.pid, s.cur.team, s.cur.game?.game.event, s.cur.draft])}><CurrentCard s={s} leagueId={leagueId} /></ErrorBoundary>
           </Dialog>
         </div>
       )}

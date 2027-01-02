@@ -463,6 +463,42 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-options span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .sb-facets .sb-text-btn { justify-self: start; padding-left: 0; }
   & .sb-results > .sb-foot { margin: 0 0 4px; }
+  & .sb-drafts .sb-facets select { width: 100%; }
+  & .sb-drafts .sb-options { grid-template-columns: minmax(0, 1fr); max-height: clamp(112px, 100svh - 540px, 396px); }
+  & .sb-drafts .sb-options .pic { --size: 20px; }
+  & .sb-drafts .sb-options small { margin-left: auto; padding-right: 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  & .sb-draft-year { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 16px; }
+  & .sb-draft-year select { padding-block: 0; padding-left: 0; border: 0; background-color: transparent; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  & .sb-draft-year option { background: var(--panel-solid); font-size: 14px; }
+  & .sb-draft-year .sb-seg { margin-left: auto; }
+  & .sb-top-picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 24px; padding: 0 12px; border-radius: 16px; background: var(--board); color: var(--board-text); list-style: none; }
+  & .sb-top-picks button { display: grid; align-content: start; width: 100%; min-height: 0; padding: 20px 12px; border: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; opacity: 1; }
+  & .sb-top-picks button:focus-visible { outline-offset: -4px; }
+  & .sb-top-picks button:hover:not(:disabled) b { text-decoration: underline; text-underline-offset: 3px; }
+  & .sb-top-picks b { overflow: hidden; font-size: 15px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  & .sb-top-art { display: flex; align-items: flex-end; gap: 12px; height: 88px; margin-bottom: 12px; }
+  & .sb-top-art strong { align-self: flex-start; font-family: var(--font-num); font-size: 40px; font-weight: 500; line-height: 1; letter-spacing: -0.06em; }
+  & .sb-top-art img { min-width: 0; height: 100%; object-fit: contain; object-position: left bottom; border-radius: 0; }
+  & .sb-top-art .pic { --size: 72px; align-self: center; }
+  & .sb-top-from { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; color: var(--board-muted); font-size: 13px; }
+  & .sb-top-from .pic { --size: 18px; }
+  & .sb-top-from > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .sb-look { width: 100%; }
+  & .sb-look :is(th, td).num { width: 1%; }
+  & .sb-look :is(th, td):nth-child(2) { width: 100%; max-width: 0; }
+  & .dl-best button:not(.from-card, :hover), & .dl-years button:not(:hover), & .dl-research { background: none; }
+  & .dl-research { padding-inline: 0; }
+  & .sb-look .sb-who-sub > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .sb-look .from-card td { background: var(--hover); }
+  & .sb-picks td:has(> .sb-from) { max-width: 176px; }
+  & .sb-picks td:has(> .sb-mgr) { max-width: 180px; }
+  & .sb-from .sb-who-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .sb-table.sb-picks .sb-from .pic { width: 28px; height: 28px; }
+  & .sb-picks .nd-by { white-space: nowrap; }
+  & .sb-picks .nd-by .pic { --size: 26px; }
+  & .sb-table.sb-picks tbody .sb-round th { position: static; height: auto; padding: 20px 0 8px; background: none; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; text-align: left; text-transform: none; }
+  & .sb-round th > span { position: sticky; left: 0; }
+  & .sb-table.sb-picks tbody .sb-round:first-child th { padding-top: 12px; }
 
   & .sb-veil { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--shade) 40%, transparent); }
   & .sb-drawer { display: flex; flex-direction: column; width: min(880px, 100%); height: 100%; background: var(--panel-solid); outline: 0; animation: sb-in 0.24s var(--ease); --page: var(--panel-solid); }
@@ -725,7 +761,6 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
   & .sb-old .sp-log tr.wk-alt td { background: color-mix(in srgb, var(--muted) 10%, transparent); }
   & .sb-old .sp-log tr.is-today td { background: var(--today); }
   & .sb-old .keeper-hist td { border-bottom: 0; }
-  & .sb-old :is(.nd-level, .nd-table th) span { padding-inline: 0; background: none; color: var(--muted); font-weight: 400; }
   & .sb-old .log-break-line { color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
   & .sb-old :is(.badge, .role-tag, .abbr-tag, .conf, .fact, .status-pill) { padding-inline: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 400; }
   & .sb-old :is(.verdict, .tier-cell, .tier-tag, .tone-steal, .tone-fair, .tone-over, .tone-way) { border-radius: 4px; font-weight: 500; }
@@ -761,6 +796,10 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
     & .sb-league-top { grid-template-columns: minmax(0, 1fr) 360px; }
     & .sb-research { grid-template-columns: 184px minmax(0, 1fr); gap: 24px; }
     & .sb-research .sb-table :is(th, td) { padding-inline: 6px; }
+    & .sb-research .sb-picks :is(th, td) { padding-inline: 4px; }
+    & .sb-picks td:has(> .sb-from) { max-width: 142px; }
+    & .sb-picks td:has(> .sb-mgr) { max-width: 128px; }
+    & .sb-picks .sb-who { gap: 8px; }
   }
 }
 @media (max-width: 1199px) {
@@ -788,6 +827,9 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
     & .sb-filter-open { display: inline-block; }
     & .sb-facets { display: none; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     & aside.open .sb-facets { display: grid; }
+    & .sb-drafts .sb-facets fieldset:has(.sb-options) { grid-column: 1 / -1; }
+    & .sb-drafts .sb-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; max-height: 224px; }
+    & .sb-top-art img { height: 72px; }
     & .sb-draft-body { grid-template-columns: minmax(0, 1fr); }
     & .sb-block { grid-template-columns: minmax(0, 1fr); }
     & .sb-money { grid-template-columns: repeat(4, auto); padding: 0 0 16px; border-right: 0; border-bottom: var(--hair); }
@@ -918,6 +960,10 @@ html:root[data-theme][data-theme="courtside"], html:root[data-theme] .settings-v
     & .sb-pickups tbody td.num::before { content: attr(data-l); color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.2; }
     & .sb-scroll { margin-inline: -16px; padding-inline: 16px; }
     & .sb-facets { grid-template-columns: minmax(0, 1fr); }
+    & .sb-top-picks { grid-template-columns: repeat(5, 148px); margin-inline: -16px; padding-inline: 4px; border-radius: 0; overflow-x: auto; scrollbar-width: none; }
+    & .sb-draft-year .sb-seg { margin-left: 0; }
+    & .sb-table.sb-look :is(th, td) { padding-inline: 4px; }
+    & .sb-table.sb-look thead th:nth-child(3) { font-size: 0; }
     & .sb-drawer-nav { padding: 8px 12px 0; }
     & .sb-drawer-body { padding: 4px 16px 32px; }
     & .sb-card-head { flex-wrap: wrap; }

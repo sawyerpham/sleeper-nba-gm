@@ -17,6 +17,10 @@ import useBackdrop from "../core/useBackdrop.js";
 import { useWatch } from "../core/watch.js";
 import { ordinal } from "../draft/SpendingGuide.jsx";
 import { BOX_COLS, TEAM_TABS, dayName, fp, normName } from "../lockin/SeasonPage.jsx";
+import DraftLink from "../core/DraftLink.jsx";
+import { BEST_TIP, LOOK_STATS, DraftedBy, photoOf, statText, statTip, useDraftLook } from "../lockin/draftClass.jsx";
+import { BestPicks, DraftYears, ResearchLink } from "../lockin/DraftLook.jsx";
+import { PlayerOrigin } from "../core/OriginLogo.jsx";
 import { SeasonCareer, SeasonHistory, SeasonLog } from "../lockin/SeasonProfile.jsx";
 import { fmt, tipInfo, todayIso } from "../lockin/tz.js";
 import LockAnswer from "./LockAnswer.jsx";
@@ -34,10 +38,10 @@ export default function CardDrawer({ s, leagueId }) {
     return () => { window.removeEventListener("keydown", esc); document.documentElement.classList.remove("sb-held"); };
   });
   if (!c) return null;
-  const key = c.pid || c.team || c.game?.game.event || `${c.game?.game.date}-${c.game?.team}`;
+  const key = c.pid || c.team || (c.draft && `${c.draft.year}-${c.draft.pid}`) || c.game?.game.event || `${c.game?.game.date}-${c.game?.team}`;
   return (
     <div className="sb-veil" {...backdrop}>
-      <Dialog className="sb-drawer" label={c.pid ? "Player" : c.game ? "Game" : "Team"} data-testid="card-sheet">
+      <Dialog className="sb-drawer" label={c.pid ? "Player" : c.game ? "Game" : c.draft ? "Draft class" : "Team"} data-testid="card-sheet">
         <nav className="sb-drawer-nav">
           <button type="button" className="sb-icon-btn" onClick={s.back} disabled={!s.back} aria-label="Back" data-testid="side-back"><Icon name="chevron-left" /></button>
           <button type="button" className="sb-icon-btn" onClick={s.forward} disabled={!s.forward} aria-label="Forward" data-testid="side-forward"><Icon name="chevron-right" /></button>
@@ -45,7 +49,7 @@ export default function CardDrawer({ s, leagueId }) {
         </nav>
         <div className="sb-drawer-body" key={key}>
           <ErrorBoundary at={String(key)}>
-            {c.pid ? <Player key={c.pid} pid={c.pid} s={s} leagueId={leagueId} /> : c.game ? <Game sel={c.game} s={s} leagueId={leagueId} /> : <Team abbr={c.team} s={s} leagueId={leagueId} />}
+            {c.pid ? <Player key={c.pid} pid={c.pid} s={s} leagueId={leagueId} /> : c.game ? <Game sel={c.game} s={s} leagueId={leagueId} /> : c.draft ? <DraftClass s={s} leagueId={leagueId} /> : <Team abbr={c.team} s={s} leagueId={leagueId} />}
           </ErrorBoundary>
         </div>
       </Dialog>
@@ -86,7 +90,8 @@ function Player({ pid, s, leagueId }) {
           <h2>{rec.full_name}{ready && <InjuryTag tag={sea.injury_tag} note={sea.injury_note} />}</h2>
           <p>{rec.team_abbr ? <TeamLink abbr={rec.team_abbr} /> : "FA"}{rec.fantasy?.number != null && ` #${rec.fantasy.number}`}, <PosList list={data.overrides?.eligibility} />{role && <span data-testid="team-role" data-tip={role.shared_with ? `Shares the #1 option with ${role.shared_with.name} (${role.shared_with.fpg} projected FP/G)` : undefined}>, {role.label}</span>}{status.length > 0 && `, ${status.join(", ")}`}</p>
           {nick && <p>“{nick}”</p>}
-          {bio.draft_year && <p className="sb-dim">Drafted {bio.draft_year}, round {bio.draft_round}, pick {bio.draft_number}</p>}
+          {bio.draft_year && <p className="sb-dim"><DraftLink year={bio.draft_year} onOpen={() => s.openDraft(bio.draft_year, id)}>Drafted {bio.draft_year}, round {bio.draft_round}, pick {bio.draft_number}</DraftLink></p>}
+          {data.origin && <p className="sb-dim"><PlayerOrigin origin={data.origin} /></p>}
         </div>
         <button type="button" className="sb-watch-btn" aria-pressed={on} onClick={() => toggle(id)} data-testid="watch-btn">{on ? "Watching" : "Watch"}</button>
       </header>
@@ -96,8 +101,35 @@ function Player({ pid, s, leagueId }) {
         : tab === "summary" ? <Summary sea={sea} s={s} />
         : tab === "log" ? <div className="sb-old"><SeasonLog sea={sea} leagueId={leagueId} onOpenGame={s.openGame} view={view} onView={s.setView} /></div>
         : tab === "team" ? (data.team ? <TeamDepth t={data.team} ranks={sea.team_ranks} s={s} /> : <p className="sb-quiet">No NBA team.</p>)
-        : tab === "career" ? <div className="sb-old"><SeasonCareer sea={sea} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={s.openPid} onOpenLog={(season) => s.setView({ tab: "log", season })} /></div>
+        : tab === "career" ? <div className="sb-old"><SeasonCareer sea={sea} origin={data.origin} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={s.openPid} onOpenLog={(season) => s.setView({ tab: "log", season })} /></div>
         : <div className="sb-old"><SeasonHistory sea={sea} /></div>}
+    </div>
+  );
+}
+
+function DraftPicks({ rows, look, s }) {
+  return (
+    <table className="sb-table sb-picks sb-look">
+      <thead><tr><th className="num">#</th><th>Player</th><th>Drafted by</th>{LOOK_STATS.map(([k, l]) => <th key={k} className="num" data-tip={statTip("career", k)}>{l}</th>)}</tr></thead>
+      <tbody>{rows.map((p) => (
+        <tr key={p.pick} className={p.player_id === look.pid ? "from-card" : ""}><td className="num rank">{p.pick}</td>
+          <td><Who src={photoOf(p)} name={p.name} size="sm" sub={p.school_name && <span>{p.school_name}</span>} onClick={p.card ? () => s.openPid(p.player_id) : undefined} /></td>
+          <td><DraftedBy p={p} /></td>
+          {LOOK_STATS.map(([k]) => <td key={k} className={`num ${k === "pts" ? "strong" : ""}`}>{statText(p.career, k)}</td>)}</tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
+function DraftClass({ s, leagueId }) {
+  const look = useDraftLook({ s, leagueId });
+  return (
+    <div data-testid="draft-panel">
+      <header className="sb-card-head"><div><h2>{look.year} draft class</h2><ResearchLink onOpen={() => s.openResearchDraft(look.year)} /></div><DraftYears look={look} onYear={(year) => s.setView({ year })} /></header>
+      {look.loading ? <Skeleton kind="draftLook" label="Loading the draft class" /> : look.error ? <p className="sb-quiet">{look.error}</p> : <>
+        {look.best.length > 0 && <Section title={<span data-tip={BEST_TIP}>Best so far</span>} data-testid="draft-best"><BestPicks look={look} onOpenPid={s.openPid} /></Section>}
+        <Section title={`First ${look.firstCount} picks`} data-testid="draft-first"><DraftPicks rows={look.first} look={look} s={s} /></Section>
+      </>}
     </div>
   );
 }

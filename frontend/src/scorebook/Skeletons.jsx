@@ -2,11 +2,12 @@ import Icon from "../core/Icon.jsx";
 import { RANK_STATS, TABS } from "../core/PlayerSidebar.jsx";
 import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN } from "../core/pickups.js";
 import SearchInput from "../core/SearchInput.jsx";
-import shared, { Averages, DepthChart, DRAFT_PICKERS, DraftRankings, FantasyTeam, KindRows, OrderBar, Pickers, RecentRows, Stats, TableWho, UsageRows } from "../core/SharedSkeletons.jsx";
+import shared, { Averages, DepthChart, DraftRankings, FantasyTeam, KindRows, OrderBar, Pickers, RecentRows, Stats, TableWho, UsageRows } from "../core/SharedSkeletons.jsx";
 import StatTable from "../core/StatTable.jsx";
 import { NBA_LOGO } from "../core/TeamLink.jsx";
 import { Label, SubLabel, Title } from "../core/Title.jsx";
 import { Lines, Pic, POSITIONS, PosTags, T, cells, many, nameWidth, usePremium } from "../core/skel.jsx";
+import { BEST_PICKS, BEST_STATS, FIRST_PICKS, LOOK_STATS, STATS as DRAFT_STATS } from "../lockin/draftClass.jsx";
 import { STATS as PLAYER_STATS, VIEWS } from "../lockin/PlayersView.jsx";
 import { BOX_COLS, NARROW, TEAM_TABS, useMedia, useMobile, useThin } from "../lockin/SeasonPage.jsx";
 import { saved } from "../courtside/Research.jsx";
@@ -204,12 +205,47 @@ const Waivers = () => {
   );
 };
 
+const DraftFilters = () => (
+  <Pickers names={["NBA stats", "Position", "From", "Conference", "Drafted by", "Fantasy team"]}>
+    <div className="nd-year"><button type="button"><Icon name="chevron-left" /></button><div className="pl-pick"><button type="button" className="pl-pick-btn"><span><T>0000</T> draft</span><Icon name="chevron-down" /></button></div><button type="button"><Icon name="chevron-right" /></button></div></Pickers>
+);
+
+const BestShape = () => (
+  <ol className="dl-best">{many(BEST_PICKS, (i) => <li><button type="button" disabled><Pic size="lg" /><span className="dl-best-who"><b><T w={nameWidth(i)} /></b><span><T w={3} /></span></span><span className="dl-best-stats">{BEST_STATS.map(([k, l]) => <span key={k}><b><T>00.0</T></b><small>{l}</small></span>)}</span></button></li>)}</ol>
+);
+const LookRows = ({ n }) => (
+  <table className="dl-table">
+    <thead><tr><th className="num">#</th><th>Player</th><th>Drafted by</th>{LOOK_STATS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
+    <tbody>{many(n, (i) => <tr><td className="num"><T>0</T></td><td><span className="dl-player"><Pic size="sm" /><span><strong><T w={nameWidth(i)} /></strong><span className="small muted"><T w={5} /></span></span></span></td><td><span className="nd-by"><Pic kind="" /><T w={2.4} /></span></td>{cells(LOOK_STATS.length)}</tr>)}</tbody>
+  </table>
+);
+const DraftLook = () => <><section><Title>Best so far</Title><BestShape /></section><section><Title>First {FIRST_PICKS} picks</Title><LookRows n={FIRST_PICKS} /></section></>;
+
+const NbaDraft = ({ owned = true }) => (
+  <div className="players-scroll">
+    <StatTable className="wv-table players-list nd-table">
+      <thead><tr>{["Player", "From", "Drafted by", owned && "Team"].filter(Boolean).map((l) => <th key={l} className="clickable">{l}</th>)}{DRAFT_STATS.map(([k, l]) => <th key={k} className="num clickable">{l}</th>)}</tr></thead>
+      <tbody>
+        <tr className="nd-round"><td colSpan={3 + owned + DRAFT_STATS.length}>Round 1</td></tr>
+        {many(12, (i) => (
+          <tr><td><div className="wv-player" data-rank={i + 1}><span className="mu-hs"><Pic /></span><div><strong><T w={nameWidth(i)} /></strong><div className="small muted"><T w={2.4} /> <PosTags i={i} /></div></div></div></td>
+            <td className="nd-from"><div className="nd-origin"><Pic kind="" /><div><T w={nameWidth(i) - 2} /><div className="small muted"><T w={3} /></div></div></div></td>
+            <td className="nd-team"><span className="nd-by"><Pic kind="" /><T w={2.4} /></span></td>
+            {owned && <td className="players-owner"><FantasyTeam i={i} record={false} /></td>}{cells(DRAFT_STATS.length)}</tr>
+        ))}
+      </tbody>
+    </StatTable>
+  </div>
+);
+
+const DraftClass = () => <><DraftFilters /><NbaDraft /></>;
+
 function Players() {
-  const view = saved(), Drafts = shared.nbaDraft;
+  const view = saved();
   return (
     <div className="panel waivers players-tab">
       <Tabbed as="div" className="players-tabs" value={view} items={VIEWS} />
-      {view === "drafts" ? <><Pickers names={DRAFT_PICKERS} /><Drafts /></> : view === "teams" ? (
+      {view === "drafts" ? <DraftClass /> : view === "teams" ? (
         <><Pickers names={["Conference", "Division"]} />
           <div className="players-scroll"><StatTable className="wv-table players-teams">
             <thead><tr><th className="clickable">Team</th>{TEAM_HEADS.map((l) => <th key={l} className="num clickable">{l}</th>)}</tr></thead>
@@ -270,7 +306,7 @@ const Player = ({ tab = "summary" }) => (
   <>
     <div className="sec profile-top">
       <h3><Pic size="lg" /><T w={8} /> <span className="muted"><T w={1.6} /> <span className="team-tag"><Pic size="sm" kind="" /> <T w={2.2} /></span></span>
-        <span className="profile-tags"><span><PosTags i={1} /></span><span className="profile-ranks"><T w={5} /></span></span><span className="profile-draft"><T w={12} /></span></h3>
+        <span className="profile-tags"><span><PosTags i={1} /></span><span className="profile-ranks"><T w={5} /></span></span><span className="profile-draft"><T w={12} /></span><span className="profile-draft"><span className="player-origin"><Pic size="sm" kind="" /><T w={8} /></span></span></h3>
       <div className="profile-facts"><Bio names={["Pos rank", "Overall", "Owned", "Started"]} /><Bio names={["Height", "Weight", "Age", "Exp"]} /></div>
       <button type="button" className="small watch-btn">Watch</button>
     </div>
@@ -335,6 +371,6 @@ const DeepSeek = () => (
 );
 
 export default {
-  week: Week, league: League, news: News, waivers: Waivers, players: Players, best: Best, brief: Brief, report: Report, notes: Notes, injuries: Injuries,
+  week: Week, league: League, news: News, waivers: Waivers, players: Players, nbaDraft: NbaDraft, draftClass: DraftClass, draftLook: DraftLook, best: Best, brief: Brief, report: Report, notes: Notes, injuries: Injuries,
   locks: Locks, calls: Calls, player: Player, tab: CardTab, team: Team, game: Game, draft: Draft, admin: Admin, adminAi: DeepSeek,
 };

@@ -1,4 +1,5 @@
 import PlayerSidebar from "../core/PlayerSidebar.jsx";
+import DraftPanel from "./DraftPanel.jsx";
 import PlayerSearch from "../core/PlayerSearch.jsx";
 import Icon from "../core/Icon.jsx";
 import { T } from "../core/skel.jsx";
@@ -13,7 +14,8 @@ export function CurrentCard({ s, leagueId }) {
   const c = s.cur;
   if (!c) return null;
   const beat = s.data?.now;
-  if (c.pid) return <PlayerSidebar leagueId={leagueId} playerId={c.pid} season view={c.view} onView={s.setView} onSelectPlayer={s.openPid} refreshKey={beat} onClose={s.close} onOpenGame={s.openGame} onOpenMatchup={s.openMatchup} />;
+  if (c.pid) return <PlayerSidebar leagueId={leagueId} playerId={c.pid} season view={c.view} onView={s.setView} onSelectPlayer={s.openPid} refreshKey={beat} onClose={s.close} onOpenGame={s.openGame} onOpenMatchup={s.openMatchup} onOpenDraft={s.openDraft} />;
+  if (c.draft) return <DraftPanel key={`${c.draft.year}-${c.draft.pid}`} s={s} leagueId={leagueId} />;
   if (c.game) return <GamePanel key={c.game.game.event || `${c.game.game.date}-${c.game.team}`} sel={c.game} data={s.data} leagueId={leagueId} onOpenPid={s.openPid} onClose={s.close} />;
   return <TeamPanel key={c.team} abbr={c.team} leagueId={leagueId} refreshKey={beat} onOpenPid={s.openPid} onClose={s.close} />;
 }

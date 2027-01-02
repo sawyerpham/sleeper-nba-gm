@@ -42,6 +42,7 @@ AVERAGES = ("gp", "min", "pts", "reb", "ast", "stl", "blk", "tpm", "tpa", "to") 
 COUNTED_SINCE = {"stl": 1973, "blk": 1973, "to": 1977, "tpm": 1979, "tpa": 1979}   # the season the NBA started counting each
 ESPN = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/{}/draft/rounds"
 ESPN_COLLEGE = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/mens-college-basketball/athletes/{}/stats"
+ESPN_ACTIVE = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes?limit=1000&active=true"
 ESPN_CONFERENCES = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/{}/types/2/groups/50/children?limit=100"   # 50 = Division I
 # ESPN's short names that fans wouldn't know, or that are newer than the seasons stored.
 CONFERENCE_NAMES = {"UAC": "WAC", "Metro": "MAAC", "A10": "Atlantic 10", "Am. East": "America East", "Indep.": "Independent"}
@@ -50,9 +51,8 @@ SEASON_TYPES = (("Regular Season", "002"), ("PlayIn", "005"), ("Playoffs", "004"
 STAGES = {"005": "PI", "004": "PO"}
 DB_NAME = "history.db"
 FIELDS = tuple(GameLine.model_fields)
-# Where drafted players came from: "schools" maps the NBA's name of a college to its official one (from Wikipedia, checked by
-# hand) and ESPN's logo path; "clubs" and "countries" give a club abroad its country's flag.
 ORIGINS = json.loads((Path(__file__).parent / "schools.json").read_text(encoding="utf-8"))
+SCHOOL_BY_LOGO = {logo: school for school, (_, logo, *_) in reversed(ORIGINS["schools"].items()) if logo}
 SPOTS = ("PG", "SG", "SF", "PF", "C")
 CHART_SIZE = 15   # players on a past depth chart
 # How far up the PG (0) to C (4) line each stats.nba.com position sits, before height, assists and rebounds (see spot_of).
@@ -75,6 +75,7 @@ def connect(path: Path) -> sqlite3.Connection:
     stats = ", ".join(f'"{k}"' for k in AVERAGES)
     db.execute(f"CREATE TABLE IF NOT EXISTS careers (player_id INTEGER PRIMARY KEY, {stats})")
     db.execute(f"CREATE TABLE IF NOT EXISTS college (year INTEGER, pick INTEGER, position, {stats}, PRIMARY KEY (year, pick))")
+    db.execute(f"CREATE TABLE IF NOT EXISTS college_careers (player_id INTEGER PRIMARY KEY, year INTEGER, college TEXT, {stats})")
     db.execute("CREATE TABLE IF NOT EXISTS conferences (year INTEGER, college TEXT, conference, PRIMARY KEY (year, college))")
     return db
 
@@ -203,6 +204,49 @@ def fetch_college(year: int, names: dict[str, int]) -> list[tuple]:
     return out
 
 
+def rostered(pool: Path) -> dict[str, int]:
+    bios = json.loads(pool.read_text(encoding="utf-8"))["bios"] if pool.exists() else []
+    return {normalize_name(b["full_name"]): int(b["source_id"]) for b in bios}
+
+
+def last_college(stats: dict) -> tuple[int | None, str | None]:
+    seasons = next((c["statistics"] for c in stats.get("categories") or [] if c["name"] == "averages"), [])
+    last = max(seasons, key=lambda s: s["season"]["year"], default=None)
+    return (last["season"]["year"], last["teamId"]) if last else (None, None)
+
+
+def fetch_college_careers(wanted: dict[str, int]) -> list[tuple]:
+    def one(ref: str) -> tuple | None:
+        who = _espn(ref)
+        player_id = wanted.get(normalize_name(who.get("displayName") or ""))
+        link = re.search(r"/athletes/(\d+)", (who.get("collegeAthlete") or {}).get("$ref", ""))
+        if not player_id or not link:
+            return None
+        try:
+            stats = _espn(ESPN_COLLEGE.format(link[1]))
+        except OSError as exc:
+            print(f"{who['displayName']}: no answer from ESPN ({exc}), tried again next time", flush=True)
+            return None
+        return player_id, *last_college(stats), *(college_averages(stats) or [None] * len(AVERAGES))
+
+    with ThreadPoolExecutor(4) as pool:
+        found = {row[0]: row for row in pool.map(one, (p["$ref"] for p in _espn(ESPN_ACTIVE).get("items") or [])) if row}
+    return list(found.values())
+
+
+def store_college_careers(db: sqlite3.Connection, pool: Path, force: bool = False) -> None:
+    have = {pid for (pid,) in db.execute("SELECT d.player_id FROM drafts d JOIN college c ON c.year = d.year AND c.pick = d.pick WHERE c.gp IS NOT NULL")}
+    if not force:
+        have |= {pid for (pid,) in db.execute("SELECT player_id FROM college_careers")}
+    wanted = {name: pid for name, pid in rostered(pool).items() if pid not in have}
+    if not wanted:
+        return
+    rows = fetch_college_careers(wanted)
+    db.executemany(f"INSERT OR REPLACE INTO college_careers VALUES ({', '.join('?' * (len(AVERAGES) + 3))})", rows)
+    db.commit()
+    print(f"college stats of {sum(r[3] is not None for r in rows)} of {len(wanted)} players the draft pages don't cover", flush=True)
+
+
 def fetch_conferences(year: int) -> list[tuple]:
     """(year, ESPN college id, conference) of every Division I college in the season that ended in `year`."""
     def one(ref: str) -> list[tuple]:
@@ -315,6 +359,8 @@ def origin(school: str | None) -> tuple[str | None, str | None]:
     club's country's flag ("Real Madrid Baloncesto (Spain)"), None when there is none."""
     if school in ORIGINS["schools"]:
         return tuple(ORIGINS["schools"][school][:2])
+    if school in ORIGINS["teams"]:
+        return tuple(ORIGINS["teams"][school])
     club = re.fullmatch(r"(.+?) \(([^()]+)\)", school or "")
     flag = ORIGINS["countries"].get(club[2]) if club else ORIGINS["clubs"].get(school)
     return (club[1] if club and flag else school or None), flag and f"countries/500/{flag}"
@@ -331,6 +377,46 @@ def _averages(row) -> dict | None:
     return {k: v if v is None or k == "gp" else round(v, 1) for k, v in zip(AVERAGES, row)} if row and row[0] else None
 
 
+def school_name(school: str | None) -> str | None:
+    if school not in ORIGINS["schools"]:
+        return origin(school)[0]
+    short = school_short(school)
+    return short if "-" in school and re.match(r"U..|CSU", short) else school.replace("Community College", "CC")
+
+
+def conferences_in(db: sqlite3.Connection, year: int) -> dict[str, str]:
+    season = db.execute("SELECT year FROM conferences ORDER BY ABS(year - ?) LIMIT 1", (year,)).fetchone()
+    return dict(db.execute("SELECT college, conference FROM conferences WHERE year = ?", season or (0,)))
+
+
+def conference_of(school: str | None, conferences: dict[str, str]) -> str | None:
+    logo = origin(school)[1] or ""
+    if school not in ORIGINS["schools"] or not conferences or logo.startswith("countries"):
+        return None
+    return conferences.get(logo.split("/")[-1], "other")
+
+
+def player_origin(path: Path, player_id: int, listed: str | None = None) -> dict | None:
+    year, school, averages = None, None, None
+    conferences: dict[str, str] = {}
+    if path.exists():
+        with closing(connect(path)) as db:
+            drafted = db.execute("SELECT year, pick, school FROM drafts WHERE player_id = ? ORDER BY year DESC LIMIT 1", (player_id,)).fetchone()
+            if drafted:
+                year, pick, school = drafted
+                averages = _averages((db.execute("SELECT * FROM college WHERE year = ? AND pick = ?", (year, pick)).fetchone() or (None,) * 3)[3:])
+            career = db.execute("SELECT * FROM college_careers WHERE player_id = ?", (player_id,)).fetchone()
+            if career:
+                year, averages = year or career[1], averages or _averages(career[3:])
+                school = school or SCHOOL_BY_LOGO.get(f"ncaa/500/{career[2]}")
+            conferences = conferences_in(db, year) if year else {}
+    school = school or (listed or "").strip(" -")
+    if not school:
+        return None
+    name, logo = origin(school)
+    return {"name": school_name(school), "school": name, "logo": logo, "conference": conference_of(school, conferences), "college": averages}
+
+
 def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | None] | None = None) -> dict:
     """One NBA draft (the newest by default) in pick order, and the years there are. first_team: the team he first played for
     when that isn't the one that picked him (a move or a new name is the same team); before his first stored game it is his
@@ -345,8 +431,7 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
         franchise = dict(db.execute("SELECT DISTINCT team, team_id FROM drafts"))
         rows = db.execute("SELECT pick, round, player_id, name, team, team_name, school FROM drafts WHERE year = ? ORDER BY pick", (year,)).fetchall()
         picks = [dict(zip(("pick", "round", "player_id", "name", "team", "team_name", "school"), row)) for row in rows]
-        season = db.execute("SELECT year FROM conferences ORDER BY ABS(year - ?) LIMIT 1", (year,)).fetchone()
-        conferences = dict(db.execute("SELECT college, conference FROM conferences WHERE year = ?", season or (0,)))
+        conferences = conferences_in(db, year) if year else {}
         for p in picks:
             first = None
             if year >= season_start_year(FIRST_SEASON):
@@ -355,9 +440,8 @@ def draft_class(path: Path, year: int | None = None, teams_now: dict[int, str | 
             p["first_team"] = first if first and franchise.get(first) != franchise[p["team"]] else None
             espn, *college = (db.execute("SELECT * FROM college WHERE year = ? AND pick = ?", (year, p["pick"])).fetchone() or (None,) * 3)[2:]
             p["college"] = _averages(college)
-            attended = p["school"] in ORIGINS["schools"]
-            p["school_short"], (p["school"], p["logo"]) = school_short(p["school"]), origin(p["school"])
-            p["conference"] = conferences.get((p["logo"] or "").split("/")[-1], "other") if attended and conferences and not (p["logo"] or "").startswith("countries") else None
+            p["conference"] = conference_of(p["school"], conferences)
+            p["school_name"], p["school_short"], (p["school"], p["logo"]) = school_name(p["school"]), school_short(p["school"]), origin(p["school"])
             p["career"] = _averages((db.execute("SELECT * FROM careers WHERE player_id = ?", (p["player_id"],)).fetchone() or (None,))[1:])
             listed, height = db.execute("SELECT position, height FROM players WHERE player_id = ?", (p["player_id"],)).fetchone() or (None, None)
             p["position"] = drafted_position(listed, espn, height, p["career"])
@@ -443,6 +527,7 @@ def main() -> None:
             db.commit()
             print(f"{year} conferences", flush=True)
     fill_conferences(db)
+    store_college_careers(db, config.DEFAULT_DATA_DIR / config.nba_pool_rel(config.DEFAULT_ROSTER_SEASON), a.force)
     print(f"{a.db}: {db.execute('SELECT COUNT(*) FROM games').fetchone()[0]} games, {a.db.stat().st_size // 1024} KB")
 
 

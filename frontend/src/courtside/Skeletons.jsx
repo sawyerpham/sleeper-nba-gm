@@ -1,7 +1,7 @@
 import Icon from "../core/Icon.jsx";
 import { RANK_STATS, TABS } from "../core/PlayerSidebar.jsx";
 import { PosTag } from "../core/Pos.jsx";
-import shared, { DepthChart, DRAFT_PICKERS, DraftRankings, KindRows, OrderBar, Pickers, RecentRows, UsageRows } from "../core/SharedSkeletons.jsx";
+import shared, { DepthChart, DraftRankings, KindRows, OrderBar, Pickers, RecentRows, UsageRows } from "../core/SharedSkeletons.jsx";
 import { DIVISIONS } from "../core/divisions.js";
 import { Lines, Pic, POSITIONS, PosTags, T, cells, many, nameWidth, usePremium } from "../core/skel.jsx";
 import SearchInput from "../core/SearchInput.jsx";
@@ -10,6 +10,7 @@ import { BOX_COLS, TEAM_TABS, useMedia, useMobile } from "../lockin/SeasonPage.j
 import { BOX } from "./Cards.jsx";
 import { STATS as PLAYER_STATS, TEAM_STATS, VIEWS, saved } from "./Research.jsx";
 import { LEGEND } from "./Today.jsx";
+import { BEST_PICKS, BEST_STATS, FIRST_PICKS, LINES as DRAFT_LINES, LOOK_STATS, STATS as DRAFT_STATS } from "../lockin/draftClass.jsx";
 import { PICKUP_COLS, PICKUPS_NOTE, PICKUPS_SHOWN } from "../core/pickups.js";
 import { STATS as WAIVER_STATS } from "./Waivers.jsx";
 import { PageHead, Section, ShotClock, Tabs } from "./parts.jsx";
@@ -200,13 +201,62 @@ const Waivers = () => (
 
 const Chips = ({ children }) => <div className="sb-chips">{children}</div>;
 
+const BestShape = () => (
+  <ol className="dl-best">{many(BEST_PICKS, (i) => <li><button type="button" disabled><Pic size="lg" /><span className="dl-best-who"><b><T w={nameWidth(i)} /></b><span><T w={3} /></span></span><span className="dl-best-stats">{BEST_STATS.map(([k, l]) => <span key={k}><b><T>00.0</T></b><small>{l}</small></span>)}</span></button></li>)}</ol>
+);
+const LookRows = ({ n }) => (
+  <table className="sb-table sb-picks sb-look">
+    <thead><tr><th className="num">#</th><th>Player</th><th>Drafted by</th>{LOOK_STATS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
+    <tbody>{many(n, (i) => <tr><td className="num rank"><T>0</T></td><td><Person i={i} size="sm" /></td><td><span className="nd-by"><Pic kind="" /><T w={2.4} /></span></td>{cells(LOOK_STATS.length)}</tr>)}</tbody>
+  </table>
+);
+const DraftLook = () => <><Section title="Best so far"><BestShape /></Section><Section title={`First ${FIRST_PICKS} picks`}><LookRows n={FIRST_PICKS} /></Section></>;
+
+const NbaDraft = ({ owned = true }) => (
+  <>
+    <ol className="sb-top-picks">{many(5, (i) => <li><button type="button" disabled><span className="sb-top-art"><strong>{i + 1}</strong></span><b><T w={nameWidth(i)} /></b><span className="sb-top-from"><Pic size="sm" kind="" /><span><T w={5} /></span></span></button></li>)}</ol>
+    <p className="sb-foot"><T w={5} /></p>
+    <div className="sb-scroll"><table className="sb-table sb-picks">
+      <thead><tr><th className="num">#</th>{["Player", "From", "Drafted by", owned && "Fantasy team"].filter(Boolean).map((l) => <th key={l}>{l}</th>)}{DRAFT_STATS.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
+      <tbody>
+        <tr className="sb-round"><th colSpan={4 + owned + DRAFT_STATS.length}>Round 1</th></tr>
+        {many(12, (i) => (
+          <tr><td className="num rank">{i + 1}</td><td><Person i={i} /></td>
+            <td><span className="sb-who sb-from"><Pic kind="" /><span className="sb-who-text"><span className="sb-who-name"><T w={nameWidth(i) - 2} /></span><span className="sb-who-sub"><T w={3} /></span></span></span></td>
+            <td><span className="nd-by"><Pic kind="" /><T w={2.4} /></span></td>{owned && <td><Mgr i={i + 2} /></td>}{cells(DRAFT_STATS.length)}</tr>
+        ))}
+      </tbody>
+    </table></div>
+  </>
+);
+
+const Drafts = () => (
+  <div className="sb-research sb-drafts">
+    <aside>
+      <SearchInput value="" onChange={idle} />
+      <button type="button" className="sb-filter-open">Filters</button>
+      <div className="sb-facets">
+        <fieldset><legend>Position</legend><Chips>{POSITIONS.map((p) => <button key={p} type="button"><PosTag text={p} /></button>)}</Chips></fieldset>
+        {["Fantasy team", "Drafted by", "Conference"].map((l) => <fieldset key={l}><legend>{l}</legend><select><option>Any</option></select></fieldset>)}
+        <fieldset><legend>From</legend><div className="sb-options">{many(14, (i) => <label><input type="checkbox" /><Pic size="sm" kind="" /><span><T w={nameWidth(i)} /></span></label>)}</div></fieldset>
+      </div>
+    </aside>
+    <div className="sb-results">
+      <header className="sb-draft-year"><select><option>Draft</option></select>
+        <span className="sb-arrows">{["chevron-left", "chevron-right"].map((icon) => <button key={icon} type="button" className="sb-icon-btn"><Icon name={icon} /></button>)}</span>
+        <span className="sb-seg">{DRAFT_LINES.map(([k, label], i) => <button key={k} type="button" aria-pressed={i === 0}>{label}</button>)}</span></header>
+      <NbaDraft />
+    </div>
+  </div>
+);
+
 function Research() {
   const view = saved(), players = view === "players";
   const teamHeads = ["W-L", "PPG", "Opp PPG", "Diff", "FP/G", "FP allowed", ...TEAM_STATS.map(([, l]) => l), "Games"];
   return (
     <div>
       <Tabbed value={view} items={VIEWS} />
-      {view === "drafts" ? <div className="sb-old"><Pickers names={DRAFT_PICKERS} /><shared.nbaDraft /></div> : (
+      {view === "drafts" ? <Drafts /> : (
         <div className="sb-research">
           <aside>
             <SearchInput value="" onChange={idle} />
@@ -275,7 +325,7 @@ function CardTab({ tab = "summary" }) {
 
 const Player = ({ tab = "summary" }) => (
   <div>
-    <header className="sb-card-head"><Pic size="lg" /><div><h2><T w={8} /></h2><p><T w={12} /></p><p className="sb-dim"><T w={12} /></p></div><button type="button" className="sb-watch-btn">Watch</button></header>
+    <header className="sb-card-head"><Pic size="lg" /><div><h2><T w={8} /></h2><p><T w={12} /></p><p className="sb-dim"><T w={12} /></p><p className="sb-dim"><span className="player-origin"><Pic size="sm" kind="" /><T w={8} /></span></p></div><button type="button" className="sb-watch-btn">Watch</button></header>
     <dl className="sb-facts">{FACTS.map((k) => <div key={k}><dt>{k}</dt><dd><T w={2.6} /></dd></div>)}</dl>
     <Tabbed value={tab} items={TABS.map(([k, l]) => [k, l === "Game Log" ? "Game log" : l])} />
     <CardTab tab={tab} />
@@ -361,7 +411,7 @@ const DeepSeek = () => (
 );
 
 export default {
-  week: Week, league: League, news: News, waivers: Waivers, players: Research, best: Best, brief: Brief, report: Report, notes: Notes, injuries: Injuries,
+  week: Week, league: League, news: News, waivers: Waivers, players: Research, nbaDraft: NbaDraft, draftClass: Drafts, draftLook: DraftLook, best: Best, brief: Brief, report: Report, notes: Notes, injuries: Injuries,
   player: Player, tab: CardTab, team: Team, game: Game, draft: Draft,
   adminActivity: AdminActivity, adminUsers: AdminUsers, adminMessages: AdminMessages, adminAi: DeepSeek,
 };

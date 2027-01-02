@@ -116,7 +116,7 @@ export default function CourtsideApp({ app, user }) {
           {tab === "home" && <Home app={app} />}
           {tab === "draft" && <Draft leagueId={leagueId} leagueName={app.leagueName} />}
           {tab === "admin" && user.admin && <Admin onPoolChanged={app.refreshHealth} />}
-          {SEASON_VIEWS[tab] && <Season key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} ready={app.leaguesReady} onWeek={() => setTab("season")} onSettings={() => app.setSettingsOpen(true)} />}
+          {SEASON_VIEWS[tab] && <Season key={zoneKey} leagueId={leagueId} leagueName={app.leagueName} view={SEASON_VIEWS[tab]} ready={app.leaguesReady} onWeek={() => setTab("season")} onResearch={() => setTab("players")} onSettings={() => app.setSettingsOpen(true)} />}
         </ErrorBoundary>
       </main>
       <Settings app={app} user={user} />
@@ -146,8 +146,8 @@ function Search({ s, leagueId }) {
   return slot && createPortal(<PlayerSearch leagueId={leagueId} onSelect={(p) => s.openPid(p.player_id)} onSelectTeam={s.openTeam} managers={s.data?.teams} onSelectManager={s.openMatchup} recent testId="season-search" />, slot);
 }
 
-function Season({ leagueId, leagueName, view, onWeek, onSettings, ready }) {
-  const s = useSeason(leagueId, onWeek);
+function Season({ leagueId, leagueName, view, onWeek, onResearch, onSettings, ready }) {
+  const s = useSeason(leagueId, onWeek, onResearch);
   const [picked, setPicked] = useState(null);
   const shown = useShownPlan(leagueId, s, picked, view === "week");
   useEffect(() => { if (view !== "week") { s.clearMatchup(); setPicked(null); } }, [view]);
@@ -174,7 +174,7 @@ function Season({ leagueId, leagueName, view, onWeek, onSettings, ready }) {
       {view === "league" && <League leagueId={leagueId} s={s} />}
       {view === "news" && <News leagueId={leagueId} open={s.openPid} refreshKey={Math.floor(nowOf(data) / NEWS_MS)} />}
       {view === "waivers" && <Waivers leagueId={leagueId} onSelect={s.openPid} />}
-      {view === "players" && <Research leagueId={leagueId} data={data} openPid={s.openPid} />}
+      {view === "players" && <Research key={s.researchDraft.asked} draftYear={s.researchDraft.year} leagueId={leagueId} data={data} openPid={s.openPid} />}
       <CardDrawer s={s} leagueId={leagueId} />
     </TeamLinkContext.Provider>
   );

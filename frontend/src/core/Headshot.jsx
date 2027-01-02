@@ -9,7 +9,7 @@ const fadeIn = ({ currentTarget: img }) => {
   if (!still()) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-out" });
 };
 
-const initialsOf = (name) => {
+export const initialsOf = (name) => {
   const words = name.split(" ").filter(Boolean), plain = words.filter((w) => /^[\p{L}\p{N}]/u.test(w));
   return (plain.length ? plain : words).slice(0, 2).map((w) => [...w][0]).join("");
 };

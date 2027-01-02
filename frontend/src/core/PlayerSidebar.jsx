@@ -7,6 +7,8 @@ import { CallBadge, Term, TERMS } from "./Terms.jsx";
 import Headshot from "./Headshot.jsx";
 import TeamLink, { AbbrTag, TeamTag } from "./TeamLink.jsx";
 import { ordinal } from "../draft/SpendingGuide.jsx";
+import DraftLink from "./DraftLink.jsx";
+import { PlayerOrigin } from "./OriginLogo.jsx";
 import { SeasonCareer, SeasonHistory, SeasonLog, SeasonSummary } from "../lockin/SeasonProfile.jsx";
 import Facts from "./Facts.jsx";
 import Icon from "./Icon.jsx";
@@ -16,7 +18,7 @@ import { Swap } from "./motion.jsx";
 
 export const STATUS = { "TWO-WAY": "two-way", "TEN-DAY": "10-day contract", RET: "retired", SUS: "suspended", NWT: "not with team" };
 export const TABS = [["summary", "Summary"], ["log", "Game Log"], ["team", "Team"], ["career", "Career"], ["history", "History"]];
-export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, onClose, onOpenGame, onOpenMatchup, view, onView }) {
+export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, userName, onBlock, rankings, onSelectPlayer, season, onClose, onOpenGame, onOpenMatchup, onOpenDraft, view, onView }) {
   const [watched, toggleWatch] = useWatch(leagueId);
   const playerUrl = `/players/${playerId}` + qs({ league_id: leagueId, include_history: season ? false : null });
   const seasonUrl = `/leagues/${leagueId}/season/player/${playerId}`;
@@ -91,7 +93,8 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
             </span>
           )}
         </span>
-        {bio.draft_year && <span className="profile-draft">Drafted {bio.draft_year}, round {bio.draft_round}, #{bio.draft_number}</span>}
+        {bio.draft_year && <span className="profile-draft"><DraftLink year={bio.draft_year} onOpen={onOpenDraft && (() => onOpenDraft(bio.draft_year, shownId))}>Drafted {bio.draft_year}, round {bio.draft_round}, #{bio.draft_number}</DraftLink></span>}
+        {data.origin && <span className="profile-draft"><PlayerOrigin origin={data.origin} /></span>}
         {STATUS[rec_.sleeper_status] && <span className="badge">{STATUS[rec_.sleeper_status]}</span>}
         {(rec_.unsigned_per_sleeper || rec_.sleeper_status === "FA") && <span className="badge warn">unsigned</span>}
         {rec_.team_conflict && <span className="badge info" data-tip={`Listed with both ${rec_.team_conflict.sleeper} and ${rec_.team_conflict.nba_api}: he may have just moved.`}>team?</span>}
@@ -154,7 +157,7 @@ export default function PlayerSidebar({ leagueId, playerId, live, refreshKey, us
           : tab === "summary" ? <SeasonSummary key={sea.player_id} sea={sea} onOpenGame={onOpenGame} onOpenMatchup={onOpenMatchup} />
           : tab === "log" ? <SeasonLog key={sea.player_id} sea={sea} leagueId={leagueId} onOpenGame={onOpenGame} view={view} onView={onView} />
           : tab === "team" ? (teamCard || <div className="small muted">No NBA team.</div>)
-          : tab === "career" ? <SeasonCareer key={sea.player_id} sea={sea} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={onSelectPlayer}
+          : tab === "career" ? <SeasonCareer key={sea.player_id} sea={sea} origin={data.origin} leagueId={leagueId} grid={data.team?.depth_grid} Grid={DepthGrid} onSelectPlayer={onSelectPlayer}
               onOpenLog={(season) => { setTabState("log"); onView?.({ tab: "log", season }); }} />
           : <SeasonHistory sea={sea} />}
       </div>

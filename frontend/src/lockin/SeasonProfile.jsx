@@ -7,6 +7,7 @@ import { PosTag } from "../core/Pos.jsx";
 import TeamLink, { TeamTag, teamLogo } from "../core/TeamLink.jsx";
 import { fmt, tipInfo, todayIso } from "./tz.js";
 import InjuryTag from "../core/InjuryTag.jsx";
+import { PlayerOrigin } from "../core/OriginLogo.jsx";
 import StatTable from "../core/StatTable.jsx";
 import { hang } from "../core/hang.js";
 import { teamName } from "../core/PlayerSearch.jsx";
@@ -205,10 +206,22 @@ function PastDepth({ leagueId, playerId, season, team, Grid, onSelectPlayer }) {
   return Object.keys(grid).length ? <Grid grid={grid} onSelectPlayer={onSelectPlayer} /> : <div className="small muted">No depth chart for this season.</div>;
 }
 
+const COLLEGE_STATS = [["GP", "gp"], ["MPG", "min"], ["PTS", "pts"], ["REB", "reb"], ["AST", "ast"], ["STL", "stl"], ["BLK", "blk"], ["TO", "to"], ["3PM", "tpm"], ["3PA", "tpa"]];
+
+function CollegeStats({ origin }) {
+  if (!origin?.college) return null;
+  return (
+    <section className="college-stats" data-testid="college-stats">
+      <div className="college-head"><Title>College</Title><PlayerOrigin origin={origin} /></div>
+      <div className="college-grid">{COLLEGE_STATS.map(([label, k]) => <React.Fragment key={k}>{stat(label, k === "gp" ? origin.college.gp : f1(origin.college[k]))}</React.Fragment>)}</div>
+    </section>
+  );
+}
+
 /** The Career tab: every season newest first, with his team and averages; a year opens to that team's depth chart (both
  *  teams' after a trade). grid: this season's chart, already on the card. Grid: how a chart is drawn.
  *  onOpenLog(season) goes to that year's game log. */
-export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpenLog }) {
+export function SeasonCareer({ sea, origin, leagueId, grid, Grid, onSelectPlayer, onOpenLog }) {
   const url = `/leagues/${leagueId}/season/player/${sea.player_id}/career`;
   const [past, setPast] = useState(() => peek(url)?.seasons || null);
   const [error, setError] = useState("");
@@ -237,6 +250,7 @@ export function SeasonCareer({ sea, leagueId, grid, Grid, onSelectPlayer, onOpen
         </details>
       ))}
       {error ? <div className="small muted">{error}</div> : !past && <Skeleton kind="careerRows" n={Math.max(1, (sea.seasons?.length || 5) - seasons.length)} />}
+      <CollegeStats origin={origin} />
     </div>
   );
 }

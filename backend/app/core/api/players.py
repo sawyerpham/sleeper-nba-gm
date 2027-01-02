@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from nba_fantasy_shared.models.scoring import ScoringSettings
 from nba_fantasy_shared.reconcile.names import normalize_name
 
+from ...history import DB_NAME, player_origin
 from ..services.app_state import AppState
 from .deps import get_state
 
@@ -130,6 +131,7 @@ def player_detail(
     return {
         "team": _team_block(state, state.get_session(league_id), player_id) if league_id and rec.team_abbr else None,
         "record": rec.model_dump(mode="json"),
+        "origin": player_origin(state.store.root / DB_NAME, player_id, rec.bio.college),
         "overrides": state.overrides.get(player_id).model_dump(mode="json") if player_id in state.overrides else None,
         "valuation": valuation.model_dump(mode="json") if valuation else None,
         "scoring_hash": scoring_hash,

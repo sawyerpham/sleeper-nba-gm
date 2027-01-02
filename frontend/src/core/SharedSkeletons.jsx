@@ -1,5 +1,4 @@
 import { AI_KIND, SPANS } from "./AdminPage.jsx";
-import { STATS as DRAFT_STATS } from "../lockin/NbaDrafts.jsx";
 import { LOG_COLS } from "../lockin/SeasonProfile.jsx";
 import { COLS as RANK_COLS, HEAD as RANK_HEAD } from "../draft/RankingsTable.jsx";
 import { NotifySettings } from "./NotifyPage.jsx";
@@ -80,28 +79,7 @@ export const DepthChart = ({ cols = 5 }) => (
   </table></div>
 );
 
-export const DRAFT_PICKERS = ["Draft", "Position", "Team", "From", "College conference", "Fantasy team"];
-export const Pickers = ({ names }) => <div className="wv-head players-filters"><SearchInput value="" onChange={() => {}} />{names.map((n) => <div key={n} className="pl-pick"><button type="button" className="pl-pick-btn">{n}<Icon name="chevron-down" /></button></div>)}</div>;
-
-const NbaDraft = () => (
-  <div className="players-scroll">
-    <StatTable className="wv-table nd-table">
-      <thead><tr><th className="num clickable">#</th>{["Player", "Drafted by", "From", "Fantasy owner"].map((l) => <th key={l} className="clickable">{l}</th>)}<th className="nd-level clickable"><div><span>NBA</span></div></th>
-        {DRAFT_STATS.map(([k, l]) => <th key={k} className="num clickable">{l}</th>)}</tr></thead>
-      <tbody>
-        <tr className="log-break"><td colSpan={6 + DRAFT_STATS.length}><div className="log-break-line">Round 1</div></td></tr>
-        {many(12, (i) => (
-          <tr><td className="num"><strong><T>00</T></strong></td><td><TableWho i={i} /></td>
-            <td className="nd-by"><span className="team-tag"><Pic size="sm" kind="" /> <T w={2.4} /></span></td>
-            <td className="nd-from"><div><Pic kind="" /><span><T w={nameWidth(i) - 2} /></span></div></td>
-            <td className="players-owner"><FantasyTeam i={i} /></td>
-            <td className="nd-level"><div><span>NBA</span></div><div className="nd-college"><span>Col<i>lege</i></span></div></td>
-            {DRAFT_STATS.map(([k]) => <td key={k} className="num"><div><T>00.0</T></div><div className="nd-college"><T>00.0</T></div></td>)}</tr>
-        ))}
-      </tbody>
-    </StatTable>
-  </div>
-);
+export const Pickers = ({ names, children }) => <div className="wv-head players-filters"><SearchInput value="" onChange={() => {}} />{children}{names.map((n) => <div key={n} className="pl-pick"><button type="button" className="pl-pick-btn">{n}<Icon name="chevron-down" /></button></div>)}</div>;
 
 export const OrderBar = () => (
   <div className="order-bar"><span className="small muted" style={{ marginRight: 6 }}>Nomination order</span>
@@ -180,6 +158,6 @@ const DraftPlayer = () => (
 export default {
   inline: () => <T w={4.5} />,
   pct: () => <T>00.0%</T>,
-  pastLog: PastLog, log: Log, careerRows: CareerRows, career: Career, history: History, depth: DepthChart, nbaDraft: NbaDraft,
+  pastLog: PastLog, log: Log, careerRows: CareerRows, career: Career, history: History, depth: DepthChart,
   settings: Settings, leagueSettings: League, notify: Notify, draftPlayer: DraftPlayer,
 };

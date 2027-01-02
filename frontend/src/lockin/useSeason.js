@@ -6,13 +6,14 @@ const REFRESH_MS = 60000, FIRST_PULSE_MS = 5000;
 const weekUrl = (id, week) => `/leagues/${id}/season/week` + qs({ week });
 const planUrl = (id, week) => `/leagues/${id}/season/plan` + qs({ week });
 
-export default function useSeason(leagueId, onWeek) {
+export default function useSeason(leagueId, onWeek, onResearch) {
   const [week, setWeek] = useState(null);
   const [matchup, setMatchup] = useState(null);
   // The last week and lineup of this visit show at once while fresh ones load; or the ones asked for before the app was up.
   const [data, setData] = useState(() => (leagueId && peek(weekUrl(leagueId, null))) || null);
   const [plan, setPlan] = useState(() => (leagueId && peek(planUrl(leagueId, null))) || null);
   const [error, setError] = useState("");
+  const [researchDraft, setResearchDraft] = useState({ year: null, asked: 0 });
   const [nav, setNav] = useState({ stack: [], i: -1 });
 
   // asked: the newest load; the answer to an older one is dropped.
@@ -56,7 +57,8 @@ export default function useSeason(leagueId, onWeek) {
 
   const gameKey = (g) => g && (g.game.event || `${g.game.date}-${g.team}`);
   const go = (entry) => setNav(({ stack, i }) => {
-    const same = (a, b) => (a?.pid && a.pid === b.pid) || (a?.game && gameKey(a.game) === gameKey(b.game)) || (a?.team && a.team === b.team);
+    const same = (a, b) => (a?.pid && a.pid === b.pid) || (a?.game && gameKey(a.game) === gameKey(b.game)) || (a?.team && a.team === b.team)
+      || (a?.draft && a.draft.year === b.draft?.year && a.draft.pid === b.draft?.pid);
     return same(stack[i], entry) ? { stack, i } : { stack: [...stack.slice(0, i + 1), entry], i: i + 1 };
   });
   // The open card's view (a profile's tab, its game log's season), kept in its history entry so Back returns to it.
@@ -68,10 +70,18 @@ export default function useSeason(leagueId, onWeek) {
 
   const openMatchup = (rid, sid) => { setWeek(null); setMatchup({ rid, sid }); close(); onWeek?.(); };   // sid: highlight that player, else the whole side
 
+  const openResearchDraft = (year) => {
+    setResearchDraft(({ asked: n }) => ({ year, asked: n + 1 }));
+    close();
+    onResearch?.();
+    try { localStorage.setItem("da.playersView", "drafts"); } catch { return; }
+  };
+
   return {
     // Another week forgets a jump to a manager's matchup, or that week's Today flashes their side again.
     week, setWeek: (w) => { setMatchup(null); setWeek(w); }, data, plan, error, matchup, openMatchup, clearMatchup: () => setMatchup(null),
     cur, go, close, reload: load, openPid, open, setView, openTeam: (abbr) => go({ team: abbr }), openGame: (g) => go({ game: g }),
+    openDraft: (year, pid) => go({ draft: { year: Number(year), pid } }), researchDraft, openResearchDraft,
     back: nav.i > 0 ? () => setNav((n) => ({ ...n, i: n.i - 1 })) : null,
     forward: nav.i < nav.stack.length - 1 ? () => setNav((n) => ({ ...n, i: n.i + 1 })) : null,
   };

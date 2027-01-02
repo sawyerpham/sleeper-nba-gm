@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "../core/Icon.jsx";
 import SearchInput from "../core/SearchInput.jsx";
 
+const showChosen = (menu) => {
+  const on = menu?.querySelector('[aria-selected="true"]');
+  if (on) menu.scrollTop = on.parentElement.offsetTop - menu.clientHeight / 2;
+};
+
 const keepOnScreen = (menu) => {
   if (!menu || getComputedStyle(menu).position === "fixed") return;
   const over = menu.getBoundingClientRect().left + menu.offsetWidth - (document.documentElement.clientWidth - 16);
@@ -21,10 +26,11 @@ export function Picker({ title, values, label, has, toggle, setAll, single, test
     if (!open) return undefined;
     const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
     const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    if (single) showChosen(box.current.querySelector(".pl-menu"));
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [open]);
+  }, [open, single]);
   const n = single ? 0 : values.filter((v) => typeof v === "string" && has(v)).length;
   return (
     <div className="pl-pick" ref={box}>
